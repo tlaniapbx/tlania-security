@@ -929,8 +929,11 @@ function fw_generate_flush(array $staleSets)
     $l[] = fw_interval_set_decl('whitelist_v6', 6);
     foreach (array_merge(array('input', 'forward', 'output'), $own) as $c) $l[] = "flush chain $t $c";
     foreach ($own as $c) $l[] = "delete chain $t $c";
-    $l[] = "delete set $t whitelist_v4";
-    $l[] = "delete set $t whitelist_v6";
+    // Emptied, not deleted: other packages (packetbl's own base chain)
+    // reference the whitelist sets, and deleting a referenced set fails
+    // with EBUSY and rolls the whole transaction back.
+    $l[] = "flush set $t whitelist_v4";
+    $l[] = "flush set $t whitelist_v6";
     foreach ($staleSets as $s) {
         if (preg_match('/^geoip_[a-z]{2}_v[46]$/D', $s)) $l[] = "delete set $t $s";
     }

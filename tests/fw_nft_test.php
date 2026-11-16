@@ -346,8 +346,8 @@ delete chain inet issabel issabel_input
 delete chain inet issabel issabel_forward
 delete chain inet issabel issabel_output
 delete chain inet issabel geoip
-delete set inet issabel whitelist_v4
-delete set inet issabel whitelist_v6
+flush set inet issabel whitelist_v4
+flush set inet issabel whitelist_v6
 delete set inet issabel geoip_cn_v4
 delete set inet issabel geoip_cn_v6
 add rule inet issabel input ip saddr @f2b_v4 drop
@@ -771,7 +771,8 @@ $php --isactive || echo 'inactive-ok'
     check(strpos($out, '{"ZZ":1,"US":1}') !== FALSE, '--listfail2banblocked reads real set elements');
     $fl = substr($out, (int)strpos($out, '== after flush'));
     check(strpos($fl, '192.0.2.7') !== FALSE && strpos($fl, 'issabel_input') === FALSE && strpos($fl, 'geoip_') === FALSE
-        && strpos($fl, 'whitelist') === FALSE && strpos($fl, 'ip saddr @f2b_v4 drop') !== FALSE, '--flush leaves only the f2b path and keeps bans');
+        && !preg_match('/set whitelist_v[46] \{[^}]*elements/', $fl) && strpos($fl, '@whitelist') === FALSE
+        && strpos($fl, 'ip saddr @f2b_v4 drop') !== FALSE, '--flush leaves only the f2b path (whitelist sets emptied) and keeps bans');
     check(strpos($out, 'inactive-ok') !== FALSE, '--isactive reports disabled after --flush');
 }
 
