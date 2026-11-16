@@ -6,15 +6,58 @@
  |___|___/___/\__,_|_.__/ \___|_|
 ```
 
-Issabel is an open source distribution and GUI for Unified Communications systems forked from Elastix&copy;
+Issabel es una distribución y una interfaz gráfica de código abierto para sistemas de comunicaciones unificadas, derivada de Elastix&copy;.
 
-It uses the [Asterisk©](http://www.asterisk.org/ "Asterisk Home Page") open source PBX software as its core.
+Usa como núcleo el software de PBX de código abierto [Asterisk©](http://www.asterisk.org/ "Página de Asterisk").
 
 Security
 ----
 
-Security modules for Issabel. Firewall configuration and setup. Port knocking. Audit Logs.
+Módulos de seguridad de Issabel: cortafuegos (reglas, puertos, lista blanca y filtrado por
+país), fail2ban, auditoría de accesos, claves débiles, port knocking y certificados de
+Let's Encrypt.
 
+Modernización (rama `modernization`)
+----
+
+Este fork porta el módulo a **AlmaLinux 10 + PHP 8.5 (Remi) + MariaDB 11.8 + Asterisk 24**,
+junto con los forks `framework`, `firstboot`, `config_helpers`, `issabelPBX`, `pbx`, `system`,
+`my_extension`, `reports`, `portknock` y `packetbl`.
+
+- **Cortafuegos nftables:** el modelo de reglas de `iptables.db` se conserva; solo cambia el
+  backend. `fwconfig --load` genera la tabla `inet issabel` (IPv4 e IPv6) y la carga de forma
+  atómica con `nft -f`; `issabel-firewall.service` la restaura al arrancar. No se usan
+  `iptables-services`, `nftables.service` ni firewalld; si firewalld está activo solo se carga
+  la ruta de bloqueo de fail2ban y se avisa. Orden de entrada: lista blanca, bloqueos de
+  fail2ban (cortan también los flujos ya establecidos), conexiones establecidas, geoip y las
+  reglas del usuario.
+- **Empaquetado:** sin `iptables-services`, `ipset-service`, `xtables-addons`, chkconfig/SysV
+  ni copias en `/tmp` como root; el RPM solo es dueño de sus archivos y al desinstalarse borra
+  la tabla `inet issabel`. Requiere `issabel-reports`. `certbot` y `python3-certbot-apache` son
+  opcionales (Recommends): en AlmaLinux 10.2 el certbot de EPEL no se puede instalar y la
+  página de Let's Encrypt avisa que no está instalado. `issabel-portknock` también es opcional.
+- **GeoIP:** `xt_geoip` no existe en EL10; los países se cargan como conjuntos nft desde el CSV
+  GeoLite2-Country en `/usr/share/GeoIP/GeoLite2-Country-CSV`. Sin esos datos las reglas por
+  país se omiten con un aviso y el resto del cortafuegos carga.
+- **fail2ban:** acción propia `nftables-issabel` que agrega las direcciones a los conjuntos
+  `f2b_v4`/`f2b_v6` con tiempo de expiración; los bloqueos sobreviven a una recarga del
+  cortafuegos. `jail.d` queda en manos de root y la interfaz escribe las jaulas a través del
+  ayudante `fb_client` con valores validados.
+- **PHP 8.5:** todas las páginas y ayudantes corren sin avisos con E_ALL (orden de argumentos
+  de `implode`, constructores PHP4, interpolación `${}`).
+- **Asterisk 24 / PJSIP:** la auditoría de claves débiles incluye dispositivos PJSIP, los
+  puertos por omisión incluyen SIP TCP/TLS de PJSIP, la jaula `asterisk` reconoce el log de
+  seguridad de Asterisk 24 y la opción de SIP anónimo (solo chan_sip) aparece como "no
+  aplicable" en sistemas solo PJSIP.
+- **Seguridad:** los ayudantes root aceptan solo argumentos validados, sin cadenas de shell y
+  con SQL preparado; el usuario `asterisk` ya no puede hacer que fail2ban, certbot, `ssl.conf`
+  o `jail.d` ejecuten comandos o lean archivos de root, y las entradas web no llegan sin
+  escapar a un shell.
+
+**Pruebas:** `php tests/<nombre>_test.php` (por ejemplo `php tests/fw_nft_test.php`) para cada
+archivo `tests/*_test.php`, y `bash tests/packaging_test.sh`. La capa de docker
+`securitymodule` (con `compose.security.yaml`, que agrega `NET_ADMIN`) instala este RPM y el de
+`portknock` sobre la imagen de `reports` para probarlo en vivo.
 
 License
 ----
