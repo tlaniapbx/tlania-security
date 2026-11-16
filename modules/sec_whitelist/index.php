@@ -119,10 +119,11 @@ function reportwhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $ar
     $arrResult =$pwhitelist->getwhitelist($limit, $offset);
 
     if(is_array($arrResult) && $total>0){
-        foreach($arrResult as $key => $value){ 
-            $arrTmp[0] = "<input type='checkbox' name='ips[]' value='".$value['ip_address']."'>";
+        foreach($arrResult as $key => $value){
+            $arrTmp = array();
+            $arrTmp[0] = "<input type='checkbox' name='ips[]' value='".htmlspecialchars($value['ip_address'], ENT_QUOTES)."'>";
             $arrTmp[1] = htmlspecialchars($value['ip_address']);
-            $arrTmp[2] = htmlspecialchars($value['note']);
+            $arrTmp[2] = htmlspecialchars((string)$value['note']);
             $arrData[] = $arrTmp;
         }
     }
@@ -160,9 +161,11 @@ function deletewhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $ar
     $oIssa = new Issabelwhitelist($pDB);
     $str_msj_error = "";
 
-    foreach( $_POST['ips'] as $key => $value ){
-        if( $oIssa->deletewhitelist($value) == false ) {
-            $str_msj_error .= $oIssa->errMsg."<br />";
+    $ips = getParameter('ips');
+    if (!is_array($ips)) $ips = array();
+    foreach( $ips as $key => $value ){
+        if( $oIssa->deletewhitelist((string)$value) == false ) {
+            $str_msj_error .= htmlspecialchars((string)$oIssa->errMsg)."<br />";
         }
     }
 
@@ -187,16 +190,17 @@ function savewhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $oIssa = new Issabelwhitelist($pDB);
     $isError = false;
 
-    $ip_address = $_POST['ip_address'];
-    $note       = $_POST['note'];
+    $mode       = 'new';
+    $ip_address = trim((string)getParameter('ip_address'));
+    $note       = (string)getParameter('note');
+    $strErrorMsg = '';
 
-    if($oIssa->getwhitelistByIp($ip_address) == true ){
-        $strErrorMsg = _tr("This IP address had already been defined").": $portName";
+    if($oIssa->validateIpOrMask($ip_address)!="") {
+        $strErrorMsg = "<b>"._tr('The IP address or network format is not valid')."</b>";
         $isError = true;
     }
-    else if($oIssa->validateIpOrMask($_POST['ip_address'])!="") {
-        $err = $oIssa->validateIpOrMask($_POST['ip_address']);
-        $strErrorMsg = "<b>"._tr('The IP address or network format is not valid');
+    else if($oIssa->getwhitelistByIp($oIssa->normalize($ip_address)) == true ){
+        $strErrorMsg = _tr("This IP address had already been defined").": ".htmlspecialchars($oIssa->normalize($ip_address));
         $isError = true;
     }
 
@@ -212,7 +216,7 @@ function savewhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
         }
         else{
             $smarty->assign("mb_title", "Error");
-            $smarty->assign("mb_message", $oIssa->errMsg);
+            $smarty->assign("mb_message", htmlspecialchars((string)$oIssa->errMsg));
             return newwhitelist($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $mode);
         }
     }

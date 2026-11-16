@@ -57,6 +57,8 @@ $arrLangModule=array(
 "Successful Secret Update" => "Successful Secret Update",
 "Change Secret" => "Change Secret",
 "Weak Key" => "Weak Key",
-"Status" => "Status"
+"Status" => "Status",
+"Extension not found" => "Extension not found",
+"Unsupported device technology" => "Unsupported device technology",
 );
 ?>

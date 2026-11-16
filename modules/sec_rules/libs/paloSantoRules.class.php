@@ -24,6 +24,8 @@
 */
 
 require_once "libs/paloSantoNetwork.class.php";
+require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
+require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
 
 class paloSantoRules {
     var $_DB;       // Reference to the active DB
@@ -60,10 +62,12 @@ class paloSantoRules {
 
     function hasField($table,$field) {
         $hasfield=0;
+        if (!preg_match('/^[a-z_]+$/D', $table)) return 0;
         $query = "PRAGMA table_info($table)";
         $result = $this->_DB->fetchTable($query, true);
-        foreach($result as $idx=>$field) {
-            if($field['name']==$field) {
+        if (!is_array($result)) return 0;
+        foreach($result as $column) {
+            if(isset($column['name']) && $column['name']==$field) {
                $hasfield=1;
             }
          }
@@ -192,7 +196,7 @@ class paloSantoRules {
     /**
      * Auxiliario function to migrate previous versions system with no distintciton on GEOIP rule order
      * to update to the new scheme, where GEOIP rules start at position 100001 so we can show distinct
-     * GEOIP and normal RULES table, as iptables evaluation order for GeoIP always takes precedences 
+     * GEOIP and normal RULES table, as the firewall evaluates GeoIP rules first 
      */
     function fixGEOIPOrder() {
         $query = "SELECT * FROM  filter WHERE protocol='GEOIP' AND rule_order > 0 AND rule_order<100000 ORDER BY rule_order";
@@ -220,6 +224,148 @@ class paloSantoRules {
     }
 
     /**
+     * Comma separated list of country/continent codes from a multi-select
+     * value (array) or an already joined string.
+     */
+    private function _codeList($arrValues, $key)
+    {
+        $v = isset($arrValues[$key]) ? $arrValues[$key] : '';
+        if (is_array($v)) return implode(',', $v);
+        return (string)$v;
+    }
+
+    private static function _toCodeArray($v)
+    {
+        if (is_array($v)) return array_values(array_filter(array_map('strval', $v), 'strlen'));
+        $v = (string)$v;
+        return ($v === '') ? array() : explode(',', $v);
+    }
+
+    /**
+     * Port reference (filter.sport/dport/icmp_type/number_ip) must be ANY or
+     * the id of a row of the port table with the expected protocol.
+     */
+    private function _validPortRef($ref, array $protocols, $allowAny = TRUE)
+    {
+        $ref = (string)$ref;
+        if (!paloSantoFirewallInput::isPortRef($ref)) return FALSE;
+        if ($ref === 'ANY') return $allowAny;
+        $row = $this->_DB->getFirstRowQuery('SELECT protocol FROM port WHERE id = ?', TRUE, array($ref));
+        return is_array($row) && isset($row['protocol']) && in_array($row['protocol'], $protocols, TRUE);
+    }
+
+    /**
+     * Validates (allowlists) every field of a rule as collected by the GUI
+     * and normalizes the addresses to their network address. Keys:
+     * traffic, interface_in, interface_out, ip_source, mask_source,
+     * ip_destin, mask_destin, protocol, port_in, port_out, type_icmp, id_ip,
+     * state, geoipcountries, geoipcontinents, target, orden.
+     *
+     * @return string   '' when valid, otherwise the error message
+     */
+    function validateRule(array &$v)
+    {
+        $V = 'paloSantoFirewallInput';
+        $get = function ($k) use (&$v) { return isset($v[$k]) ? (string)$v[$k] : ''; };
+
+        if (!$V::isTraffic($get('traffic'))) return _tr('Invalid traffic');
+        if (!$V::isProtocol($get('protocol'))) return _tr('Invalid protocol');
+        if (!$V::isTarget($get('target'))) return _tr('Invalid target');
+
+        // Interfaces required by the traffic direction
+        $traffic = $v['traffic'];
+        foreach (array('interface_in' => ($traffic != 'OUTPUT'), 'interface_out' => ($traffic != 'INPUT')) as $k => $needed) {
+            if ($needed) {
+                if (!$V::isInterface($get($k))) return _tr('Invalid interface').": $k";
+            } else {
+                $v[$k] = NULL;
+            }
+        }
+
+        // Addresses: empty means any; source and destination share a family
+        $families = array();
+        foreach (array('source', 'destin') as $side) {
+            $ip = trim($get("ip_$side"));
+            $mask = trim($get("mask_$side"));
+            if ($ip === '' || $ip === '0.0.0.0') {
+                $v["ip_$side"] = '0.0.0.0';
+                $v["mask_$side"] = '0';
+                continue;
+            }
+            $family = $V::ipFamily($ip);
+            if ($family == 0) return _tr('Wrong value for ip');
+            if ($ip === '::' && ($mask === '' || $mask === '0')) {
+                $v["ip_$side"] = '::';
+                $v["mask_$side"] = '0';
+                $families[] = 6;
+                continue;
+            }
+            if ($mask === '') $mask = ($family == 4) ? '32' : '128';
+            if (!$V::isPrefix($mask, $family))
+                return ($family == 4)
+                    ? _tr('The bit masks must be values less than 33')
+                    : _tr('The IPv6 prefix must be a value between 1 and 128');
+            if ((int)$mask == 0) return _tr('Wrong Mask');
+            $v["ip_$side"] = $V::networkAddress($ip, $mask);
+            $v["mask_$side"] = (string)(int)$mask;
+            $families[] = $family;
+        }
+        if (count(array_unique($families)) > 1)
+            return _tr('Source and destination addresses must belong to the same IP family');
+
+        // Protocol details
+        $v['geoipcountries'] = self::_toCodeArray(isset($v['geoipcountries']) ? $v['geoipcountries'] : '');
+        $v['geoipcontinents'] = self::_toCodeArray(isset($v['geoipcontinents']) ? $v['geoipcontinents'] : '');
+        switch ($v['protocol']) {
+        case 'TCP':
+        case 'UDP':
+            foreach (array('port_in', 'port_out') as $k) {
+                if (!$this->_validPortRef($get($k), array($v['protocol'])))
+                    return _tr('Invalid port').": $k";
+            }
+            $v['type_icmp'] = $v['id_ip'] = NULL;
+            $v['state'] = '';
+            break;
+        case 'ICMP':
+            if (!$this->_validPortRef($get('type_icmp'), array('ICMP'))) return _tr('Invalid ICMP type');
+            $v['port_in'] = $v['port_out'] = $v['id_ip'] = NULL;
+            $v['state'] = '';
+            break;
+        case 'IP':
+            if (!$this->_validPortRef($get('id_ip'), array('IP'))) return _tr('Invalid IP protocol');
+            $v['port_in'] = $v['port_out'] = $v['type_icmp'] = NULL;
+            $v['state'] = '';
+            break;
+        case 'STATE':
+            if (!$V::isState($get('state'))) return _tr('You have to select at least one state');
+            $v['port_in'] = $v['port_out'] = $v['type_icmp'] = $v['id_ip'] = NULL;
+            break;
+        case 'GEOIP':
+            if (count($v['geoipcountries']) == 0 && count($v['geoipcontinents']) == 0)
+                return _tr('You have to list some countries or continents');
+            foreach ($v['geoipcountries'] as $cc)
+                if (!$V::isCountryCode($cc)) return _tr('Invalid country code');
+            foreach ($v['geoipcontinents'] as $cc)
+                if (!$V::isContinentCode($cc)) return _tr('Invalid continent code');
+            $v['port_in'] = $v['port_out'] = $v['type_icmp'] = $v['id_ip'] = NULL;
+            $v['state'] = '';
+            break;
+        default:    // ALL
+            $v['port_in'] = $v['port_out'] = $v['type_icmp'] = $v['id_ip'] = '';
+            $v['state'] = '';
+            break;
+        }
+        if ($v['protocol'] != 'GEOIP') {
+            $v['geoipcountries'] = array();
+            $v['geoipcontinents'] = array();
+        }
+
+        $orden = $get('orden');
+        if ($orden !== '' && !$V::isId($orden)) return _tr('Invalid order');
+        return '';
+    }
+
+    /**
      * Function that saves a new rule into the database
      *
      * @param array     $arrValues        Array with all the data of the rule to be saved
@@ -229,12 +375,12 @@ class paloSantoRules {
     function saveRule( $arrValues )
     {
 
-        $traffic   = ($arrValues['traffic'] == null)       ? "" : $arrValues['traffic'];
-        $eth_in    = ($arrValues['interface_in'] == null)  ? "" : $arrValues['interface_in'];
-        $eth_out   = ($arrValues['interface_out'] == null) ? "" : $arrValues['interface_out'];
+        $traffic   = (string)($arrValues['traffic'] ?? '');
+        $eth_in    = (string)($arrValues['interface_in'] ?? '');
+        $eth_out   = (string)($arrValues['interface_out'] ?? '');
 
-        $ip_s      = ($arrValues['ip_source'] == null)     ? "" : $arrValues['ip_source'];
-        $ip_mask_s = ($arrValues['mask_source'] == null)   ? "" : $arrValues['mask_source'];
+        $ip_s      = (string)($arrValues['ip_source'] ?? '');
+        $ip_mask_s = (string)($arrValues['mask_source'] ?? '');
 
         if($ip_s != "") {
             if($ip_mask_s != "") {
@@ -246,8 +392,8 @@ class paloSantoRules {
             $source = "";
         }
 
-        $ip_d      = ($arrValues['ip_destin'] == null)     ? "" : $arrValues['ip_destin'];
-        $ip_mask_d = ($arrValues['mask_destin'] == null)   ? "" : $arrValues['mask_destin'];
+        $ip_d      = (string)($arrValues['ip_destin'] ?? '');
+        $ip_mask_d = (string)($arrValues['mask_destin'] ?? '');
 
         if($ip_d != "") {
             if($ip_mask_d != "") {
@@ -259,15 +405,15 @@ class paloSantoRules {
             $destino = "";
         }
 
-        $protocol  = ($arrValues['protocol'] == null)      ? "" : $arrValues['protocol'];
-        $port_in   = ($arrValues['port_in'] == null)       ? "" : $arrValues['port_in'];
-        $port_out  = ($arrValues['port_out'] == null)      ? "" : $arrValues['port_out'];
-        $type_icmp = ($arrValues['type_icmp'] == null)     ? "" : $arrValues['type_icmp'];
-        $id_ip     = ($arrValues['id_ip'] == null)         ? "" : $arrValues['id_ip'];
+        $protocol  = (string)($arrValues['protocol'] ?? '');
+        $port_in   = (string)($arrValues['port_in'] ?? '');
+        $port_out  = (string)($arrValues['port_out'] ?? '');
+        $type_icmp = (string)($arrValues['type_icmp'] ?? '');
+        $id_ip     = (string)($arrValues['id_ip'] ?? '');
         $state     = isset($arrValues['state'])            ? $arrValues['state'] : '';
-        $target    = ($arrValues['target'] == null)        ? "" : $arrValues['target'];
-        $geoipcountries  = (is_array($arrValues['geoipcountries'])) ? implode(",",$arrValues['geoipcountries']) : "";
-        $geoipcontinents  = (is_array($arrValues['geoipcontinents'])) ? implode(",",$arrValues['geoipcontinents']) : "";
+        $target    = (string)($arrValues['target'] ?? '');
+        $geoipcountries  = $this->_codeList($arrValues, 'geoipcountries');
+        $geoipcontinents = $this->_codeList($arrValues, 'geoipcontinents');
 
         if($protocol == 'GEOIP') {
             $max = $this->getMaxOrderGEOIP();
@@ -276,7 +422,7 @@ class paloSantoRules {
             $max = $this->getMaxOrder();
         }
 
-        $order = 1 + $max['lastRule'];
+        $order = 1 + (int)(isset($max['lastRule']) ? $max['lastRule'] : 0);
 
         $query = "INSERT INTO filter(traffic, eth_in, eth_out, ip_source, ip_destiny, protocol, ".
                                     "sport, dport, icmp_type, number_ip, target, rule_order, activated, state, countries, continents) ".
@@ -310,12 +456,12 @@ class paloSantoRules {
      */
     function updateRule($arrValues,$id)
     {
-        $traffic   = ($arrValues['traffic'] == null)       ? "" : $arrValues['traffic'];
-        $eth_in    = ($arrValues['interface_in'] == null)  ? "" : $arrValues['interface_in'];
-        $eth_out   = ($arrValues['interface_out'] == null) ? "" : $arrValues['interface_out'];
+        $traffic   = (string)($arrValues['traffic'] ?? '');
+        $eth_in    = (string)($arrValues['interface_in'] ?? '');
+        $eth_out   = (string)($arrValues['interface_out'] ?? '');
 
-        $ip_s      = ($arrValues['ip_source'] == null)     ? "" : $arrValues['ip_source'];
-        $ip_mask_s = ($arrValues['mask_source'] == null)   ? "" : $arrValues['mask_source'];
+        $ip_s      = (string)($arrValues['ip_source'] ?? '');
+        $ip_mask_s = (string)($arrValues['mask_source'] ?? '');
         if($ip_s != "") {
             if($ip_mask_s != "") {
                 $source = $ip_s."/".$ip_mask_s;
@@ -325,8 +471,8 @@ class paloSantoRules {
         } else {
             $source = "";
         }
-        $ip_d      = ($arrValues['ip_destin'] == null)     ? "" : $arrValues['ip_destin'];
-        $ip_mask_d = ($arrValues['mask_destin'] == null)   ? "" : $arrValues['mask_destin'];
+        $ip_d      = (string)($arrValues['ip_destin'] ?? '');
+        $ip_mask_d = (string)($arrValues['mask_destin'] ?? '');
         if($ip_d != "") {
             if($ip_mask_d != "") {
                 $destino = $ip_d."/".$ip_mask_d;
@@ -336,17 +482,17 @@ class paloSantoRules {
         } else {
             $destino = "";
         }
-        $protocol  = ($arrValues['protocol'] == null)      ? "" : $arrValues['protocol'];
-        $port_in   = ($arrValues['port_in'] == null)       ? "" : $arrValues['port_in'];
-        $port_out  = ($arrValues['port_out'] == null)      ? "" : $arrValues['port_out'];
-        $type_icmp = ($arrValues['type_icmp'] == null)     ? "" : $arrValues['type_icmp'];
-        $id_ip     = ($arrValues['id_ip'] == null)         ? "" : $arrValues['id_ip'];
-        $state     =  $arrValues['state'];
-        $target    = ($arrValues['target'] == null)        ? "" : $arrValues['target'];
-        $orden     = ($arrValues['orden'] == null)         ?  0 : $arrValues['orden'];
+        $protocol  = (string)($arrValues['protocol'] ?? '');
+        $port_in   = (string)($arrValues['port_in'] ?? '');
+        $port_out  = (string)($arrValues['port_out'] ?? '');
+        $type_icmp = (string)($arrValues['type_icmp'] ?? '');
+        $id_ip     = (string)($arrValues['id_ip'] ?? '');
+        $state     = (string)($arrValues['state'] ?? '');
+        $target    = (string)($arrValues['target'] ?? '');
+        $orden     = (int)($arrValues['orden'] ?? 0);
 
-        $geoipcountries  = ($arrValues['geoipcountries'] == null)   ? "" : implode(",",$arrValues['geoipcountries']);
-        $geoipcontinents = ($arrValues['geoipcontinents'] == null)  ? "" : implode(",",$arrValues['geoipcontinents']);
+        $geoipcountries  = $this->_codeList($arrValues, 'geoipcountries');
+        $geoipcontinents = $this->_codeList($arrValues, 'geoipcontinents');
 
         $query = "UPDATE filter SET traffic = ?, eth_in = ?, eth_out = ?, ip_source = ?, ip_destiny = ?, protocol = ?, sport = ?, dport = ?, icmp_type = ?, number_ip = ?, target = ?, rule_order = ?, state = ?, countries = ?, continents = ?  WHERE id = ?";
         $arrParam = array($traffic,$eth_in,$eth_out,$source,$destino,$protocol,$port_in,$port_out,$type_icmp,$id_ip,$target,$orden,$state,$geoipcountries,$geoipcontinents,$id);
@@ -525,9 +671,8 @@ class paloSantoRules {
     function isActive()
     {
         $this->errMsg = '';
-        $sComando = '/usr/bin/issabel-helper fwconfig --isactive 2>&1';
-        $output = $ret = NULL;
-        exec($sComando, $output, $ret);
+        $output = NULL;
+        $ret = paloSantoSecurityHelper::run(array('fwconfig', '--isactive'), $output);
         if ($ret != 0) {
             return FALSE;
         }
@@ -551,7 +696,6 @@ class paloSantoRules {
         }
 
         $query = "UPDATE filter SET rule_order = rule_order  * -1 WHERE rule_order < 0";
-        fputs($fp,"$query\n");
         $result = $this->_DB->genQuery($query);
 
         return $this->updateNotExecutedInSystem();
@@ -586,9 +730,8 @@ class paloSantoRules {
     function flushRules()
     {
         $this->errMsg = '';
-        $sComando = '/usr/bin/issabel-helper fwconfig --flush 2>&1';
-        $output = $ret = NULL;
-        exec($sComando, $output, $ret);
+        $output = NULL;
+        $ret = paloSantoSecurityHelper::run(array('fwconfig', '--flush'), $output);
         if ($ret != 0) {
             $this->errMsg = implode('', $output);
             return FALSE;
@@ -604,9 +747,8 @@ class paloSantoRules {
     function activateRules()
     {
         $this->errMsg = '';
-        $sComando = '/usr/bin/issabel-helper fwconfig --load 2>&1';
-        $output = $ret = NULL;
-        exec($sComando, $output, $ret);
+        $output = NULL;
+        $ret = paloSantoSecurityHelper::run(array('fwconfig', '--load'), $output);
         if ($ret != 0) {
             $this->errMsg = implode('', $output);
             return FALSE;
@@ -669,9 +811,8 @@ class paloSantoRules {
     }
 
     function hasGeoip() {
-        $sComando = '/usr/bin/issabel-helper fwconfig --isactivegeoip 2>&1';
-        $output = $ret = NULL;
-        exec($sComando, $output, $ret);
+        $output = NULL;
+        $ret = paloSantoSecurityHelper::run(array('fwconfig', '--isactivegeoip'), $output);
         if ($ret != 0) {
             return FALSE;
         }

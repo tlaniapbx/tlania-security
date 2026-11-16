@@ -99,6 +99,20 @@ $arrLangModule=array(
 "PROTOCOL DETAILS"=>"PROTOCOL DETAILS",
 "ACTION DETAIL"=>"ACTION DETAIL",
 "No rules were selected" => "No rules were selected",
-"%d rules were deleted" => "%d rules were deleted"
+"%d rules were deleted" => "%d rules were deleted",
+"Invalid rule" => "Invalid rule",
+"Invalid traffic" => "Invalid traffic",
+"Invalid protocol" => "Invalid protocol",
+"Invalid target" => "Invalid target",
+"Invalid interface" => "Invalid interface",
+"The IPv6 prefix must be a value between 1 and 128" => "The IPv6 prefix must be a value between 1 and 128",
+"Source and destination addresses must belong to the same IP family" => "Source and destination addresses must belong to the same IP family",
+"Invalid port" => "Invalid port",
+"Invalid ICMP type" => "Invalid ICMP type",
+"Invalid IP protocol" => "Invalid IP protocol",
+"You have to list some countries or continents" => "You have to list some countries or continents",
+"Invalid country code" => "Invalid country code",
+"Invalid continent code" => "Invalid continent code",
+"Invalid order" => "Invalid order",
 );
 ?>

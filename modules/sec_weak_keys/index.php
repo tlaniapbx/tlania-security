@@ -69,8 +69,9 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
     require_once "libs/paloSantoGrid.class.php";
 
     $pWeakKeys = new paloSantoWeakKeys($pDB);
-    $filter_field = getParameter("filter_field");
-    $filter_value = getParameter("filter_value");
+    $filter_field = (string)getParameter("filter_field");
+    $filter_value = (string)getParameter("filter_value");
+    if ($filter_field != 'extension') $filter_field = '';
     //begin grid parameters
     $oGrid  = new paloSantoGrid($smarty);
     $total = $pWeakKeys->getNumWeakKeys($filter_field,$filter_value);
@@ -98,24 +99,24 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
     );
     $oGrid -> setURL($url);
     $arrResult =$pWeakKeys->getWeakKeys($limit,$offset,$filter_field,$filter_value);
-    if (!is_array($arrResult) && $pWeakKeys->errMsg != "") {
-        $smarty->assign("mb_message", $pWeakKeys->errMsg);
+    if ((!is_array($arrResult) || count($arrResult) == 0) && $pWeakKeys->errMsg != "" && $total > 0) {
+        $smarty->assign("mb_message", htmlspecialchars($pWeakKeys->errMsg));
     }
     $arrData = null;
     //$arrResult =$pWeakKeys->getWeakKeysChecker();
     $arrColumns = array(_tr("Extension"),_tr("Description"),_tr("Status"));
     $oGrid->setColumns($arrColumns);
     if(is_array($arrResult) && $total>0){
-        foreach($arrResult as $tech){
-            foreach($tech as $key => $value){
-            $arrTmp[0] = $value['id'];
-            $arrTmp[1] = $value['description'];
+        foreach($arrResult as $value){
+            $arrTmp = array();
+            $arrTmp[0] = $bExportation ? $value['id'] : htmlspecialchars((string)$value['id']);
+            $arrTmp[1] = $bExportation ? $value['description'] : htmlspecialchars((string)$value['description']);
             $mensaje = getMensaje($value['id'],$value['data']);
             if($mensaje != "OK" && !$bExportation)
-                $mensaje = _tr("Weak Key").": $mensaje &nbsp;<a href='?menu=$module_name&action=change&id=$value[id]'>"._tr("Change Secret")."</a>";
+                $mensaje = _tr("Weak Key").": $mensaje &nbsp;<a href='?menu=$module_name&action=change&id=".
+                    rawurlencode((string)$value['id'])."'>"._tr("Change Secret")."</a>";
             $arrTmp[2] = $mensaje;
             $arrData[] = $arrTmp;
-            }
         }
     }
     $oGrid->setData($arrData);
@@ -128,7 +129,7 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
     $_POST["filter_field"]= $filter_field;
     $_POST["filter_value"]= $filter_value;
 
-    $oGrid->addFilterControl(_tr("Filter applied: ")._tr("Extension")." = ".$filter_value,$_POST, array("filter_field" => "extension","filter_value" => ""));
+    $oGrid->addFilterControl(_tr("Filter applied: ")._tr("Extension")." = ".htmlspecialchars($filter_value),$_POST, array("filter_field" => "extension","filter_value" => ""));
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl","",$_POST);
     //end section filter
     $oGrid->showFilter(trim($htmlFilter));
@@ -141,9 +142,9 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
 
 function editWeakKeys($smarty, $module_name, $local_templates_dir, $pDB, $Extension = "")
 {
-    $id = getParameter("id");
+    $id = (string)getParameter("id");
     if($id == "")
-        $id = $Extension;
+        $id = (string)$Extension;
     $pWeakKeys = new paloSantoWeakKeys($pDB);
 
     $arrFormRules = createFieldForm();
@@ -201,10 +202,10 @@ function createFieldForm()
 function saveNewKey($smarty, $module_name, $local_templates_dir, $pDB)
 {
     $arrFormNew = createFieldForm($pDB);
-    $arrValues['id'] = getParameter("Extension");
-    $arrValues['key'] = getParameter("Current_Secret");
-    $arrValues['new_key'] = getParameter("New_Secret");
-    $confirmation = getParameter("Confirm_New_Secret");
+    $arrValues['id'] = (string)getParameter("Extension");
+    $arrValues['key'] = (string)getParameter("Current_Secret");
+    $arrValues['new_key'] = (string)getParameter("New_Secret");
+    $confirmation = (string)getParameter("Confirm_New_Secret");
     $oForm = new paloForm($smarty, $arrFormNew);
     if(!$oForm->validateForm($_POST)) {
         // Falla la validación básica del formulario
@@ -212,7 +213,7 @@ function saveNewKey($smarty, $module_name, $local_templates_dir, $pDB)
         $arrErrores = $oForm->arrErroresValidacion;
         if(is_array($arrErrores) && count($arrErrores) > 0){
             foreach($arrErrores as $k=>$v) {
-                $strErrorMsg .= "$k: [$v[mensaje]] <br /> ";
+                $strErrorMsg .= htmlspecialchars("$k: [{$v['mensaje']}]")." <br /> ";
             }
         }
         $smarty->assign("mb_title", _tr("Validation Error"));
@@ -222,6 +223,11 @@ function saveNewKey($smarty, $module_name, $local_templates_dir, $pDB)
 
     $pWeakKeys = new paloSantoWeakKeys($pDB);
     $device = $pWeakKeys->getWeakKeyById($arrValues['id']);
+    if (!is_array($device) || !isset($device['tech'])) {
+        $smarty->assign("mb_title", _tr("Error"));
+        $smarty->assign("mb_message", _tr("Extension not found"));
+        return reportWeakKeys($smarty, $module_name, $local_templates_dir, $pDB);
+    }
 
     if($arrValues['new_key'] != $confirmation){
         $smarty->assign("mb_title", _tr("Error"));
@@ -236,7 +242,7 @@ function saveNewKey($smarty, $module_name, $local_templates_dir, $pDB)
     }
     if(!$pWeakKeys->saveNewKey($arrValues,$device['tech'])){
         $smarty->assign("mb_title", _tr("Error"));
-        $smarty->assign("mb_message", $pWeakKeys->errMsg);
+        $smarty->assign("mb_message", htmlspecialchars((string)$pWeakKeys->errMsg));
         return editWeakKeys($smarty, $module_name, $local_templates_dir, $pDB, $arrValues['id']);
     }
 
@@ -263,7 +269,7 @@ function do_reloadAsterisk($pDB, $smarty)
         $smarty->assign("mb_message", _tr("Successful Secret Update"));
     } else {
         $smarty->assign("mb_title", _tr("Error"));
-        $smarty->assign("mb_message", $pLoadExtension->errMsg);
+        $smarty->assign("mb_message", htmlspecialchars((string)$o->errMsg));
     }
     return $r;
 }
@@ -288,21 +294,6 @@ function createFieldFilter(){
                                     "VALIDATION_EXTRA_PARAM" => ""),
                     );
     return $arrFormElements;
-}
-
-function getMensaje($extension,$key)
-{
-    $mensaje = "";
-    if($extension == $key)
-        $mensaje.=_tr("Same Key");
-    if(strlen($key) < 5)
-        if($mensaje == "")
-            $mensaje.=_tr("Short Key");
-        else
-            $mensaje.=", "._tr("Short Key");
-    if($mensaje == "")
-        $mensaje = "OK";
-    return $mensaje;
 }
 
 function getAction()

@@ -26,6 +26,8 @@ $arrLangModule=array(
 "GeoIP KEY" => "GeoIP KEY",
 "key" => "License Key obtenida de maxmind.com",
 "maxmind signup" => "Puedes registrarte aqui para obteber licencias gratuitas",
-"updated" => "Key actualizada"
+"updated" => "Key actualizada",
+"Invalid license key" => "Clave de licencia no válida",
+"The license key could not be saved" => "No se pudo guardar la clave de licencia",
 );
 ?>

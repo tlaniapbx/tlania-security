@@ -54,145 +54,70 @@ class paloSantoWeakKeys {
     /*HERE YOUR FUNCTIONS*/
 
     /**
-     * Function that returns the number of devices sip or iax in the database
-     *  .
-     * @param string    $filter_field       string that indicates the filter applying 
-     * @param string    $filter_value       string that has the value of the filter
-     *
-     * @return integer  0 in case of an error or the number of devices sip or iax in the database
+     * Devices with a secret: chan_sip and PJSIP devices keep it in the sip
+     * table (issabelPBX core_devices_addsip(), keyword 'secret'), IAX2
+     * devices in the iax table. Returns the UNION query and its parameters.
      */
-    function getNumWeakKeys($filter_field,$filter_value)
+    private function _secretsQuery($filter_field, $filter_value)
     {
-        $arrParam = "";
-        $where = "true";
-        if(isset($filter_field) && $filter_field !="" && $filter_value != ""){
-           $arrParam = array("$filter_value%"); 
-           $where = "id like ?";
+        $where = '';
+        $param = array();
+        if ((string)$filter_field != '' && (string)$filter_value != '') {
+            $where = ' AND d.id LIKE ?';
+            $param = array($filter_value.'%', $filter_value.'%');
         }
-
- /*       $query   = "select count(*),".
-                            "if(id=ext or id=ext1,'igual',if(id/1000<10,'menor','')) as mensaje ".
-                    "from (".
-                            "select id,".
-                                "tech,".
-                                "description ".
-                            "from devices ".
-                            "where (tech = 'sip' ".
-                                "or tech = 'iax2' ".
-                                "or id/1000<10) and $where ) dev ".
-                    "left join (".
-                            "select data as ext ".
-                            "from sip ".
-                            "where keyword = 'secret' ".
-                            "group by data) s ".
-                    "on (dev.id=s.ext ".
-                            "and tech ='sip') ".
-                    "left join (".
-                            "select data as ext1 ".
-                            "from iax ".
-                            "where keyword = 'secret' ".
-                            "group by data) iax ".
-                    "on (dev.id=iax.ext1 ".
-                            "and tech ='iax2' )";*/
-        
-        $query = "select count(*) from devices where (tech = 'sip' or tech = 'iax2') and $where";
-
-        $result=$this->_DB->getFirstRowQuery($query,false,$arrParam);
-        if($result==FALSE){
-            $this->errMsg = $this->_DB->errMsg;
-            return 0;
-        }
-        return $result[0];
+        $query =
+            "SELECT d.id AS id, d.description AS description, d.tech AS tech, s.data AS data ".
+            "FROM devices d INNER JOIN sip s ON s.id = d.id AND s.keyword = 'secret' ".
+            "WHERE d.tech IN ('sip', 'pjsip')$where ".
+            "UNION ALL ".
+            "SELECT d.id AS id, d.description AS description, d.tech AS tech, x.data AS data ".
+            "FROM devices d INNER JOIN iax x ON x.id = d.id AND x.keyword = 'secret' ".
+            "WHERE d.tech = 'iax2'$where";
+        return array($query, $param);
     }
 
     /**
-     * Function that returns an array with all the devices sip or iax in the database with their respective key 
+     * Function that returns the number of sip, pjsip or iax2 devices with a secret
+     *
+     * @param string    $filter_field       string that indicates the filter applying
+     * @param string    $filter_value       string that has the value of the filter
+     *
+     * @return integer  0 in case of an error or the number of devices
+     */
+    function getNumWeakKeys($filter_field,$filter_value)
+    {
+        list($query, $param) = $this->_secretsQuery($filter_field, $filter_value);
+        $result = $this->_DB->getFirstRowQuery("SELECT COUNT(*) FROM ($query) w", FALSE, $param);
+        if (!is_array($result) || count($result) == 0) {
+            $this->errMsg = $this->_DB->errMsg;
+            return 0;
+        }
+        return (int)$result[0];
+    }
+
+    /**
+     * Function that returns the sip, pjsip and iax2 devices with their secret
      *
      * @param integer    $limit             Value to limit the result of the query
      * @param integer    $offset            Value for the offset of the query
-     * @param string     $filter_field      string that indicates the filter applying 
+     * @param string     $filter_field      string that indicates the filter applying
      * @param string     $filter_value      string that has the value of the filter
      *
-     * @return array   empty if an error occurs or the data with the key of the devices
+     * @return array   rows (id, description, tech, data) ordered by extension
      */
     function getWeakKeys($limit,$offset,$filter_field,$filter_value)
     {
-        $same = _tr('Same Key');
-        $short = _tr('Short Key');
-        $where = "true";
-        $arrParam = "";
-        if(isset($filter_field) && $filter_field !="" && $filter_value != ""){
-            $where = "devices.id like ?";
-            $arrParam = array("$filter_value%",$limit,$offset);
-        }else
-             $arrParam = array($limit,$offset);
-    /*    $query   = "select dev.*,".
-                            "if(id=ext or id=ext1,if(id/1000<10,'$same, $short','$same'),if(id/1000<10,'$short','')) as mensaje ".
-                    "from (".
-                            "select id,".
-                                "tech,".
-                                "description ".
-                            "from devices ".
-                            "where (tech = 'sip' ".
-                                "or tech = 'iax2') and $where) dev ".
-                    "left join (".
-                            "select data as ext ".
-                            "from sip ".
-                            "where keyword = 'secret' ".
-                            "group by data) s ".
-                    "on (dev.id=s.ext ".
-                            "and tech ='sip') ".
-                    "left join (".
-                            "select data as ext1 ".
-                            "from iax ".
-                            "where keyword = 'secret' ".
-                            "group by data) iax ".
-                    "on (dev.id=iax.ext1 ".
-                            "and tech ='iax2' ) ".
-                    "group by id order by id limit $limit offset $offset;";
-*/
-        //For SIP
-        $query = "select devices.id,description,data from devices,sip where devices.id=sip.id and tech = 'sip' and keyword = 'secret' and $where LIMIT ? OFFSET ?";
-        $result=$this->_DB->fetchTable($query, true, $arrParam);
-        if($result==FALSE){
+        list($query, $param) = $this->_secretsQuery($filter_field, $filter_value);
+        $param[] = (int)$limit;
+        $param[] = (int)$offset;
+        $result = $this->_DB->fetchTable(
+            "SELECT * FROM ($query) w ORDER BY LENGTH(id), id LIMIT ? OFFSET ?", TRUE, $param);
+        if (!is_array($result)) {
             $this->errMsg = $this->_DB->errMsg;
+            return array();
         }
-        $result2 = array();
-        if(count($result) < $limit){
-            $arrParam = "";
-            $where = "true";
-            if(isset($filter_field) && $filter_field !="" && $filter_value != ""){
-                $where = "devices.id like ?";
-                $arrParam = array("$filter_value%");
-            }
-            $query = "select count(*) from devices where tech = 'sip' and $where";
-
-            $total=$this->_DB->getFirstRowQuery($query,false,$arrParam);
-            if($total==FALSE){
-                $this->errMsg = $this->_DB->errMsg;
-                return 0;
-            }
-            $totalSIP = $total[0];
-            if($offset <= $totalSIP)
-                $offset = 0;
-            else
-                $offset = $offset-$totalSIP;
-            $limit = $limit - count($result);
-            if(isset($filter_field) && $filter_field !="" && $filter_value != ""){
-                $where = "devices.id like ?";
-                $arrParam = array("$filter_value%",$limit,$offset);
-            }else
-                $arrParam = array($limit,$offset);
-            //For IAX
-            $query = "select devices.id,description,data from devices,iax where devices.id=iax.id and tech = 'iax2' and keyword = 'secret' and $where LIMIT ? OFFSET ?";
-            $result2= $this->_DB->fetchTable($query, true, $arrParam);
-            if($result2==FALSE){
-                $this->errMsg = $this->_DB->errMsg;
-            }
-        }
-        $final[] = $result;
-        $final[] = $result2;
-        return $final;
+        return $result;
     }
 
     /**
@@ -200,72 +125,80 @@ class paloSantoWeakKeys {
      *
      * @param string     $id                id of the device to be searched
      *
-     * @return mixed     null if an error occurs or an array with all the data of the device
+     * @return mixed     null if an error occurs or an array (id, description, tech, data)
      */
     function getWeakKeyById($id)
     {
-        $arrParam = array($id);
-        $query = "SELECT id,tech FROM devices WHERE id=?";
-    
-        $result=$this->_DB->getFirstRowQuery($query,true,$arrParam);
-
-        if($result==FALSE){
+        $device = $this->_DB->getFirstRowQuery("SELECT id,tech FROM devices WHERE id=?", TRUE, array((string)$id));
+        if (!is_array($device) || count($device) == 0) {
             $this->errMsg = $this->_DB->errMsg;
             return null;
         }
-        $device = $result;
-        if($device['tech'] == "sip"){
-            $arrParam = array($id);
-            $query = "select devices.id,description,tech,data from devices,sip where devices.id=sip.id and keyword = 'secret' and devices.id = ?";
-            $result=$this->_DB->fetchTable($query, true, $arrParam);
-            if($result==FALSE){
-                $this->errMsg = $this->_DB->errMsg;
-                return array();
-            }
-            return $result[0];
+        $table = self::_secretTable($device['tech']);
+        if (is_null($table)) return array();
+        $result = $this->_DB->getFirstRowQuery(
+            "SELECT d.id AS id, d.description AS description, d.tech AS tech, t.data AS data ".
+            "FROM devices d INNER JOIN $table t ON t.id = d.id AND t.keyword = 'secret' WHERE d.id = ?",
+            TRUE, array((string)$id));
+        if (!is_array($result)) {
+            $this->errMsg = $this->_DB->errMsg;
+            return array();
         }
-        if($device['tech'] == "iax2"){
-            $arrParam = array($id);
-            $query = "select devices.id,description,tech,data from devices,iax where devices.id=iax.id and keyword = 'secret' and devices.id = ?";
-            $result= $this->_DB->fetchTable($query, true, $arrParam);
-            if($result==FALSE){
-                $this->errMsg = $this->_DB->errMsg;
-                return array();
-            }
-            return $result[0];
-        }
-        return array();
+        return $result;
+    }
+
+    /** Table holding the secret of a device technology, NULL when not audited. */
+    private static function _secretTable($tech)
+    {
+        if ($tech == 'sip' || $tech == 'pjsip') return 'sip';
+        if ($tech == 'iax2') return 'iax';
+        return NULL;
     }
 
     /**
-     * Function that updates the key of an existing device in the database 
+     * Function that updates the key of an existing device in the database
      *
      * @param array     $arrValues        array that contains the new key and the id of the device
-     * @param string    $tech             string that contains the technology of the device (sip or iax2)
+     * @param string    $tech             technology of the device (sip, pjsip or iax2)
      *
      * @return bool     false if an error occurs or true if the key is correctly updated
      */
     function saveNewKey($arrValues, $tech)
     {
-        $arrParam = array($arrValues['new_key'],$arrValues['id']);
-        if($tech == "sip"){
-            $query = "update sip set data = ? where id = ? and keyword = 'secret'";
-            $result = $this->_DB->genQuery($query,$arrParam);
-            if( $result == false ){
-                $this->errMsg = $this->_DB->errMsg;
-                return false;
-            }    
-            return true;
+        $table = self::_secretTable($tech);
+        if (is_null($table)) {
+            $this->errMsg = _tr('Unsupported device technology');
+            return FALSE;
         }
-        if($tech == "iax2"){
-            $query = "update iax set data = ? where id = ? and keyword = 'secret'";
-            $result = $this->_DB->genQuery($query,$arrParam);
-            if( $result == false ){
-                $this->errMsg = $this->_DB->errMsg;
-                return false;
-            }    
-            return true;
+        $arrParam = array((string)$arrValues['new_key'], (string)$arrValues['id']);
+        $result = $this->_DB->genQuery("UPDATE $table SET data = ? WHERE id = ? AND keyword = 'secret'", $arrParam);
+        if ($result == FALSE) {
+            $this->errMsg = $this->_DB->errMsg;
+            return FALSE;
         }
+        return TRUE;
     }
+}
+
+/**
+ * Weak-key rule: the secret must differ from the extension and have at
+ * least 5 characters. Returns "OK" or the reasons.
+ */
+if (!function_exists('getMensaje')) {
+function getMensaje($extension,$key)
+{
+    $mensaje = "";
+    if($extension == $key)
+        $mensaje.=_tr("Same Key");
+    if(strlen((string)$key) < 5) {
+        if($mensaje == "")
+            $mensaje.=_tr("Short Key");
+        else
+            $mensaje.=", "._tr("Short Key");
+    }
+    if($mensaje == "")
+        $mensaje = "OK";
+    return $mensaje;
+}
 }
 ?>

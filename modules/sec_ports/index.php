@@ -74,8 +74,9 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
 {
     $pPuertos = new paloSantoPortService($pDB);
 
-    $field_type = getParameter("filter_type");
-    $field_pattern = getParameter("filter_txt");
+    $field_type = (string)getParameter("filter_type");
+    $field_pattern = (string)getParameter("filter_txt");
+    if ($field_type != 'name' && $field_type != 'protocol') $field_type = '';
     //begin grid parameters
     $oGrid  = new paloSantoGrid($smarty);
     $oGrid->addNew("new",_tr("Define Port"));
@@ -105,7 +106,9 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $oGrid->setColumns($arrColumns);
     if( is_array($arrResult) && $total>0 ){
         foreach($arrResult as $key => $value){
-            $arrTmp[0] = "<input type='checkbox' name='".$value['id']."' id='".$value['id']."'>";
+            $arrTmp = array('', '', '', '', '');
+            $id = (int)$value['id'];
+            $arrTmp[0] = "<input type='checkbox' name='$id' id='$id'>";
             $arrTmp[1] = htmlspecialchars($value['name']);
             $arrTmp[2] = htmlspecialchars($value['protocol']);
             if($value['protocol'] == "TCP" || $value['protocol'] == "UDP"){
@@ -114,10 +117,10 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
             }elseif($value['protocol'] == "ICMP"){
                 $arr = explode(":",$value['details']);
                 if(isset($arr[1]))
-                    $arrTmp[3] = "Type: ".$arr[0]." Code: ".$arr[1];
+                    $arrTmp[3] = "Type: ".htmlspecialchars($arr[0])." Code: ".htmlspecialchars($arr[1]);
             }else
                 $arrTmp[3] = "Protocol Number: ".htmlspecialchars($value['details']);
-            $arrTmp[4] = "&nbsp;<a href='?menu=$module_name&action=view&id=".$value['id']."'>"._tr('View')."</a>";
+            $arrTmp[4] = "&nbsp;<a href='?menu=$module_name&action=view&id=$id'>"._tr('View')."</a>";
             $arrData[] = $arrTmp;
         }
     }
@@ -136,7 +139,7 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
         $nameFieldType = $arrFormFilterPuertos["filter_type"]["INPUT_EXTRA_PARAM"][$field_type];
     }
 
-    $oGrid->addFilterControl(_tr("Filter applied: ").$nameFieldType." = ".$field_pattern,$_POST, array("filter_type" => "name","filter_txt" => "x"));
+    $oGrid->addFilterControl(_tr("Filter applied: ").$nameFieldType." = ".htmlspecialchars($field_pattern),$_POST, array("filter_type" => "name","filter_txt" => "x"));
 
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl","",$_POST);
     //end section filter
@@ -144,7 +147,7 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $oGrid->showFilter(trim($htmlFilter));
     $contenidoModulo = $oGrid->fetchGrid();
     if (strpos($contenidoModulo, '<form') === FALSE)
-        $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action=$url>$contenidoModulo</form>";
+        $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action='?menu=$module_name'>$contenidoModulo</form>";
     //end grid parameters
 
     return $contenidoModulo;
@@ -200,13 +203,18 @@ function NewViewPuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     }
     else if( $action == 'edit' )
     {
-        $id = $_POST['idtemp'];
+        $id = (string)getParameter('idtemp');
 
         $smarty->assign("IDTEMP", $id);
         $smarty->assign("SAVE", _tr("Save"));
 
         $oPalo = new paloSantoPortService($pDB);
-        $result = $oPalo->loadPuerto($id);
+        $result = paloSantoFirewallInput::isId($id) ? $oPalo->loadPuerto($id) : FALSE;
+        if (!is_array($result)) {
+            $smarty->assign("mb_title", _tr("Error"));
+            $smarty->assign("mb_message", _tr("Port not found"));
+            return reportPuertos($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        }
 
         $smarty->assign("EDIT", _tr("Edit"));
         $smarty->assign("IDTEMP", $id);
@@ -229,7 +237,7 @@ function NewViewPuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
                $smarty->assign("protocol_style", "style = 'display:none;'");
                $value = explode(":",$result['details']);
                $_POST['type'] = $value[0];
-               $_POST['code'] = $value[1];
+               $_POST['code'] = isset($value[1]) ? $value[1] : '';
         }else{
                $smarty->assign("port_style", "style = 'display:none;'");
                $smarty->assign("type_style", "style = 'display:none;'");
@@ -244,9 +252,14 @@ function NewViewPuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     }
     else if( $action == 'view' )
     {
-        $id = $_GET['id'];
+        $id = (string)getParameter('id');
         $oPalo = new paloSantoPortService($pDB);
-        $result = $oPalo->loadPuerto($id);
+        $result = paloSantoFirewallInput::isId($id) ? $oPalo->loadPuerto($id) : FALSE;
+        if (!is_array($result)) {
+            $smarty->assign("mb_title", _tr("Error"));
+            $smarty->assign("mb_message", _tr("Port not found"));
+            return reportPuertos($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        }
 
         $smarty->assign("EDIT", _tr("Edit"));
         $smarty->assign("IDTEMP", $id);
@@ -269,7 +282,7 @@ function NewViewPuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
                $smarty->assign("protocol_style", "style = 'display:none;'");
                $value = explode(":",$result['details']);
                $_POST['type'] = $value[0];
-               $_POST['code'] = $value[1];
+               $_POST['code'] = isset($value[1]) ? $value[1] : '';
         }else{
                $smarty->assign("port_style", "style = 'display:none;'");
                $smarty->assign("type_style", "style = 'display:none;'");
@@ -356,6 +369,7 @@ function savePuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf
     $arrFormNew = createFieldFormNew();
     $oForm      = new paloForm($smarty, $arrFormNew);
     $mode       = getParameter('mode');
+    if ($mode != 'new' && $mode != 'edit') $mode = 'new';
     $name       = getParameter("name");
     $protocol   = getParameter("protocol");
     $port1      = getParameter("port");
@@ -365,25 +379,21 @@ function savePuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf
     $code       = getParameter("code");
     $protocol_number = getParameter("protocol_number");
     $comment    = getParameter("comment");
-    $id_except  = ( $mode == 'new' ) ? 0 : getParameter('idtemp');
+    $id_except  = ( $mode == 'new' ) ? 0 : (string)getParameter('idtemp');
     $isError    = false;
 
     $oPalo = new paloSantoPortService($pDB);
     $portName = "";
-    if($oPalo->hasPuerto($protocol, $port, $type, $code, $protocol_number, $portName, $id_except) == true ){
-        $strErrorMsg = _tr("This port had already been defined").": $portName";
+    $strErrorMsg = $oPalo->validatePort($name, $protocol, $port1, $port2, $type, $code, $protocol_number);
+    if ($strErrorMsg != '') {
         $isError = true;
     }
-    else if(($protocol == "TCP" || $protocol == "UDP") && ($name=="" || $port1=="")){
-        $strErrorMsg = _tr("The name and the port can not be empty fields");
+    else if ($mode == 'edit' && !paloSantoFirewallInput::isId($id_except)) {
+        $strErrorMsg = _tr("Port not found");
         $isError = true;
     }
-    else if($protocol == "ICMP" && ($name=="" || $type=="" || $code=="")){
-        $strErrorMsg = _tr("The name, type and code can not be empty fields");
-        $isError = true;
-    }
-    else if($protocol == "IP" && ($name=="" || $protocol_number=="")){
-        $strErrorMsg = _tr("The name and the protocol number can not be empty fields");
+    else if($oPalo->hasPuerto($protocol, $port, $type, $code, $protocol_number, $portName, $id_except) == true ){
+        $strErrorMsg = _tr("This port had already been defined").": ".htmlspecialchars($portName);
         $isError = true;
     }
     else if(!$oForm->validateForm($_POST)) {
@@ -438,14 +448,16 @@ function deletePuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $str_msj_error = "";
 
     foreach( $_POST as $key => $value ){
-        if( $value == "on" ){
+        if( $value == "on" && paloSantoFirewallInput::isId($key) ){
 	    $port = "";
 	    if(!$oPalo->isPortInService($key, $port)){
 		if( $oPalo->deletePuerto($key) == false )
 		    $str_msj_error .= $oPalo->errMsg."<br />";
 	    }
 	    else
-		$str_msj_error .= _tr("Port used in a firewall rule").": $port[name]. "._tr("You have to delete the rule related in order to delete this port")."<br />";
+		$portRow = $oPalo->loadPuerto($key);
+		$port = is_array($portRow) ? $portRow['name'] : $key;
+		$str_msj_error .= _tr("Port used in a firewall rule").": ".htmlspecialchars((string)$port).". "._tr("You have to delete the rule related in order to delete this port")."<br />";
         }
     }
     if( strlen($str_msj_error) == 0 ){

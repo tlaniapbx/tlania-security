@@ -152,10 +152,10 @@ function atacar(origen,destino,hora,nombre) {
 
     if(enableAnimations==0) return;
 
-    if(origen==destino) {
+    // Without a known home location the attack is only logged
+    if(origen==destino || typeof(homeLatitude) == 'undefined' || typeof(polygonSeries.getPolygonById(origen)) == 'undefined') {
         Sound.playRico();
 
-        name = am4geodata_data_countries2[origen].country;
         latestAttacks.push(lang["{0}: Stopped attack from {1}"].format(hora,nombre));
         if(latestAttacks.length>5) {
             latestAttacks.shift();
@@ -212,7 +212,6 @@ function atacar(origen,destino,hora,nombre) {
         setTimeout(function() { line.line.dispose(); bomb[now].dispose(); }, 1000);
         Sound.playPew();
 
-        name = am4geodata_data_countries2[origen].country;
         latestAttacks.push(lang["{0}: Stopped attack from {1}"].format(hora,nombre));
         if(latestAttacks.length>5) {
             latestAttacks.shift();

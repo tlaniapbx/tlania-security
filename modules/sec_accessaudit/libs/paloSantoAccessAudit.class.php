@@ -23,26 +23,47 @@
   $Id: paloSantoAccessAudit.class.php, Thu 20 May 2021 03:45:02 PM EDT, nicolas@issabel.com
 */
 
-include_once "modules/asterisk_log/libs/LogParser_Full.class.php";
+// LogParser_Full ships with the Asterisk log module of issabel-reports
+define('ISSABEL_ACCESSAUDIT_PARSER', 'modules/asterisk_log/libs/LogParser_Full.class.php');
+if (!class_exists('LogParser_Full', FALSE) && stream_resolve_include_path(ISSABEL_ACCESSAUDIT_PARSER) !== FALSE)
+    include_once ISSABEL_ACCESSAUDIT_PARSER;
 
 class paloSantoAccessaudit{
     var $_DB;
-    var $errMsg;
-    var $astLog;
+    var $errMsg = '';
+    var $astLog = NULL;
 
     function __construct()
     {
-        $this->astLog = new LogParser_Full("/var/log/issabel","audit");
+        if (class_exists('LogParser_Full')) {
+            $this->astLog = new LogParser_Full("/var/log/issabel","audit");
+        } else {
+            $this->errMsg = _tr('The audit log viewer needs the Asterisk log module (issabel-reports package), which is not installed');
+        }
+    }
+
+    function isAvailable()
+    {
+        return !is_null($this->astLog);
+    }
+
+    function listarFechas()
+    {
+        if (is_null($this->astLog)) return array();
+        $f = $this->astLog->listarFechas();
+        return is_array($f) ? $f : array();
     }
 
     function ObtainNumAccessLogs($sFecha)
     {
+        if (is_null($this->astLog)) return array(0);
         $total = $this->astLog->numeroBytesMensajesFecha($sFecha);
-        return array($total);
+        return array((int)$total);
     }
 
     function ObtainAccessLogs($limit, $offset, $sFecha)
     {
+        if (is_null($this->astLog)) return array();
         $iBytesLeidos = 0;
         $lineas = array();
         $this->astLog->posicionarMensaje($sFecha, $offset);
@@ -51,7 +72,7 @@ class paloSantoAccessaudit{
             $pos = $this->astLog->obtenerPosicionMensaje();
             $s = $this->astLog->siguienteMensaje();
             // Se desactiva la condición porque ya no todas las líneas empiezan con corchete
-            if (!(count($lineas) == 0 && !is_null($s) && $s[0] != '[')) {
+            if (!is_null($s) && !(count($lineas) == 0 && $s !== '' && $s[0] != '[')) {
                 $regs = NULL;
                 if (preg_match('/^\[([[:alnum:][:space:]\:]+)\][[:space:]]+([[:alpha:]]+)[[:space:]]+([^[:space:]]+):[[:space:]]+(.*)$/', $s, $regs)) {
                     $l = array(

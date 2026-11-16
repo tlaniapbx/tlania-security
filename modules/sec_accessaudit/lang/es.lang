@@ -37,5 +37,6 @@ $arrLangModule=array(
 "offset" => "offset",
 "Asterisk Logs" => "Logs de Asterisk",
 "Source" => "Origen",
+"The audit log viewer needs the Asterisk log module (issabel-reports package), which is not installed" => "El visor de auditoría necesita el módulo de registros de Asterisk (paquete issabel-reports), que no está instalado",
 );
 ?>

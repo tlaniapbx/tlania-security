@@ -26,6 +26,7 @@ function _moduleContent(&$smarty, $module_name) {
     //include module files
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/$module_name/libs/issabelAttacks.class.php";
+    include_once "modules/$module_name/libs/issabelGeoIPMap.class.php";
 
     $lang=get_language();
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
@@ -45,75 +46,54 @@ function _moduleContent(&$smarty, $module_name) {
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    $pDB     = new paloDB($arrConf['dsn_conn_database']);
-    $pAttack = new issabelAttacks($pDB);
-
     $action = getAction();
     if($action=="") {
-        $content = viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $arrLang);
+        $content = viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $arrLang);
         return $content;
-    } else {
-        $return = '';
-        switch($action) {
-            case 'block':
-                $pais = getParameter('block');
-                $sComando = '/usr/bin/issabel-helper fwconfig --block_country='.escapeshellarg($pais);
-                exec($sComando, $output, $ret);
-                $return = "$pais blocked";
-                break;
-            case 'unblock':
-                $pais = getParameter('unblock');
-                $sComando = '/usr/bin/issabel-helper fwconfig --whitelist_country='.escapeshellarg($pais);
-                exec($sComando, $output, $ret);
-                $return = "$pais whitelisted";
-                break;
-            case 'noneblock':
-                $pais = getParameter('noneblock');
-                $sComando = '/usr/bin/issabel-helper fwconfig --none_country='.escapeshellarg($pais);
-                exec($sComando, $output, $ret);
-                $return = "$pais delisted";
-                break;
-            case 'f2b':
-                $sComando = '/usr/bin/issabel-helper fwconfig --listfail2banblocked';
-                $output = $ret = NULL;
-                exec($sComando, $output, $ret);
-                $return = isset($output[0])?$output[0]:'';
-                break;
-            case 'homecountry':
-                $sComando = '/usr/bin/issabel-helper fwconfig --homecountry';
-                $output = $ret = NULL;
-                exec($sComando, $output, $ret);
-                $return = isset($output[0])?$output[0]:'';
-                break;
-            case 'pass':
-                $sComando = '/usr/bin/issabel-helper fwconfig --listgeopass';
-                $output = $ret = NULL;
-                exec($sComando, $output, $ret);
-                $return = isset($output[0])?$output[0]:'';
-                break;
-             case 'blocked':
-                $sComando = '/usr/bin/issabel-helper fwconfig --listgeoblocked';
-                $output = $ret = NULL;
-                exec($sComando, $output, $ret);
-                $return = isset($output[0])?$output[0]:'';
-                break;
-             case 'getattacks':
-                 $result = $pAttack->getAttacks();
-                 header('Content-type: application/json; charset=utf-8');
-                 echo json_encode($result,1);
-                 break;
-            default:
-                break;
-        }
-        return $return;
     }
+
+    $return = '';
+    switch($action) {
+        case 'block':
+        case 'unblock':
+        case 'noneblock':
+            $r = issabelGeoIPMap::countryAction($action, (string)getParameter($action));
+            $return = $r[1];
+            break;
+        case 'f2b':
+            $return = issabelGeoIPMap::filterF2bJson(issabelGeoIPMap::helperLine('--listfail2banblocked'));
+            break;
+        case 'homecountry':
+            $return = issabelGeoIPMap::filterHomeCountry(issabelGeoIPMap::helperLine('--homecountry'));
+            break;
+        case 'pass':
+            $return = issabelGeoIPMap::filterCountryList(issabelGeoIPMap::helperLine('--listgeopass'));
+            break;
+        case 'blocked':
+            $return = issabelGeoIPMap::filterCountryList(issabelGeoIPMap::helperLine('--listgeoblocked'));
+            break;
+        case 'getattacks':
+            $pDB     = new paloDB($arrConf['dsn_conn_database']);
+            $pAttack = new issabelAttacks($pDB);
+            $result = issabelGeoIPMap::filterAttacks($pAttack->getAttacks());
+            header('Content-type: application/json; charset=utf-8');
+            echo issabelGeoIPMap::jsonForScript($result);
+            return '';
+        default:
+            break;
+    }
+    header('Content-type: text/plain; charset=utf-8');
+    return $return;
 }
 
-function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf, $arrLang) {
-    $lang = get_language();
+function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $arrLang) {
+    $lang = (string)get_language();
+    if (!preg_match('/^[a-z]{2}$/D', $lang)) $lang = 'en';
     $smarty->assign("lang",strtoupper($lang));
-    $smarty->assign("LANG",$arrLang);
+    $smarty->assign("LANG_JSON", issabelGeoIPMap::jsonForScript((object)$arrLang));
     $smarty->assign('module_name', $module_name);
+    $smarty->assign('GEOIP_UNAVAILABLE', issabelGeoIPMap::geoipAvailable()
+        ? '' : _tr('GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available'));
     $content = $smarty->fetch("$local_templates_dir/map.tpl");
     return $content;
 }

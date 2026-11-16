@@ -57,14 +57,20 @@ function _moduleContent(&$smarty, $module_name)
 function report_AccessAudit($smarty, $module_name, $local_templates_dir)
 {
     $pAccessLogs   = new paloSantoAccessaudit();
-    $listaFechas     = $pAccessLogs->astLog->listarFechas();
+    if (!$pAccessLogs->isAvailable()) {
+        $smarty->assign("mb_title", _tr("Error"));
+        $smarty->assign("mb_message", htmlspecialchars($pAccessLogs->errMsg));
+        return '<div class="alert alert-warning" style="margin:10px;">'.htmlspecialchars($pAccessLogs->errMsg).'</div>';
+    }
+    $listaFechas     = $pAccessLogs->listarFechas();
+    $ultimaFecha     = (count($listaFechas) > 0) ? $listaFechas[count($listaFechas) - 1] : date('Y-m-d');
     $arrFormElements = createFieldFilter($listaFechas);
-    $field_pattern   = getParameter("filter");
+    $field_pattern   = (string)getParameter("filter");
     $busqueda        = getParameter('busqueda');
     $sUltimaBusqueda = getParameter('ultima_busqueda');
-    $iUltimoOffset   = getParameter('ultimo_offset');
+    $iUltimoOffset   = (string)getParameter('ultimo_offset');
 
-    if (is_null($busqueda) || trim($busqueda) == '') $busqueda = '';
+    if (!is_string($busqueda) || trim($busqueda) == '') $busqueda = '';
     if ($busqueda != '') $_POST['busqueda'] = $busqueda;
 
     /* Última búsqueda, si existe */
@@ -74,8 +80,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
         $iUltimoOffset   = NULL;
     }
 
-    if (!preg_match("/".$arrFormElements['filter']['VALIDATION_EXTRA_PARAM']."/", $field_pattern))
-        $field_pattern = $listaFechas[count($listaFechas) - 1];
+    if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $field_pattern))
+        $field_pattern = $ultimaFecha;
 
     $_POST['filter']   = $field_pattern;
     $oFilterForm = new paloForm($smarty, $arrFormElements);
@@ -93,8 +99,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     $iNumLineasPorPagina  = 30;
     $iEstimadoBytesPagina = $iNumLineasPorPagina * 128;
 
-    $iOffsetVerdadero = getParameter('offset');
-    if (is_null($iOffsetVerdadero) || !preg_match('/^[[:digit:]]+$/', $iOffsetVerdadero))
+    $iOffsetVerdadero = (string)getParameter('offset');
+    if (!preg_match('/^[[:digit:]]+$/D', $iOffsetVerdadero))
         $iOffsetVerdadero = 0;
 
     if ($iOffsetVerdadero >= $totalBytes) $iOffsetVerdadero = 0;
@@ -121,8 +127,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
 
     if ($iPosPrevio < 0) $iPosPrevio = 0;
     if ($iPosSiguiente > count($arrResult) - 1) $iPosSiguiente = count($arrResult) - 1;
-    $iOffsetPrevio    = $arrResult[$iPosPrevio]['offset'];
-    $iOffsetSiguiente = $arrResult[$iPosSiguiente]['offset'];
+    $iOffsetPrevio    = isset($arrResult[$iPosPrevio]) ? $arrResult[$iPosPrevio]['offset'] : 0;
+    $iOffsetSiguiente = isset($arrResult[$iPosSiguiente]) ? $arrResult[$iPosSiguiente]['offset'] : 0;
 
     $limit=30;
     $total=(int)($totalBytes / 128);
@@ -140,7 +146,9 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
             $arrResult =$pAccessLogs->ObtainAccessLogs($totalBytes, 0, $field_pattern);
         else
             $arrResult =$pAccessLogs->ObtainAccessLogs(10 * $iEstimadoBytesPagina, $inicioRango, $field_pattern);
-        if (count($arrResult) <= $iNumLineasPorPagina)
+        if (count($arrResult) == 0)
+            $offset = 0;
+        else if (count($arrResult) <= $iNumLineasPorPagina)
             $offset = $arrResult[0]['offset'];
         else $offset = $arrResult[count($arrResult) - $iNumLineasPorPagina]['offset'];
         break;
@@ -153,8 +161,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
         case 'bypage':
         $numPage = ($limit==0)?0:ceil($total / $limit);
 
-        $page  = getParameter("page");
-        if(preg_match("/[0-9]+/",$page)==0)// no es un número
+        $page  = (string)getParameter("page");
+        if(preg_match('/^[0-9]+$/D',$page)==0)// no es un número
             $page = 1;
 
         if( $page > $numPage) // se está solicitando una pagina mayor a las que existen
@@ -169,7 +177,7 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
 
         $inicioBusqueda = ($page * $iEstimadoBytesPagina) - ($iEstimadoBytesPagina);
         $arrResult =$pAccessLogs->ObtainAccessLogs(10 * $iEstimadoBytesPagina, $inicioBusqueda, $field_pattern);
-                $offset = $arrResult[0]['offset'];
+        $offset = isset($arrResult[0]) ? $arrResult[0]['offset'] : 0;
 
         $oGrid->setOffsetValue($offset);
         break;
@@ -224,9 +232,10 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     $arrData = null;
     if(is_array($arrResult) && $totalBytes>0){
         foreach($arrResult as $key => $value){
-            $arrTmp[0] = $value['fecha'];
-            $arrTmp[1] = $value['tipo'];
-            $arrTmp[2] = $value['origen'];
+            $arrTmp = array();
+            $arrTmp[0] = $isExport ? $value['fecha'] : htmlspecialchars((string)$value['fecha']);
+            $arrTmp[1] = $isExport ? $value['tipo'] : htmlspecialchars((string)$value['tipo']);
+            $arrTmp[2] = $isExport ? $value['origen'] : htmlspecialchars((string)$value['origen']);
             $arrTmp[3] = $isExport ? $value['linea'] : formatLogEntry($value['linea'], (($busqueda != '') ? $busqueda : NULL));
             $arrData[] = $arrTmp;
         }
@@ -248,8 +257,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
 
     $smarty->assign("SHOW", _tr("Show"));
 
-    $oGrid->addFilterControl(_tr("Filter applied: ")._tr("Date")." = ".$_POST['filter'], $_POST, array('filter' => $listaFechas[count($listaFechas) - 1]),true);
-    $oGrid->addFilterControl(_tr("Filter applied: ")._tr('Search string')." = ".$busqueda, $_POST, array('busqueda' => ""));
+    $oGrid->addFilterControl(_tr("Filter applied: ")._tr("Date")." = ".htmlspecialchars($_POST['filter']), $_POST, array('filter' => $ultimaFecha),true);
+    $oGrid->addFilterControl(_tr("Filter applied: ")._tr('Search string')." = ".htmlspecialchars($busqueda), $_POST, array('busqueda' => ""));
 
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl", "", $_POST);
     $oGrid->showFilter(trim($htmlFilter));
@@ -258,9 +267,11 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
 
 function formatLogEntry($s, $sCadenaHighlight)
 {
-    $s = htmlentities($s, ENT_COMPAT, 'UTF-8');
-    if (!is_null($sCadenaHighlight) && trim($sCadenaHighlight) != '')
-        $s = str_replace($sCadenaHighlight, "<span style=\"background:#ffff00;\">$sCadenaHighlight</span>", $s);
+    $s = htmlentities((string)$s, ENT_COMPAT, 'UTF-8');
+    if (!is_null($sCadenaHighlight) && trim($sCadenaHighlight) != '') {
+        $h = htmlentities($sCadenaHighlight, ENT_COMPAT, 'UTF-8');
+        $s = str_replace($h, "<span style=\"background:#ffff00;\">$h</span>", $s);
+    }
     $s = '<pre>'.$s.'</pre>';
     return $s;
 }

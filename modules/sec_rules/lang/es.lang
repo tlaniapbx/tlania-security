@@ -102,6 +102,20 @@ $arrLangModule=array(
 "Apply Changes" => "Aplicar Cambios",
 "Countries" => "Países",
 "Continents" => "Continentes",
-"The firewall does not have support for GeoIP Localization" => "El cortafuegos no tiene soporte para localización GeoIP"
+"The firewall does not have support for GeoIP Localization" => "El cortafuegos no tiene soporte para localización GeoIP",
+"Invalid rule" => "Regla no válida",
+"Invalid traffic" => "Tráfico no válido",
+"Invalid protocol" => "Protocolo no válido",
+"Invalid target" => "Acción no válida",
+"Invalid interface" => "Interfaz no válida",
+"The IPv6 prefix must be a value between 1 and 128" => "El prefijo IPv6 debe ser un valor entre 1 y 128",
+"Source and destination addresses must belong to the same IP family" => "Las direcciones de origen y destino deben ser de la misma familia IP",
+"Invalid port" => "Puerto no válido",
+"Invalid ICMP type" => "Tipo ICMP no válido",
+"Invalid IP protocol" => "Protocolo IP no válido",
+"You have to list some countries or continents" => "Debe indicar algunos países o continentes",
+"Invalid country code" => "Código de país no válido",
+"Invalid continent code" => "Código de continente no válido",
+"Invalid order" => "Orden no válido",
 );
 ?>

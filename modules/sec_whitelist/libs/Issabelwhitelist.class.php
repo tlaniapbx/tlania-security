@@ -22,11 +22,14 @@
   +----------------------------------------------------------------------+
   $Id: Issabelwhitelist.class.php, Thu 13 May 2021 06:27:28 PM EDT, nicolas@issabel.com
 */
+require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
+require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
+
 class Issabelwhitelist{
     var $_DB;
     var $errMsg;
 
-    function Issabelwhitelist(&$pDB)
+    function __construct(&$pDB)
     {
         // Se recibe como parámetro una referencia a una conexión paloDB
         if (is_object($pDB)) {
@@ -38,18 +41,12 @@ class Issabelwhitelist{
 
             if (!$this->_DB->connStatus) {
                 $this->errMsg = $this->_DB->errMsg;
-                // debo llenar alguna variable de error
-            } else {
-                // debo llenar alguna variable de error
             }
         }
     }
 
-    /*HERE YOUR FUNCTIONS*/
-
     function getNumwhitelist()
     {
-
         $query   = "SELECT COUNT(*) FROM whitelist";
 
         $result=$this->_DB->getFirstRowQuery($query, false );
@@ -63,11 +60,9 @@ class Issabelwhitelist{
 
     function getwhitelist($limit, $offset)
     {
-        $where    = "";
+        $query   = "SELECT * FROM whitelist LIMIT ? OFFSET ?";
 
-        $query   = "SELECT * FROM whitelist $where LIMIT $limit OFFSET $offset";
-
-        $result=$this->_DB->fetchTable($query, true );
+        $result=$this->_DB->fetchTable($query, true, array((int)$limit, (int)$offset));
 
         if($result==FALSE){
             $this->errMsg = $this->_DB->errMsg;
@@ -80,7 +75,7 @@ class Issabelwhitelist{
     {
         $query = "SELECT * FROM whitelist WHERE ip_address=?";
 
-        $result=$this->_DB->getFirstRowQuery($query, true, array("$ip_address"));
+        $result=$this->_DB->getFirstRowQuery($query, true, array((string)$ip_address));
 
         if($result==FALSE){
             $this->errMsg = $this->_DB->errMsg;
@@ -89,8 +84,14 @@ class Issabelwhitelist{
         return $result;
     }
 
+    /**
+     * Removes the address from the database and from the running firewall.
+     * A stored value that is not a valid address (legacy data) is only
+     * removed from the database: it never reaches the helper.
+     */
     function deletewhitelist($ip_address)
     {
+        $ip_address = (string)$ip_address;
         $query = "DELETE FROM whitelist WHERE ip_address=?";
 
         $result = $this->_DB->genQuery($query,array($ip_address));
@@ -100,65 +101,58 @@ class Issabelwhitelist{
             return null;
         }
 
-        $sComando = '/usr/bin/issabel-helper fwconfig --remove_wl '.escapeshellarg($ip_address).' 2>&1';
-        $output = $ret = NULL;
-        exec($sComando, $output, $ret);
+        $normalized = paloSantoFirewallInput::normalizeCidr($ip_address);
+        if (is_null($normalized)) return TRUE;
+
+        $output = NULL;
+        $ret = paloSantoSecurityHelper::run(array('fwconfig', '--remove_wl='.$normalized), $output);
         if ($ret != 0) {
+            $this->errMsg = _tr('The address was removed from the list but the firewall could not be updated');
             return FALSE;
         }
         return TRUE;
-
     }
 
+    /**
+     * Stores a validated address or network (IPv4/IPv6, optional prefix,
+     * saved as its network address) and adds it to the running firewall.
+     */
     function savewhitelist($ip_address,$note)
     {
+        $normalized = paloSantoFirewallInput::normalizeCidr(trim((string)$ip_address));
+        if (is_null($normalized)) {
+            $this->errMsg = _tr('The IP address or network format is not valid');
+            return null;
+        }
+
         $query = "INSERT INTO whitelist (ip_address,note) VALUES ( ?, ? )";
 
-        $result = $this->_DB->genQuery($query,array($ip_address, $note));
+        $result = $this->_DB->genQuery($query,array($normalized, (string)$note));
 
         if($result==FALSE){
             $this->errMsg = $this->_DB->errMsg;
             return null;
         }
 
-        $sComando = '/usr/bin/issabel-helper fwconfig --add_wl '.escapeshellarg($ip_address).' 2>&1';
-        $output = $ret = NULL;
-        exec($sComando, $output, $ret);
-
+        $output = NULL;
+        $ret = paloSantoSecurityHelper::run(array('fwconfig', '--add_wl='.$normalized), $output);
         if ($ret != 0) {
+            $this->errMsg = _tr('The address was saved but the firewall could not be updated');
             return FALSE;
         }
         return TRUE;
-
     }
 
+    /** Returns '' when the value is an IPv4/IPv6 address or network, otherwise the error. */
     function validateIpOrMask($variable) {
+        if (paloSantoFirewallInput::isCidr(trim((string)$variable)) && strpos((string)$variable, "\n") === FALSE)
+            return '';
+        return _tr("Invalid Format");
+    }
 
-        $error = "";
-        if(!preg_match("/^([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})$/", $variable, $arrReg)) {
-
-            if(!preg_match("/^([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})\/([[:digit:]]{1,2})$/", $variable, $arrReg)) {
-                $error = _tr("Invalid Format");
-            } else {
-                if(($arrReg[1]<=255) and ($arrReg[1]>0) and ($arrReg[2]<=255) and ($arrReg[2]>=0) and
-                    ($arrReg[3]<=255) and ($arrReg[3]>=0) and ($arrReg[4]<=255) and ($arrReg[4]>=0) and
-                    ($arrReg[5]>=0) and ($arrReg[5]<=32)) {
-                    $return = true;
-                } else {
-                    $error = _tr("Invalid Format");
-                }
-            }
-
-        } else {
-            if(($arrReg[1]<=255) and ($arrReg[1]>0) and ($arrReg[2]<=255) and ($arrReg[2]>=0) and
-               ($arrReg[3]<=255) and ($arrReg[3]>=0) and ($arrReg[4]<=255) and ($arrReg[4]>=0)) {
-                $return = true;
-            } else {
-                $error = _tr("Invalid Format");
-            }
-        }
-        return $error;
-
+    /** Canonical form used to store and compare addresses, NULL when invalid. */
+    function normalize($variable) {
+        return paloSantoFirewallInput::normalizeCidr(trim((string)$variable));
     }
 
     public function checkTable() {

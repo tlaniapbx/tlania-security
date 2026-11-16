@@ -57,6 +57,8 @@ $arrLangModule=array(
 "Successful Secret Update" => "Actualización de Clave Exitosa",
 "Change Secret" => "Cambiar Clave",
 "Weak Key" => "Clave Débil",
-"Status" => "Estado" 
+"Status" => "Estado",
+"Extension not found" => "Extensión no encontrada",
+"Unsupported device technology" => "Tecnología de dispositivo no soportada",
 );
 ?>

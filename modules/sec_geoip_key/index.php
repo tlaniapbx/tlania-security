@@ -50,9 +50,7 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion resource
-    //$pDB = new paloDB($arrConf['dsn_conn_database']);
-    $pDB = "";
+    $pDB = NULL;
 
     //actions
     $action = getAction();
@@ -71,31 +69,11 @@ function _moduleContent(&$smarty, $module_name)
 
 function viewFormGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $pGeoIP_KEY = new issabelGeoIP_KEY($pDB);
     $arrFormGeoIP_KEY = createFieldForm();
     $oForm = new paloForm($smarty,$arrFormGeoIP_KEY);
 
-    //begin, Form data persistence to errors and other events.
     $_DATA  = $_POST;
-    $action = getParameter("action");
-    $id     = getParameter("id");
-    $smarty->assign("ID", $id); //persistence id with input hidden in tpl
-
-    if($action=="view")
-        $oForm->setViewMode();
-    else if($action=="view_edit" || getParameter("save_edit"))
-        $oForm->setEditMode();
-    //end, Form data persistence to errors and other events.
-
-    if($action=="view" || $action=="view_edit"){ // the action is to view or view_edit.
-        $dataGeoIP_KEY = $pGeoIP_KEY->getGeoIP_KEYById($id);
-        if(is_array($dataGeoIP_KEY) & count($dataGeoIP_KEY)>0)
-            $_DATA = $dataGeoIP_KEY;
-        else{
-            $smarty->assign("mb_title", _tr("Error get Data"));
-            $smarty->assign("mb_message", $pGeoIP_KEY->errMsg);
-        }
-    }
+    $smarty->assign("ID", "");
 
     $smarty->assign("SAVE", _tr("Save"));
     $smarty->assign("EDIT", _tr("Edit"));
@@ -111,7 +89,7 @@ function viewFormGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $
 
 function saveNewGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $pGeoIP_KEY = new issabelGeoIP_KEY($pDB);
+    $pGeoIP_KEY = new issabelGeoIP_KEY();
     $arrFormGeoIP_KEY = createFieldForm();
     $oForm = new paloForm($smarty,$arrFormGeoIP_KEY);
 
@@ -122,23 +100,18 @@ function saveNewGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $a
         $strErrorMsg = "<b>"._tr("The following fields contain errors").":</b><br/>";
         if(is_array($arrErrores) && count($arrErrores) > 0){
             foreach($arrErrores as $k=>$v)
-                $strErrorMsg .= "$k, ";
+                $strErrorMsg .= htmlspecialchars($k).", ";
         }
         $smarty->assign("mb_message", $strErrorMsg);
         $content = viewFormGeoIP_KEY($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
     }
     else{
-        //NO ERROR, HERE IMPLEMENTATION OF SAVE
-        $key = stripslashes(trim(getParameter('key')));
-        $respuesta = array();
-        exec('/usr/bin/issabel-helper manage_geoip_key save '.$key, $respuesta, $retorno);
-        $output = implode(" ",$respuesta);
-        $output2      = trim($output);
-        
-        if ($retorno == 0){ 
-        $smarty->assign("mb_message", _tr("updated"));
+        $key = trim((string)getParameter('key'));
+        if ($pGeoIP_KEY->saveKey($key)) {
+            $smarty->assign("mb_message", _tr("updated"));
         } else {
-        $smarty->assign("mb_message", _tr("ERROR"));
+            $smarty->assign("mb_title", _tr("Validation Error"));
+            $smarty->assign("mb_message", $pGeoIP_KEY->errMsg);
         }
         $content = viewFormGeoIP_KEY($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
     }
@@ -147,14 +120,10 @@ function saveNewGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $a
 
 function createFieldForm()
 {
-    $respuesta = array();
-    exec('/usr/bin/issabel-helper manage_geoip_key get ', $respuesta, $retorno);
-    $output = implode(" ",$respuesta);
-    $saved_key      = trim($output);
     if (!isset($_POST['key'])) {
-        $_POST['key'] = $saved_key;
+        $pGeoIP_KEY = new issabelGeoIP_KEY();
+        $_POST['key'] = $pGeoIP_KEY->getKey();
     }
-    $arrOptions = array('val1' => 'Value 1', 'val2' => 'Value 2', 'val3' => 'Value 3');
 
     $arrFields = array(
             "key"   => array( "LABEL"                  => _tr("key"),

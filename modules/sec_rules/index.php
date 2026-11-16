@@ -94,7 +94,13 @@ function _moduleContent(&$smarty, $module_name)
 
 function dosort($pDB) {
     $pRules = new paloSantoRules($pDB);
-    $data = json_decode($_POST['json'],1);
+    $data = json_decode((string)getParameter('json'), TRUE);
+    if (!is_array($data)) return json_encode(array('message' => 'error'));
+    foreach ($data as $move) {
+        if (!is_array($move) || !isset($move['newPosition'], $move['oldPosition']) ||
+            !paloSantoFirewallInput::isId($move['newPosition']) || !paloSantoFirewallInput::isId($move['oldPosition']))
+            return json_encode(array('message' => 'error'));
+    }
     $sum=0;
     if(isset($_POST['geoip'])) {
         $sum=100000;
@@ -179,6 +185,7 @@ function createFieldForm($pDB,$arrValues = array())
     $query.= "FROM countries LEFT JOIN continents ON continent_code=continents.code ";
     $query.= "ORDER BY continent_code,countries.name";
     $arrCountries = $pDBcountries->fetchTable($query, true);
+    if (!is_array($arrCountries)) $arrCountries = array();
     $arrPais = array();
     $continent='';
     foreach($arrCountries as $idx=>$data) {
@@ -187,6 +194,7 @@ function createFieldForm($pDB,$arrValues = array())
 
     $query = "SELECT code,name FROM continents";
     $arrContinents = $pDBcountries->fetchTable($query, true);
+    if (!is_array($arrContinents)) $arrContinents = array();
     $arrContinente = array();
     $continent='';
     foreach($arrContinents as $idx=>$data) {
@@ -260,9 +268,9 @@ function createFieldForm($pDB,$arrValues = array())
             "ip_source"       => array( "LABEL"                  => _tr("IP Source"),
                 "REQUIRED"               => "no",
                 "INPUT_TYPE"             => "TEXT",
-                "INPUT_EXTRA_PARAM"      => array("style" => "width:110px", "class" => "frm-control"),
-                "VALIDATION_TYPE"        => "ereg",
-                "VALIDATION_EXTRA_PARAM" => "^([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})$"
+                "INPUT_EXTRA_PARAM"      => array("style" => "width:220px", "class" => "frm-control"),
+                "VALIDATION_TYPE"        => "text",
+                "VALIDATION_EXTRA_PARAM" => ""
                 ),
             "mask_source"     => array( "LABEL"                  => "mask_source",
                     "REQUIRED"               => "no",
@@ -274,9 +282,9 @@ function createFieldForm($pDB,$arrValues = array())
             "ip_destin"      => array(  "LABEL"                  => _tr("IP Destiny"),
                     "REQUIRED"               => "no",
                     "INPUT_TYPE"             => "TEXT",
-                    "INPUT_EXTRA_PARAM"      => array("style" => "width:110px", "class" => "frm-control"),
-                    "VALIDATION_TYPE"        => "ereg",
-                    "VALIDATION_EXTRA_PARAM" => "^([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})\.([[:digit:]]{1,3})$"
+                    "INPUT_EXTRA_PARAM"      => array("style" => "width:220px", "class" => "frm-control"),
+                    "VALIDATION_TYPE"        => "text",
+                    "VALIDATION_EXTRA_PARAM" => ""
                     ),
             "mask_destin"     => array( "LABEL"                  => "mask_destiny",
                     "REQUIRED"               => "no",
@@ -391,225 +399,62 @@ function createFieldForm($pDB,$arrValues = array())
     return $arrFields;
 }
 
+function rulesJSON($status, $title, $message)
+{
+    $r = array('status' => $status);
+    if (!is_null($title)) $r['title'] = $title;
+    $r['message'] = $message;
+    return json_encode($r);
+}
+
 function saveRulesAjax($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $arrValues = array();
-    $str_error = "";
-    $arrFormNew = createFieldForm($pDB);
-    $oForm = new paloForm($smarty, $arrFormNew);
-    $id = getParameter("id");
-    $arrValues['id'] = $id;
-    if($id == "") {
-        $state = "new";
-    } else {
-        $state = "edit";
+    $id = (string)getParameter("id");
+    if ($id !== '' && !paloSantoFirewallInput::isId($id))
+        return rulesJSON('error', _tr('Validation Error'), _tr('Invalid rule'));
+
+    $arrValues = array(
+        'id'              => $id,
+        'traffic'         => (string)getParameter("id_traffic"),
+        'interface_in'    => (string)getParameter("interface_in"),
+        'interface_out'   => (string)getParameter("interface_out"),
+        'ip_source'       => trim((string)getParameter("ip_source")),
+        'mask_source'     => trim((string)getParameter("mask_source")),
+        'ip_destin'       => trim((string)getParameter("ip_destin")),
+        'mask_destin'     => trim((string)getParameter("mask_destin")),
+        'protocol'        => (string)getParameter("id_protocol"),
+        'port_in'         => (string)getParameter("port_in"),
+        'port_out'        => (string)getParameter("port_out"),
+        'type_icmp'       => (string)getParameter("type_icmp"),
+        'id_ip'           => (string)getParameter("id_ip"),
+        'state'           => '',
+        'geoipcountries'  => getParameter("geoipcountries"),
+        'geoipcontinents' => getParameter("geoipcontinents"),
+        'target'          => (string)getParameter("target"),
+        'orden'           => (string)getParameter("orden"),
+    );
+    foreach (array('geoipcountries', 'geoipcontinents') as $k) {
+        if (is_null($arrValues[$k])) $arrValues[$k] = '';
+        if (!is_array($arrValues[$k])) $arrValues[$k] = (string)$arrValues[$k];
     }
-    //************************************************************************************************************
-    //** TRAFFIC **
-    //************************************************************************************************************
-    $arrValues['traffic'] = getParameter("id_traffic");
-    if( $arrValues['traffic'] == "INPUT" ){
-        $arrValues['interface_in'] = getParameter("interface_in");
-        if( strlen($arrValues['interface_in']) == 0 )
-            $str_error .= ( strlen($str_error) == 0 ) ? "interface_in" : ", interface_in" ;
+    $states = array();
+    if (getParameter("established") == "on") $states[] = 'Established';
+    if (getParameter("related") == "on") $states[] = 'Related';
+    $arrValues['state'] = implode(',', $states);
 
-        $arrValues['interface_out'] = null;
-    }
-    else if( $arrValues['traffic'] == "OUTPUT" ){
-        $arrValues['interface_out'] = getParameter("interface_out");
-        if( strlen($arrValues['interface_out']) == 0 )
-            $str_error .= ( strlen($str_error) == 0 ) ? "interface_out" : ", interface_out" ;
-
-        $arrValues['interface_in'] = null;
-    }
-    else if( $arrValues['traffic'] == "FORWARD" )
-    {
-        $arrValues['interface_in'] = getParameter("interface_in");
-        if( strlen($arrValues['interface_in']) == 0 )
-            $str_error .= ( strlen($str_error) == 0 ) ? "interface_in" : ", interface_in" ;
-
-        $arrValues['interface_out'] = getParameter("interface_out");
-        if( strlen($arrValues['interface_out']) == 0 )
-            $str_error .= ( strlen($str_error) == 0 ) ? "interface_out" : ", interface_out" ;
-    }
-
-    //************************************************************************************************************
-    //** SOURCE **
-    //************************************************************************************************************
-
-    $arrValues['ip_source'] = getParameter("ip_source");
-    $arrValues['mask_source'] = getParameter("mask_source");
-    $arrValues['ip_destin'] = getParameter("ip_destin");
-    $arrValues['mask_destin'] = getParameter("mask_destin");
-
-    //************************************************************************************************************
-    //** PROTOCOL **
-    //************************************************************************************************************
-
-    $arrValues['protocol'] = getParameter("id_protocol");
-    if( $arrValues['protocol'] == 'TCP' || $arrValues['protocol'] == 'UDP' )
-    {
-        $arrValues['port_in'] = getParameter("port_in");
-        if( strlen($arrValues['port_in']) == 0 ) $str_error .= ( strlen($str_error) == 0 ) ? "port_in" : ", port_in" ;
-
-        $arrValues['port_out'] = getParameter("port_out");
-        if(strlen($arrValues['port_out']) == 0) $str_error .= ( strlen($str_error) == 0 ) ? "port_out" : ", port_out" ;
-
-        $arrValues['type_icmp'] = null;
-        $arrValues['id_ip'] = null;
-        $arrValues['state'] = "";
-    }
-    else if( $arrValues['protocol'] == 'ICMP' )
-    {
-        $arrValues['port_in'] = null;
-        $arrValues['port_out'] = null;
-        $arrValues['state'] = "";
-
-        $arrValues['type_icmp'] = getParameter("type_icmp");
-        if( strlen($arrValues['type_icmp']) == 0 ) $str_error .= ( strlen($str_error) == 0) ? "type" : ", type";
-
-        $arrValues['id_ip'] = null;
-    }
-    else if( $arrValues['protocol'] == 'IP' )
-    {
-        $arrValues['port_in'] = null;
-        $arrValues['port_out'] = null;
-        $arrValues['type_icmp'] = null;
-        $arrValues['state'] = "";
-
-        $arrValues['id_ip'] = getParameter("id_ip");
-        if( strlen($arrValues['id_ip']) == 0 ) $str_error .= ( strlen($str_error) == 0) ? "id" : ", id";
-    }
-    else if($arrValues['protocol'] == 'STATE'){
-        $arrValues['port_in'] = null;
-        $arrValues['port_out'] = null;
-        $arrValues['type_icmp'] = null;
-        $arrValues['id_ip'] = null;
-        $established = getParameter("established");
-        $related = getParameter("related");
-        if($established == "on"){
-            $arrValues['state'] = "Established";
-            if($related == "on")
-                $arrValues['state'].= ",Related";
-        }
-        else{
-            if($related == "on")
-                $arrValues['state'] = "Related";
-            else{
-                $str_error .= ( strlen($str_error) == 0) ? _tr("You have to select at least one state") : ", "._tr("You have to select at least one state");
-            }
-        }
-    } else if($arrValues['protocol'] == 'GEOIP') {
-        $arrValues['port_in'] = null;
-        $arrValues['port_out'] = null;
-        $arrValues['type_icmp'] = null;
-        $arrValues['id_ip'] = null;
-        $geoipcountries = getParameter("geoipcountries");
-        $geoipcontinents = getParameter("geoipcontinents");
-
-        if($geoipcountries == '' && $geoipcontinents == '') {
-            $str_error .= _tr("You have to list some countries or continents");
-        }
-
-        $arrValues['geoipcountries'] = $geoipcountries;
-        $arrValues['geoipcontinents'] = $geoipcontinents;
-
-    } else {
-        $arrValues['port_in'] = "";
-        $arrValues['port_out'] = "";
-        $arrValues['type_icmp'] = "";
-        $arrValues['id_ip'] = "";
-        $arrValues['state'] = "";
-    }
-
-    //************************************************************************************************************
-    //** TARGET **
-    //************************************************************************************************************
-
-    $arrValues['target'] = getParameter("target");
-    if( strlen($arrValues['target']) == 0 ) $str_error .= ( strlen($str_error) == 0) ? "target" : ", target";
-
-    $arrValues['orden'] = getParameter("orden");
-    //**********************
-    //MENSSAGE ERROR
-    //**********************
-
-    if( strlen($str_error) != 0 ){
-        $mb_title = "ERROR";
-        $mb_message =  $str_error;
-        return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-    }
-
-    if(!$oForm->validateForm($_POST)) {
-        // Falla la validación básica del formulario
-        $strErrorMsg = "<b>"._tr('The following fields contain errors').":</b><br/>";
-        $arrErrores = $oForm->arrErroresValidacion;
-        if(is_array($arrErrores) && count($arrErrores) > 0){
-            foreach($arrErrores as $k=>$v) {
-                $strErrorMsg .= "$k: [$v[mensaje]] <br /> ";
-            }
-        }
-        $mb_title   = _tr("Validation Error");
-        $mb_message = $strErrorMsg;
-        return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-
-    }
-    else if($arrValues['mask_source'] > 32 || $arrValues['mask_destin'] > 32){
-        $mb_title   = _tr("Validation Error");
-        $mb_message = _tr("The bit masks must be values less than 33");
-        return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-    }
-    else if(($arrValues['ip_source'] != "0.0.0.0" && $arrValues['ip_source'] != "" && $arrValues['mask_source'] == "0")||($arrValues['ip_destin'] != "0.0.0.0" && $arrValues['ip_destin'] != "" && $arrValues['mask_destin'] == "0")){
-        $mb_title   = _tr("Validation Error");
-        $mb_message = _tr("Wrong Mask");
-        return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-    }
-
-    $arrValues['ip_source'] = ($arrValues['ip_source'] == "")? "0.0.0.0" : $arrValues['ip_source'];
-    $arrValues['ip_destin'] = ($arrValues['ip_destin'] == "")? "0.0.0.0" : $arrValues['ip_destin'];
-    $ipOrigen = explode(".",$arrValues['ip_source']);
-    $ipDestino = explode(".",$arrValues['ip_destin']);
-    if($ipOrigen[0]>255 || $ipOrigen[1]>255 || $ipOrigen[2]>255 || $ipOrigen[3]>255 || $ipDestino[0]>255 || $ipDestino[1]>255 || $ipDestino[2]>255 || $ipDestino[3]>255){
-        $mb_title   = _tr("Validation Error");
-        $mb_message = _tr("Wrong value for ip");
-        return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-    }
-    $arrValues['mask_source'] = ($arrValues['ip_source'] == "0.0.0.0") ? "0" : $arrValues['mask_source'];
-    $arrValues['mask_destin'] = ($arrValues['ip_destin'] == "0.0.0.0") ? "0" : $arrValues['mask_destin'];
-    $pNet = new paloNetwork();
     $oPalo = new paloSantoRules($pDB);
-    if($arrValues['ip_source'] != "0.0.0.0" && $arrValues['mask_source'] != "" && $arrValues['ip_source'] != ""){
-        $arrValues['ip_source'] = $pNet->getNetAdress($arrValues['ip_source'],$arrValues['mask_source']);
-    }
-    if($arrValues['ip_destin'] != "0.0.0.0" && $arrValues['mask_destin'] != "" && $arrValues['ip_destin'] != ""){
-        $arrValues['ip_destin'] = $pNet->getNetAdress($arrValues['ip_destin'],$arrValues['mask_destin']);
-    }
+    $strError = $oPalo->validateRule($arrValues);
+    if ($strError != '')
+        return rulesJSON('error', _tr('Validation Error'), $strError);
+
     if($id == ""){
-        if( $oPalo->saveRule( $arrValues ) == true )
-        {
-            $mb_title   = _tr("Message");
-            $mb_message = _tr("Successful Save");
-            return "{\"status\":\"success\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-        }
-        else
-        {
-            $mb_title   = "ERROR";
-            $mb_message = $oPalo->errMsg;
-            return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-        }
+        if ($oPalo->saveRule($arrValues) == true)
+            return rulesJSON('success', _tr("Message"), _tr("Successful Save"));
+        return rulesJSON('error', 'ERROR', $oPalo->errMsg);
     } else {
-        if( $oPalo->updateRule($arrValues,$id) == true )
-        {
-            $mb_title   = _tr("Message");
-            $mb_message = _tr("Successful Update");
-            return "{\"status\":\"success\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-        }
-        else
-        {
-            $mb_title   = "ERROR";
-            $mb_message = $oPalo->errMsg;
-            return "{\"status\":\"error\", \"title\":\"$mb_title\", \"message\": \"$mb_message\"}";
-        }
+        if ($oPalo->updateRule($arrValues, $id) == true)
+            return rulesJSON('success', _tr("Message"), _tr("Successful Update"));
+        return rulesJSON('error', 'ERROR', $oPalo->errMsg);
     }
 }
 
@@ -630,13 +475,12 @@ function activateFirewallJSON($smarty,$module_name,$local_templates_dir,$pDB,$ar
     $bFirstTime = $pRules->isFirstTime();
     $pRules->noMoreFirstTime();
     if (!$pRules->activateRules()) {
-        $ret = "{\"status\":\"error\",\"title\":\"". _tr("Error during execution of rules")."\",\"message\":\"".$pRules->errMsg."\"}";
-        return $ret;
+        return rulesJSON('error', _tr("Error during execution of rules"), $pRules->errMsg);
     }
     if ($bFirstTime) {
-        $ret = "{\"status\":\"success\",\"message\":\"". _tr("The firewall has been activated")."\"}";
+        $ret = rulesJSON('success', NULL, _tr("The firewall has been activated"));
     } else {
-        $ret = "{\"status\":\"success\",\"message\":\"". _tr("The rules have been executed in the system")."\"}";
+        $ret = rulesJSON('success', NULL, _tr("The rules have been executed in the system"));
     }
     $pRules->updateExecutedInSystem();
     return $ret;
@@ -646,13 +490,14 @@ function activateFirewallJSON($smarty,$module_name,$local_templates_dir,$pDB,$ar
 function deleteRules($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
     $pRules = new paloSantoRules($pDB);
-    $reglas = preg_split("/,/",$_POST['rules']);
+    $reglas = explode(",", (string)getParameter('rules'));
     $count=0;
     foreach($reglas as $regla_id){
+        if (!paloSantoFirewallInput::isId($regla_id)) continue;
         $count++;
         $pRules->deleteRule($regla_id);
     }
-    return "{\"status\":\"success\", \"message\":\"".sprintf(_tr("%d rules were deleted"),$count)."\"}";
+    return rulesJSON('success', NULL, sprintf(_tr("%d rules were deleted"),$count));
 }
 
 function getPorts($pDB)
@@ -697,9 +542,9 @@ function desactivateFirewallJSON($smarty,$module_name,$local_templates_dir,$pDB,
 {
     $pRules = new paloSantoRules($pDB);
     if($pRules->flushRules() && $pRules->setFirstTime()){
-        $ret = "{\"status\":\"success\",\"message\":\"". _tr("The firewall has been desactivated")."\"}";
+        $ret = rulesJSON('success', NULL, _tr("The firewall has been desactivated"));
     }else{
-        $ret = "{\"status\":\"error\",  \"message\":\"". _tr("The firewall could not be desactivated")."\"}";
+        $ret = rulesJSON('error', NULL, _tr("The firewall could not be desactivated"));
     }
     return $ret;
 }
@@ -714,8 +559,9 @@ function showDataTables($smarty, $module_name, $local_templates_dir, &$pDB, $arr
     global $arrLang;
 
     $pRules = new paloSantoRules($pDB);
-    $action = getParameter("action");
-    $id     = getParameter("id");
+    $action = (string)getParameter("action");
+    $id     = (string)getParameter("id");
+    if (!paloSantoFirewallInput::isId($id)) $id = '';
 
     $arrLangEscaped = array_map('escapeQuote', $arrLang);
 
@@ -740,10 +586,15 @@ function showDataTables($smarty, $module_name, $local_templates_dir, &$pDB, $arr
         $smarty->assign("FIRSTTIME", "no");
     }
 
-    if($action == 'edit'){
+    if($action == 'edit' && $id != ''){
         $arrtmp = $pRules->getRule($id);
-        $arripsource = explode("/",$arrtmp['ip_source']);
-        $arripdst = explode("/",$arrtmp['ip_destiny']);
+        if (!is_array($arrtmp) || count($arrtmp) == 0) $arrtmp = array();
+        foreach (array('traffic', 'eth_in', 'eth_out', 'ip_source', 'ip_destiny', 'sport', 'dport', 'icmp_type',
+            'number_ip', 'protocol', 'target', 'rule_order', 'state', 'countries', 'continents') as $k) {
+            if (!isset($arrtmp[$k])) $arrtmp[$k] = '';
+        }
+        $arripsource = explode("/",$arrtmp['ip_source']) + array('', '');
+        $arripdst = explode("/",$arrtmp['ip_destiny']) + array('', '');
         $arrValues['id_traffic']=$arrtmp['traffic'];
         $arrValues['interface_in']=$arrtmp['eth_in'];
         $arrValues['interface_out']=$arrtmp['eth_out'];
@@ -764,10 +615,10 @@ function showDataTables($smarty, $module_name, $local_templates_dir, &$pDB, $arr
         $arrValues['id']=$id;
         $content = constructForm($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $arrValues, $action);
         return $content;
-    }elseif($action == 'Activate'){
+    }elseif($action == 'Activate' && $id != ''){
         $pRules->setActivated($id);
     }
-    elseif($action == 'Desactivate'){
+    elseif($action == 'Desactivate' && $id != ''){
         $pRules->setDesactivated($id);
     }
 

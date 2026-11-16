@@ -29,6 +29,9 @@ $arrLangModule=array(
 "Add IP Address"   => "Add IP Address",
 "The IP address or network format is not valid" => "The IP address or network format is not valid",
 "This IP address had already been defined" => "This IP address had already been defined",
-"Are you sure you wish to delete the IP address?" => "Are you sure you wish to delete the IP address?"
+"Are you sure you wish to delete the IP address?" => "Are you sure you wish to delete the IP address?",
+"The address was removed from the list but the firewall could not be updated" => "The address was removed from the list but the firewall could not be updated",
+"The address was saved but the firewall could not be updated" => "The address was saved but the firewall could not be updated",
+"Invalid Format" => "Invalid Format",
 );
 ?>

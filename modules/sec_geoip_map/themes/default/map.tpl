@@ -15,10 +15,7 @@
 
 <script>
 
-var lang={};
-{foreach key=key item=item from=$LANG}
-    lang["{$key}"]="{$item}";
-{/foreach}
+var lang={$LANG_JSON};
 
 {literal}
 
@@ -53,6 +50,7 @@ am4core.ready(function() {
 {literal}
     var homeButton = new am4core.Button();
     homeButton.events.on("hit", function(){
+      if (typeof(homeLatitude) == 'undefined') return;
       mapPolygon=polygonSeries.getPolygonById(home);
       //rotateTo(mapPolygon,mapPolygon.visualLongitude*-1,mapPolygon.visualLatitude*-1);
       rotateTo(mapPolygon,homeLongitude*-1,homeLatitude*-1);
@@ -235,35 +233,40 @@ am4core.ready(function() {
         $.when(
             $.ajax( "index.php?menu=sec_geoip_map&rawmode=yes&homecountry=1" ),
         ).done(function(data) {
-            ret = data.split(",");
-            home     = ret[0];
-            publicip = ret[1];
-            $.ajax("//ipwhois.app/json/" + publicip).done(function(data) {
-                if(data.success) {
-                    homeLatitude  = parseFloat(data.latitude);
-                    homeLongitude = parseFloat(data.longitude);
-                } else {
-                    homePolygon   = polygonSeries.getPolygonById(home);
-                    homeLatitude  = homePolygon.visualLatitude;
-                    homeLongitude = homePolygon.visualLongitude;
-                }
+            // fwconfig --homecountry answers "CC,IP"; "ZZ" (or no IP) means unknown
+            ret = String(data).split(",");
+            home     = /^[A-Z]{2}$/.test(ret[0]) && ret[0] != 'ZZ' ? ret[0] : '';
+            publicip = (ret.length > 1) ? ret[1].trim() : '';
+
+            function addHome(lat, lon) {
+                if (isNaN(lat) || isNaN(lon)) return;
+                homeLatitude  = lat;
+                homeLongitude = lon;
                 imageSeriesHome.addData({
-                    "latitude":  parseFloat(homeLatitude),
-                    "longitude": parseFloat(homeLongitude),
+                    "latitude":  lat,
+                    "longitude": lon,
                     "title": lang["My Issabel"]
-                })
-  
+                });
+            }
+            function addHomeFromCountry() {
+                if (home == '') return;
+                var homePolygon = polygonSeries.getPolygonById(home);
+                if (typeof(homePolygon) == 'undefined') return;
+                addHome(homePolygon.visualLatitude, homePolygon.visualLongitude);
+            }
+
+            if (publicip == '') {
+                addHomeFromCountry();
+                return;
+            }
+            $.ajax("//ipwhois.app/json/" + encodeURIComponent(publicip)).done(function(data) {
+                if (data && data.success) {
+                    addHome(parseFloat(data.latitude), parseFloat(data.longitude));
+                } else {
+                    addHomeFromCountry();
+                }
             })
-            .fail(function() {
-                homePolygon   = polygonSeries.getPolygonById(home);
-                homeLatitude  = homePolygon.visualLatitude;
-                homeLongitude = homePolygon.visualLongitude;
-                imageSeriesHome.addData({
-                    "latitude":  homeLatitude,
-                    "longitude": homeLongitude,
-                    "title": "My Issabel"
-                })
-            })
+            .fail(addHomeFromCountry);
         });
     }); // end inited
     // check for attacks
@@ -305,5 +308,8 @@ am4core.ready(function() {
 </script>
 <div class='stars'></div>
 <div class='twinkling'></div>
+{if $GEOIP_UNAVAILABLE ne ''}
+<div class='geoip-unavailable' style='position:relative;z-index:2;margin:10px;padding:8px 12px;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:4px;'>{$GEOIP_UNAVAILABLE|escape:'html'}</div>
+{/if}
 <div id="chartdiv" class='chart' style='z-index:1;'></div>
 

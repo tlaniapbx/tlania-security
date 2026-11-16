@@ -58,6 +58,13 @@ $arrLangModule=array(
 "Validation Error" => "Error de Validación",
 "Port used in a firewall rule" => "Puerto usado en una regla del firewall",
 "You have to delete the rule related in order to delete this port" => "Usted tiene que eliminar la regla relacionada para poder eliminar este puerto",
-"Some rules could be deactivated due to these changes, please check the firewall rules" => "Algunas reglas pudieron ser desactivadas debido a estos cambios, por favor revise las reglas del corta fuegos"
+"Some rules could be deactivated due to these changes, please check the firewall rules" => "Algunas reglas pudieron ser desactivadas debido a estos cambios, por favor revise las reglas del corta fuegos",
+"Port not found" => "Puerto no encontrado",
+"Invalid protocol" => "Protocolo no válido",
+"The name can not be empty" => "El nombre no puede estar vacío",
+"Invalid name" => "Nombre no válido",
+"Ports must be numbers between 1 and 65535 and a range must go from the lower to the higher port" => "Los puertos deben ser números entre 1 y 65535 y un rango debe ir del puerto menor al mayor",
+"Invalid ICMP type or code" => "Tipo o código ICMP no válido",
+"Invalid protocol number" => "Número de protocolo no válido",
 );
 ?>

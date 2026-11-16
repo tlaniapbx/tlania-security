@@ -22,6 +22,8 @@
   +----------------------------------------------------------------------+
   $Id: paloSantoPortService.class.php, Thu 20 May 2021 08:53:45 AM EDT, nicolas@issabel.com
 */
+require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
+
 class paloSantoPortService {
     var $_DB;       // Reference to the active DB
     var $errMsg;    // Variable where the errors are stored
@@ -51,6 +53,45 @@ class paloSantoPortService {
     }
 
     /*HERE YOUR FUNCTIONS*/
+
+    /**
+     * Validates a port definition as entered in the GUI. port2 is the
+     * optional end of a TCP/UDP range.
+     *
+     * @return string   '' when valid, otherwise the error message
+     */
+    function validatePort($name, $protocol, $port1, $port2, $type, $code, $protocol_number)
+    {
+        $V = 'paloSantoFirewallInput';
+        $name = (string)$name;
+        $protocol = (string)$protocol;
+        if (!$V::isPortProtocol($protocol)) return _tr('Invalid protocol');
+        if (trim($name) === '') return _tr('The name can not be empty');
+        if (!$V::isPortName($name)) return _tr('Invalid name');
+        switch ($protocol) {
+        case 'TCP':
+        case 'UDP':
+            $port1 = (string)$port1;
+            $port2 = (string)$port2;
+            if ($port1 === '') return _tr('The name and the port can not be empty fields');
+            $spec = ($port2 === '') ? $port1 : "$port1:$port2";
+            if (!$V::isPort($port1) || ($port2 !== '' && !$V::isPort($port2)) || !$V::isPortSpec($spec))
+                return _tr('Ports must be numbers between 1 and 65535 and a range must go from the lower to the higher port');
+            break;
+        case 'ICMP':
+            if ((string)$type === '' || (string)$code === '')
+                return _tr('The name, type and code can not be empty fields');
+            if (!$V::isIcmpType((string)$type) || !$V::isByte($code))
+                return _tr('Invalid ICMP type or code');
+            break;
+        case 'IP':
+            if ((string)$protocol_number === '')
+                return _tr('The name and the protocol number can not be empty fields');
+            if (!$V::isByte($protocol_number)) return _tr('Invalid protocol number');
+            break;
+        }
+        return '';
+    }
 
     /**
      * Function that returns the number of ports (data) in the database

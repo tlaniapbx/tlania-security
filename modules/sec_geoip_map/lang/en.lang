@@ -25,6 +25,7 @@ $arrLangModule=array(
 "attackLegend"=>"Real Time Attack Avoided",
 "blockedLegend"=>"Attackers blocked by Fail2ban",
 "{0}: Stopped attack from {1}" => "{0}: Stoped attack from {1}",
-"My Issabel"=>"My Issabel"
+"My Issabel"=>"My Issabel",
+"GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available" => "GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available",
 );
 ?>

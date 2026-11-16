@@ -21,81 +21,48 @@
   +----------------------------------------------------------------------+
   $Id: issabelGeoIP_KEY.class.php, Fri 09 Apr 2021 04:26:38 PM EDT, nicolas@issabel.com
 */
+require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
+
+/**
+ * MaxMind GeoLite2 license key, stored by the root helper
+ * manage_geoip_key. The key is validated here and passed as one argv
+ * element (no shell); the helper validates it again.
+ */
 class issabelGeoIP_KEY{
-    var $_DB;
-    var $errMsg;
+    var $errMsg = '';
 
-    function __construct(&$pDB)
+    function __construct()
     {
-        // Se recibe como parámetro una referencia a una conexión paloDB
-        if (is_object($pDB)) {
-            $this->_DB =& $pDB;
-            $this->errMsg = $this->_DB->errMsg;
-        } else {
-            $dsn = (string)$pDB;
-            $this->_DB = new paloDB($dsn);
-
-            if (!$this->_DB->connStatus) {
-                $this->errMsg = $this->_DB->errMsg;
-                // debo llenar alguna variable de error
-            } else {
-                // debo llenar alguna variable de error
-            }
-        }
     }
 
-    /*HERE YOUR FUNCTIONS*/
-
-    function getNumGeoIP_KEY($filter_field, $filter_value)
+    /** MaxMind license keys: letters, digits and underscore (legacy 16, current 40 chars). */
+    static function isValidKey($key)
     {
-        $where    = "";
-        $arrParam = null;
-        if(isset($filter_field) & $filter_field !=""){
-            $where    = "where $filter_field like ?";
-            $arrParam = array("$filter_value%");
-        }
-
-        $query   = "SELECT COUNT(*) FROM table $where";
-
-        $result=$this->_DB->getFirstRowQuery($query, false, $arrParam);
-
-        if($result==FALSE){
-            $this->errMsg = $this->_DB->errMsg;
-            return 0;
-        }
-        return $result[0];
+        return is_string($key) && preg_match('/^[A-Za-z0-9_]{16,64}$/D', $key) === 1;
     }
 
-    function getGeoIP_KEY($limit, $offset, $filter_field, $filter_value)
+    /** Saves the key through the helper. Invalid keys never reach it. */
+    function saveKey($key)
     {
-        $where    = "";
-        $arrParam = null;
-        if(isset($filter_field) & $filter_field !=""){
-            $where    = "where $filter_field like ?";
-            $arrParam = array("$filter_value%");
+        $key = (string)$key;
+        if (!self::isValidKey($key)) {
+            $this->errMsg = _tr('Invalid license key');
+            return FALSE;
         }
-
-        $query   = "SELECT * FROM table $where LIMIT $limit OFFSET $offset";
-
-        $result=$this->_DB->fetchTable($query, true, $arrParam);
-
-        if($result==FALSE){
-            $this->errMsg = $this->_DB->errMsg;
-            return array();
+        $output = NULL;
+        if (paloSantoSecurityHelper::run(array('manage_geoip_key', 'save', $key), $output) != 0) {
+            $this->errMsg = _tr('The license key could not be saved');
+            return FALSE;
         }
-        return $result;
+        return TRUE;
     }
 
-    function getGeoIP_KEYById($id)
+    /** Currently stored key, '' when none (or not a valid key). */
+    function getKey()
     {
-        $query = "SELECT * FROM table WHERE id=?";
-
-        $result=$this->_DB->getFirstRowQuery($query, true, array("$id"));
-
-        if($result==FALSE){
-            $this->errMsg = $this->_DB->errMsg;
-            return null;
-        }
-        return $result;
+        $output = NULL;
+        if (paloSantoSecurityHelper::run(array('manage_geoip_key', 'get'), $output) != 0) return '';
+        $key = trim(implode('', $output));
+        return self::isValidKey($key) ? $key : '';
     }
 }

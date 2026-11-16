@@ -55,7 +55,7 @@ class issabelAttacks {
     }
 
     public function getAttacks() {
-        $query = 'SELECT rowid,source,time(datetime) as hour FROM attacks WHERE datetime>=datetime("now","localtime","-10 minutes") and done=0 and source<>"IP Address not found" LIMIT 2';
+        $query = "SELECT rowid,source,time(datetime) as hour FROM attacks WHERE datetime>=datetime('now','localtime','-10 minutes') and done=0 and source<>'IP Address not found' LIMIT 2";
         $result = $this->_DB->fetchTable($query, true, array());
 
         if ($result == FALSE) {
@@ -63,8 +63,7 @@ class issabelAttacks {
             return array();
         }
         foreach($result as $res) {
-            $id = $res['rowid'];
-            $this->_DB->genQuery("UPDATE attacks SET done=1 WHERE rowid='$id'");
+            $this->_DB->genQuery("UPDATE attacks SET done=1 WHERE rowid=?", array((int)$res['rowid']));
         }
         if(!is_array($result)) {
             return array();
