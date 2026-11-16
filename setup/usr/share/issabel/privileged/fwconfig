@@ -3,7 +3,7 @@
 /*
   vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   +----------------------------------------------------------------------+
-  | Issabel version 4.0.0                                                |
+  | Issabel version 5.0.0                                                |
   | http://www.issabel.org                                               |
   +----------------------------------------------------------------------+
   | Copyright (c) 2021 Issabel Foundation                                |
@@ -21,736 +21,1244 @@
   +----------------------------------------------------------------------+
   | Original Code developer is PaloSanto Solutions.                      |
   +----------------------------------------------------------------------+
+
+  Issabel firewall backend: native nftables (table inet issabel).
+
+  The rule model stays in /var/www/db/iptables.db (filter, port, whitelist,
+  portknock_*, tmp_execute); this helper turns it into one nft ruleset and
+  loads it atomically with `nft -f`. Layout (shared contract with the
+  fail2ban action nftables-issabel):
+
+    table inet issabel
+      set whitelist_v4 / whitelist_v6   (interval)        owned here
+      set f2b_v4 / f2b_v6               (timeout)         owned by fail2ban:
+                                         declared with `add set`, never
+                                         flushed nor deleted here
+      set geoip_<cc>_v4 / _v6           (interval)        owned here
+      chain input/forward/output        (base, filter, policy accept)
+      chain issabel_input/_forward/_output, geoip
+
+    input: ct established,related accept -> iif lo accept -> ICMPv6
+           neighbour discovery accept -> @whitelist accept -> @f2b drop ->
+           jump geoip -> jump issabel_input (iptables.db rules)
+
+  With the firewall disabled (--flush, or tmp_execute.first_time = 1) the
+  table keeps only the f2b drop rules so fail2ban keeps working.
+
+  Every value coming from the database or argv goes through an allowlist;
+  a database row that fails validation is skipped and reported, never
+  emitted. External programs run through proc_open() with argv arrays.
+  The public IP lookup of --homecountry (plain HTTP to a third party, as
+  root) was removed: it now always answers "ZZ" (unknown).
 */
 
-require_once 'Console/Getopt.php';
+define('FW_T', 'inet issabel');     // family and name of the table
 
-// Parse command-line options
-$opt = Console_Getopt::getopt($argv, '', array(
-    'flush',  // Remove all firewall rules from iptables
-    'load',   // Load all firewall rules from database
-    'isactive',
-    'save_wl',
-    'isactivegeoip',
-    'listgeoblocked',
-    'listgeopass',
-    'listfail2banblocked',
-    'homecountry',
-    'block_country=',
-    'whitelist_country=',
-    'none_country=',
-    'add_wl=',
-    'remove_wl='
-));
-if (PEAR::isError($opt)) error_exit($opt->getMessage()."\n");
-//validateOptions($opt);
-foreach ($opt[0] as $option) switch ($option[0]) {
-case '--flush':
-    exit(action_flushFirewall($opt) ? 0 : 1);
-case '--load':
-    exit(action_loadFirewall($opt) ? 0 : 1);
-case '--isactive':
-    exit(action_isactive() ? 0 : 1);
-case '--isactivegeoip':
-    exit(isactivegeoip() ? 0 : 1);
-case '--listgeoblocked':
-    exit(listgeoblocked() ? 0 : 1);
-case '--listfail2banblocked':
-    exit(fail2banblocked() ? 0 : 1);
-case '--homecountry':
-    exit(homecountry() ? 0 : 1);
-case '--listgeopass':
-    exit(listgeopass() ? 0 : 1);
-case '--add_wl':
-    exit(add_whitelist($option[1]) ? 0 : 1);
-case '--remove_wl':
-    exit(remove_whitelist($option[1]) ? 0 : 1);
-case '--save_wl':
-    exit(generate_save_file() ? 0 : 1);
-case '--block_country':
-    exit(block_country($option[1]) ? 0 : 1);
-case '--whitelist_country':
-    exit(whitelist_country($option[1]) ? 0 : 1);
-case '--none_country':
-    exit(none_country($option[1]) ? 0 : 1);
-}
-error_exit("No action specified (--flush, --load, --geoip or --isactive)\n");
-
-function error_exit($sMsg, $errorcode = 1)
-{
-    fwrite(STDERR, $sMsg);
-    exit($errorcode);
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(fw_main($_SERVER['argv']));
 }
 
-// Flush all firewall rules and remove all chains.
-function action_flushFirewall($opt)
+/* --------------------------------------------------------------------- */
+/* Configuration, process execution, messages                            */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Paths of programs and data. Tests override them through
+ * $GLOBALS['ISSABEL_PRIV_PATHS'] (library mode only, never from the
+ * environment).
+ */
+function fw_path($key)
 {
-    file_put_contents("/etc/sysconfig/iptables",""); // Se blanque ese archivo para que no se vuelvan a cargar las reglas al reiniciar el servidor
-    $ret = NULL;
-    foreach (array(
-        '/sbin/iptables -F',
-        '/sbin/iptables -X',
-        '/sbin/iptables -Z',
-        '/sbin/iptables -t nat -F',
-        ) as $cmd) {
-        system($cmd, $ret);
-        if ($ret) return FALSE;
-    }
-    manageF2B('same');
-    return TRUE;
-}
-
-// Load all the firewall rules from the database
-function action_loadFirewall($opt)
-{
-
-    $dispGEOIP = FALSE;
-    exec("/usr/sbin/modprobe xt_geoip", $output, $return);
-    if ($return == 0) {
-        $dispGEOIP = TRUE;
-    }
-
-    $bExito = TRUE;
-    $bFirewallActivo = FALSE;
-    $issabelChains = array(
-        'INPUT'     =>   'ISSABEL_F2B',
-        'INPUT'     =>  'ISSABEL_INPUT',
-        'OUTPUT'    =>  'ISSABEL_OUTPUT',
-        'FORWARD'   =>  'ISSABEL_FORWARD',
-        'ISSABEL_INPUT'   =>   'ISSABEL_INPUT_GEOIP',
-        'ISSABEL_OUTPUT'  =>   'ISSABEL_OUTPUT_GEOIP',
-        'ISSABEL_FORWARD'  =>   'ISSABEL_FORWARD_GEOIP'
+    $defaults = array(
+        'nft'           => '/usr/sbin/nft',
+        'systemctl'     => '/usr/bin/systemctl',
+        'iptables_db'   => '/var/www/db/iptables.db',
+        'geoip_dir'     => '/usr/share/GeoIP/GeoLite2-Country-CSV',
+        'run_dir'       => '/run',
     );
+    if (isset($GLOBALS['ISSABEL_PRIV_PATHS'][$key])) return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    return $defaults[$key];
+}
 
-    $rules = array();
-    $mycontinent = array();
+/**
+ * Run a program with an argv array (no shell). The first element is a key
+ * of fw_path(). Returns array(exit code, stdout, stderr).
+ */
+function fw_run(array $argv)
+{
+    $argv[0] = fw_path($argv[0]);
+    $pipes = NULL;
+    $proc = @proc_open($argv, array(
+        0 => array('file', '/dev/null', 'r'),
+        1 => array('pipe', 'w'),
+        2 => array('pipe', 'w'),
+    ), $pipes);
+    if (!is_resource($proc)) return array(127, '', "failed to run {$argv[0]}\n");
+    $out = stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $ret = proc_close($proc);
+    return array($ret, (string)$out, (string)$err);
+}
 
-    try {
+function fw_err($msg)
+{
+    $s = isset($GLOBALS['FW_STDERR']) ? $GLOBALS['FW_STDERR'] : STDERR;
+    fwrite($s, $msg);
+}
 
+function fw_warn_all(array $warnings)
+{
+    foreach ($warnings as $w) fw_err("WARN: $w\n");
+}
 
-        $connCountries = new PDO('sqlite:/var/www/db/countries.db');
-        $query = "SELECT continent_code AS continent,group_concat(code) AS countries FROM countries GROUP BY continent_code";
-        $sth = $connCountries->query($query);
-        $continents = $sth->fetchAll(PDO::FETCH_ASSOC);
-        foreach($continents as $idx=>$data) {
-            $mycontinent[$data['continent']]=$data['countries'];
+/* --------------------------------------------------------------------- */
+/* Command line                                                          */
+/* --------------------------------------------------------------------- */
+
+function fw_main(array $argv)
+{
+    // option => takes a value
+    $options = array(
+        'flush'                 => FALSE,   // firewall off: keep only the fail2ban drop path
+        'load'                  => FALSE,   // load all rules from the database
+        'boot'                  => FALSE,   // issabel-firewall.service: --load, f2b-only table on DB errors
+        'isactive'              => FALSE,
+        'save_wl'               => FALSE,
+        'isactivegeoip'         => FALSE,
+        'listgeoblocked'        => FALSE,
+        'listgeopass'           => FALSE,
+        'listfail2banblocked'   => FALSE,
+        'homecountry'           => FALSE,
+        'block_country'         => TRUE,
+        'whitelist_country'     => TRUE,
+        'none_country'          => TRUE,
+        'add_wl'                => TRUE,
+        'remove_wl'             => TRUE,
+    );
+    $args = array_values(array_slice($argv, 1));
+    $action = NULL;
+    $value = NULL;
+    for ($i = 0; $i < count($args); $i++) {
+        $a = (string)$args[$i];
+        $regs = NULL;
+        if (!preg_match('/^--([a-z0-9_]+)(=(.*))?$/sD', $a, $regs) || !isset($options[$regs[1]])) {
+            fw_err("ERR: unknown option\n");
+            return 1;
         }
-
-        $conn = new PDO('sqlite:/var/www/db/iptables.db');
-        // Fix missing 'filter.state' field in some Issabel installations
-        $sth = $conn->query('SELECT * FROM filter LIMIT 1');
-        $rules = $sth->fetchAll(PDO::FETCH_ASSOC);
-        if (count($rules) > 0 && !array_key_exists('state', $rules[0])) {
-            fputs(STDERR, "DEBUG: arreglando filter.state faltante...\n");
-            $conn->query('ALTER TABLE filter ADD COLUMN state varchar(50)');
-        }
-        $rules = array();
-
-        $wl = array();
-        // Whitelist check
-        $sth = $conn->query('SELECT ip_address FROM whitelist');
-        if($sth) {
-            $rules = $sth->fetchAll(PDO::FETCH_ASSOC);
-            if (count($rules) > 0) {
-                foreach($rules as $wlentry) {
-                    $wl[] = $wlentry['ip_address'];
+        $name = $regs[1];
+        $v = isset($regs[2]) && $regs[2] !== '' ? $regs[3] : NULL;
+        if ($options[$name]) {
+            if (is_null($v)) {
+                if (!isset($args[$i + 1])) {
+                    fw_err("ERR: option --$name requires a value\n");
+                    return 1;
                 }
+                $v = (string)$args[++$i];
             }
+        } elseif (!is_null($v)) {
+            fw_err("ERR: option --$name takes no value\n");
+            return 1;
         }
-        $rules = array();
-
-        // Is the firewall active?
-        $sth = $conn->query('SELECT first_time FROM tmp_execute');
-        foreach ($sth->fetchAll(PDO::FETCH_COLUMN) as $first_time) {
-            $bFirewallActivo = ($first_time == 0);
+        if (!is_null($action)) {
+            fw_err("ERR: only one action may be given\n");
+            return 1;
         }
+        $action = $name;
+        $value = $v;
+    }
+    switch ($action) {
+    case 'flush':               return fw_action_flush() ? 0 : 1;
+    case 'load':                return fw_action_load(FALSE) ? 0 : 1;
+    case 'boot':                return fw_action_load(TRUE) ? 0 : 1;
+    case 'isactive':            return fw_action_isactive() ? 0 : 1;
+    case 'isactivegeoip':       return fw_action_isactivegeoip() ? 0 : 1;
+    case 'listgeoblocked':      return fw_action_listgeo(FALSE) ? 0 : 1;
+    case 'listgeopass':         return fw_action_listgeo(TRUE) ? 0 : 1;
+    case 'listfail2banblocked': return fw_action_listf2b() ? 0 : 1;
+    case 'homecountry':         echo 'ZZ'; return 0;
+    case 'add_wl':              return fw_action_whitelist('add', $value) ? 0 : 1;
+    case 'remove_wl':           return fw_action_whitelist('remove', $value) ? 0 : 1;
+    case 'save_wl':             return fw_action_whitelist('sync', NULL) ? 0 : 1;
+    case 'block_country':       return fw_action_country($value, 'DROP') ? 0 : 1;
+    case 'whitelist_country':   return fw_action_country($value, 'ACCEPT') ? 0 : 1;
+    case 'none_country':        return fw_action_country($value, NULL) ? 0 : 1;
+    }
+    fw_err("No action specified (--load, --flush, --boot, --isactive, ...)\n");
+    return 1;
+}
 
-        if ($bFirewallActivo) {
-            // Read port-knocking configuration
-            $sPeticionPK = <<<PETICION_PK
-SELECT "INPUT" AS traffic,
+/* --------------------------------------------------------------------- */
+/* Validation                                                            */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Parse an IPv4/IPv6 address with optional /prefix (IPv4 also accepts a
+ * dotted netmask). Host bits are cleared. Returns array(family, text) with
+ * family 4 or 6 and text in canonical form ("a.b.c.d" or "net/len"), or
+ * NULL when invalid.
+ */
+function fw_parse_addr($s)
+{
+    if (!is_string($s) || $s === '' || strlen($s) > 64) return NULL;
+    $parts = explode('/', $s);
+    if (count($parts) > 2) return NULL;
+    $ip = $parts[0];
+    if (preg_match('/^\d{1,3}(\.\d{1,3}){3}$/D', $ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE) {
+        $family = 4;
+        $max = 32;
+    } elseif (preg_match('/^[0-9A-Fa-f:.]+$/D', $ip) && strpos($ip, ':') !== FALSE
+            && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE) {
+        $family = 6;
+        $max = 128;
+    } else {
+        return NULL;
+    }
+    $len = $max;
+    if (count($parts) == 2) {
+        $p = $parts[1];
+        if (preg_match('/^\d{1,3}$/D', $p)) {
+            $len = (int)$p;
+            if ($len > $max) return NULL;
+        } elseif ($family == 4 && preg_match('/^\d{1,3}(\.\d{1,3}){3}$/D', $p)
+                && filter_var($p, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE) {
+            $m = ip2long($p);
+            $inv = (~$m) & 0xFFFFFFFF;
+            if (($inv & ($inv + 1)) != 0) return NULL;    // not contiguous
+            $len = 32 - (($inv == 0) ? 0 : strlen(decbin($inv)));
+        } else {
+            return NULL;
+        }
+    }
+    $bin = fw_bin_network(inet_pton($ip), $len);
+    $text = inet_ntop($bin);
+    if ($len < $max) $text .= "/$len";
+    return array($family, $text);
+}
+
+// Clear the host bits of a packed address.
+function fw_bin_network($bin, $len)
+{
+    $out = '';
+    for ($i = 0; $i < strlen($bin); $i++) {
+        $bits = max(0, min(8, $len - 8 * $i));
+        $mask = (0xFF << (8 - $bits)) & 0xFF;
+        $out .= chr(ord($bin[$i]) & $mask);
+    }
+    return $out;
+}
+
+// Set the host bits of a packed address (last address of the network).
+function fw_bin_last($bin, $len)
+{
+    $out = '';
+    for ($i = 0; $i < strlen($bin); $i++) {
+        $bits = max(0, min(8, $len - 8 * $i));
+        $mask = (0xFF << (8 - $bits)) & 0xFF;
+        $out .= chr((ord($bin[$i]) & $mask) | (~$mask & 0xFF));
+    }
+    return $out;
+}
+
+/**
+ * Address column of a rule. Returns NULL for "anywhere" (empty, 0.0.0.0/0
+ * or ::/0: applies to IPv4 and IPv6), array(family, text) for an address,
+ * FALSE when invalid.
+ */
+function fw_addr_field($v)
+{
+    $v = is_null($v) ? '' : trim((string)$v);
+    if ($v === '' || $v === '0.0.0.0/0' || $v === '::/0' || strtoupper($v) === 'ANY') return NULL;
+    $a = fw_parse_addr($v);
+    return is_null($a) ? FALSE : $a;
+}
+
+// Interface name or '' for any; FALSE when invalid.
+function fw_iface_field($v)
+{
+    $v = is_null($v) ? '' : trim((string)$v);
+    if ($v === '' || strtoupper($v) === 'ANY') return '';
+    return preg_match('/^[A-Za-z0-9_.:@-]{1,15}$/D', $v) ? $v : FALSE;
+}
+
+// Port "n" or range "a:b"/"a-b" (1-65535) as nft text, NULL when invalid.
+function fw_parse_port($v)
+{
+    $regs = NULL;
+    if (!is_string($v) || !preg_match('/^(\d{1,5})(?:[:-](\d{1,5}))?$/D', trim($v), $regs)) return NULL;
+    $a = (int)$regs[1];
+    $b = isset($regs[2]) ? (int)$regs[2] : $a;
+    if ($a < 1 || $b > 65535 || $a > $b) return NULL;
+    return ($a == $b) ? (string)$a : "$a-$b";
+}
+
+function fw_valid_country($cc)
+{
+    return is_string($cc) && preg_match('/^[A-Z]{2}$/D', $cc);
+}
+
+function fw_valid_continent($c)
+{
+    return is_string($c) && in_array($c, array('AF', 'AN', 'AS', 'EU', 'NA', 'OC', 'SA'), TRUE);
+}
+
+// "Established,Related" -> array('established', 'related'); NULL if invalid.
+function fw_parse_state($v)
+{
+    $allowed = array('new', 'established', 'related', 'invalid', 'untracked');
+    $r = array();
+    foreach (explode(',', (string)$v) as $s) {
+        $s = strtolower(trim($s));
+        if ($s === '') continue;
+        if (!in_array($s, $allowed, TRUE)) return NULL;
+        if (!in_array($s, $r, TRUE)) $r[] = $s;
+    }
+    return (count($r) > 0) ? $r : NULL;
+}
+
+// Comma separated list of codes; NULL when any code is invalid.
+function fw_parse_codes($v, $validator)
+{
+    $r = array();
+    foreach (explode(',', (string)$v) as $c) {
+        $c = trim($c);
+        if ($c === '') continue;
+        if (!$validator($c)) return NULL;
+        if (!in_array($c, $r, TRUE)) $r[] = $c;
+    }
+    return $r;
+}
+
+/* --------------------------------------------------------------------- */
+/* Database                                                              */
+/* --------------------------------------------------------------------- */
+
+function fw_db()
+{
+    $pdo = new PDO('sqlite:'.fw_path('iptables_db'));
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    fw_ensure_schema($pdo);
+    return $pdo;
+}
+
+// Old databases lack filter.state/countries/continents: add them.
+function fw_ensure_schema(PDO $pdo)
+{
+    $cols = array();
+    foreach ($pdo->query('PRAGMA table_info(filter)')->fetchAll(PDO::FETCH_ASSOC) as $c) {
+        $cols[] = strtolower($c['name']);
+    }
+    if (count($cols) == 0) return;  // no filter table: reported by the readers
+    foreach (array('state' => 'varchar(50)', 'countries' => 'TEXT', 'continents' => 'TEXT') as $col => $type) {
+        if (!in_array($col, $cols, TRUE)) $pdo->exec("ALTER TABLE filter ADD COLUMN $col $type");
+    }
+}
+
+function fw_table_exists(PDO $pdo, $table)
+{
+    $sth = $pdo->prepare("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?");
+    $sth->execute(array($table));
+    return ($sth->fetchColumn() > 0);
+}
+
+function fw_db_is_active(PDO $pdo)
+{
+    $active = FALSE;
+    foreach ($pdo->query('SELECT first_time FROM tmp_execute')->fetchAll(PDO::FETCH_COLUMN) as $first_time) {
+        $active = ($first_time == 0);
+    }
+    return $active;
+}
+
+function fw_db_whitelist(PDO $pdo)
+{
+    if (!fw_table_exists($pdo, 'whitelist')) return array();
+    return $pdo->query('SELECT ip_address FROM whitelist ORDER BY rowid')->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function fw_db_ports(PDO $pdo)
+{
+    $ports = array();
+    foreach ($pdo->query('SELECT id, protocol, details FROM port')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        $ports[(string)$p['id']] = $p;
+    }
+    return $ports;
+}
+
+/**
+ * Rules to emit, in order: port-knock grants, port-knock interface rules,
+ * then the filter table (activated, rule_order).
+ */
+function fw_db_rules(PDO $pdo)
+{
+    $rules = array();
+    if (fw_table_exists($pdo, 'portknock_user_current_rule') && fw_table_exists($pdo, 'portknock_user_auth')) {
+        $sql = <<<PETICION_PK
+SELECT 'INPUT' AS traffic,
     portknock_user_current_rule.eth_in AS eth_in,
-    "" AS eth_out,
+    '' AS eth_out,
     portknock_user_current_rule.ip_source AS ip_source,
-    "0.0.0.0/0" AS ip_destiny,
+    '' AS ip_destiny,
     port.protocol AS protocol,
-    "ANY" AS sport,
+    'ANY' AS sport,
     portknock_user_auth.id_port AS dport,
-    "ACCEPT" AS target,
-    "" AS state
+    'ACCEPT' AS target,
+    '' AS state,
+    'portknock grant' AS origin
 FROM port, portknock_user_auth, portknock_user_current_rule
 WHERE port.id = portknock_user_auth.id_port AND portknock_user_auth.id = portknock_user_current_rule.id_portknock_auth
+ORDER BY portknock_user_current_rule.id
 PETICION_PK;
-            $sth = $conn->query($sPeticionPK);
-            $rules = array_merge($rules, $sth->fetchAll(PDO::FETCH_ASSOC));
-    
-            // Read port-knocking deny rules
-            // TODO: agregar estado RELATED antes de DROP
-            $sth = $conn->query('SELECT eth_in FROM portknock_eth');
-            foreach ($sth->fetchAll(PDO::FETCH_COLUMN) as $eth_in) {
-                $rules[] = array(
-                    'traffic'       =>  'INPUT',
-                    'eth_in'        =>  $eth_in,
-                    'eth_out'       =>  '',
-                    'ip_source'     =>  '0.0.0.0/0',
-                    'ip_destiny'    =>  '0.0.0.0/0',
-                    'protocol'      =>  'STATE',
-                    'sport'         =>  '',
-                    'dport'         =>  '',
-                    'target'        =>  'ACCEPT',
-                    'state'         =>  'Established,Related',
-                );
-                $rules[] = array(
-                    'traffic'       =>  'INPUT',
-                    'eth_in'        =>  $eth_in,
-                    'eth_out'       =>  '',
-                    'ip_source'     =>  '0.0.0.0/0',
-                    'ip_destiny'    =>  '0.0.0.0/0',
-                    'protocol'      =>  'ALL',
-                    'sport'         =>  '',
-                    'dport'         =>  '',
-                    'target'        =>  'REJECT',
-                    'state'         =>  '',
-                );
-            }
-    
-            // Read rule configuration from database
-            $sth = $conn->query(
-                'SELECT traffic, eth_in, eth_out, ip_source, ip_destiny, protocol, ' .
-                    'sport, dport, target, state, countries, continents ' .
-                'FROM  filter WHERE activated = 1 ORDER BY rule_order');
-            $rules = array_merge($rules, $sth->fetchAll(PDO::FETCH_ASSOC));
-        } 
-    } catch (PDOException $e) {            
-        $bExito = FALSE;
-        fprintf(STDERR, "ERR: failed to query firewall rules - %s\n", $e->getMessage());
+        $rules = $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
-
-    // Flush all firewall rules
-
-    // Flush all firewall rules
-    if ($bExito) {
-        $ret = NULL;
-        foreach (array(
-            '/sbin/iptables -F',
-            '/sbin/iptables -X',
-            '/sbin/iptables -Z',
-            '/sbin/iptables -t nat -F',
-            ) as $cmd) {
-                system($cmd, $ret);
-                if ($ret) {
-                    $bExito = FALSE;
-                    break;
-                }
+    if (fw_table_exists($pdo, 'portknock_eth')) {
+        foreach ($pdo->query('SELECT eth_in FROM portknock_eth')->fetchAll(PDO::FETCH_COLUMN) as $eth_in) {
+            $base = array('traffic' => 'INPUT', 'eth_in' => $eth_in, 'eth_out' => '',
+                'ip_source' => '', 'ip_destiny' => '', 'sport' => '', 'dport' => '',
+                'origin' => 'portknock interface');
+            $rules[] = $base + array('protocol' => 'STATE', 'target' => 'ACCEPT', 'state' => 'Established,Related');
+            $rules[] = $base + array('protocol' => 'ALL', 'target' => 'REJECT', 'state' => '');
         }
     }
-
-    // Add ISSABEL_XXX chains to iptables configuration if not already present
-    if ($bExito && $bFirewallActivo) {
-        $output = $ret = NULL;
-
-        // create white list ipset
-        exec("/usr/sbin/ipset -exist -N issabel_whitelist hash:ip", $output, $ret);
-
-        exec('/sbin/iptables -L -n', $output, $ret);
-        if ($ret) {
-            $bExito = FALSE;    
-        } else {
-            $currentChains = array();
-            foreach ($output as $sLinea) {
-                $regs = NULL;
-                if (preg_match('/^Chain (\S+)/', $sLinea, $regs))
-                    $currentChains[] = $regs[1];
-            }
-            foreach (array_diff($issabelChains, $currentChains) as $key => $sChain) {
-                system("/sbin/iptables -N $sChain", $ret);
-                if ($ret) { $bExito = FALSE; break; }
-                system("/sbin/iptables -A $key -j $sChain", $ret);
-                if ($ret) { $bExito = FALSE; break; }
-            }
-        }
+    $sth = $pdo->query(
+        'SELECT id, traffic, eth_in, eth_out, ip_source, ip_destiny, protocol, '.
+            'sport, dport, target, state, countries, continents '.
+        'FROM filter WHERE activated = 1 ORDER BY rule_order, id');
+    foreach ($sth->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $r['origin'] = 'filter id '.$r['id'];
+        $rules[] = $r;
     }
-
-    // Add rules to ISSABEL_XXX chains
-    if ($bExito && $bFirewallActivo) foreach ($rules as $rule) {
-        $commandParams = array(
-                '/sbin/iptables',
-                );
-        if ($rule['protocol'] == 'GEOIP') { 
-            $commandParams[] = '-A '.$issabelChains[$rule['traffic']].'_GEOIP';
-        } else {
-            $commandParams[] = '-A '.$issabelChains[$rule['traffic']];
-        }
-        if ($rule['ip_destiny'] != '0.0.0.0/0' && $rule['ip_destiny'] != '')
-            $commandParams[] = "-d ".escapeshellarg($rule['ip_destiny']);
-        if ($rule['ip_source'] != '0.0.0.0/0' && $rule['ip_source'] != '')
-            $commandParams[] = "-s ".escapeshellarg($rule['ip_source']);
-        switch ($rule['protocol']) {
-            case 'TCP':
-            case 'UDP':
-                $commandParams[] = "-p ".escapeshellarg($rule['protocol']);
-                if ($rule['sport'] != 'ANY' && $rule['sport'] != "" && !is_null($rule['sport'])) {
-                    $port = "";
-                    try{
-                        $result = $conn->prepare("SELECT details FROM port WHERE id=?");
-                        $r = $result->execute(array($rule['sport']));
-                        if (!$r) {
-                            fputs(STDERR, "ERROR: failed to query firewall rules\n");
-                            $bExito = false;
-                            break 2;
-                        }
-                        $arrResult = array();
-                        if ($result!=null) {
-                            while($row = $result->fetch(PDO::FETCH_OBJ)) {
-                                $arrResult[] = (array)$row;
-                            }
-                        } else {
-                            fputs(STDERR, "ERROR: failed to query firewall rules\n");
-                            $bExito = false;
-                            break 2;
-                        }
-                        if(isset($arrResult[0]["details"])) {
-                            $port = $arrResult[0]["details"];
-                        } else {
-                            fputs(STDERR, "ERROR: some port was not found in database\n");
-                            $bExito = false;
-                            break 2;
-                        }
-                    } catch (PDOException $e) {            
-                        fprintf(STDERR, "ERR: failed to query firewall rules - %s\n", $e->getMessage());
-                        $bExito = FALSE;
-                        break 2;
-                    }
-                    $commandParams[] = "--sport ".escapeshellarg($port);
-                }
-                if ($rule['dport'] != 'ANY' && $rule['dport'] != "" && !is_null($rule['dport'])) {
-                    $port = "";
-                    try{
-                        $result = $conn->prepare("SELECT details FROM port WHERE id=?");
-                        $r = $result->execute(array($rule['dport']));
-                        if (!$r) {
-                            fputs(STDERR, "ERROR: failed to query firewall rules\n");
-                            $bExito = false;
-                            break 2;
-                        }
-                        $arrResult = array();
-                        if ($result!=null) {
-                            while($row = $result->fetch(PDO::FETCH_OBJ)) {
-                                $arrResult[] = (array)$row;
-                            }
-                        } else {
-                            fputs(STDERR, "ERROR: failed to query firewall rules\n");
-                            $bExito = false;
-                            break 2;
-                        }
-                        if (isset($arrResult[0]["details"])) {
-                            $port = $arrResult[0]["details"];
-                        } else {
-                            fputs(STDERR, "ERROR: some port was not found in database\n");
-                            $bExito = false;
-                            break 2;
-                            }
-                    } catch (PDOException $e) {            
-                        fprintf(STDERR, "ERR: failed to query firewall rules - %s\n", $e->getMessage());
-                        $bExito = FALSE;
-                        break 2;
-                    }
-                        $commandParams[] = "--dport ".escapeshellarg($port);
-                }
-                break;
-            case 'ICMP':
-                $commandParams[] = '-p icmp';
-                break;
-            case 'IP':
-                $commandParams[] = '-p ip';
-                break;
-            case 'STATE':
-                $commandParams[] = "-m state --state ".escapeshellarg($rule['state']);
-                break;
-        }
-    
-        if ($rule['eth_in'] != 'ANY' && $rule['eth_in'] != '') {
-            $commandParams[] = "-i ".escapeshellarg($rule['eth_in']);
-        }
-        if ($rule['eth_out'] != 'ANY' && $rule['eth_out'] != '') {
-            $commandParams[] = "-o ".escapeshellarg($rule['eth_out']);
-        }
-        if ($rule['protocol'] == 'GEOIP' && $rule['target'] == 'ACCEPT' && ($rule['countries'] != '' || $rule['continents'] != '')) {
-    
-            // expand continent into individual countries
-            $countries=array();
-    
-            if($rule['continents']<>'') {
-                $continents = explode(",",$rule['continents']);
-                if(count($continents)>0) {
-                    foreach($continents as $code=>$ctrystring) {
-                        $countries = array_merge($countries,explode(",",$mycontinent[$ctrystring]));
-                    }
-                }
-            }
-    
-            if($rule['countries']<>'') {
-                $expcountries = explode(",",$rule['countries']);
-                if(count($expcountries)>0) {
-                    $countries = array_merge($countries,$expcountries);
-                }
-            }
-    
-            $countries = array_unique($countries);
-            $cuantos_paises = count($countries);
-    
-            if($cuantos_paises<10) {
-                $commandParams[] = "-m geoip --src-cc ".implode($countries,',')." -j ".escapeshellarg('RETURN');
-            } else {
-                // split countries in multiple commands because of limit in geoip matching
-                $subsetcommand = array();
-                $comando_hasta_ahora = implode(' ',$commandParams);
-                $paises = array_chunk($countries,10);
-                foreach($paises as $subset) {
-                    $impsubset = implode(",",$subset);
-                    $subsetcommand[] = $comando_hasta_ahora . " -m geoip --src-cc ".escapeshellarg($impsubset)." -j ".escapeshellarg('RETURN');
-                }
-            }
-
-        } else if ($rule['protocol'] == 'GEOIP' && ($rule['countries'] != '' || $rule['continents'] != '' )) {
-
-            // expand continent into individual countries
-            $countries=array();
-
-            if($rule['continents']<>'') {
-                $continents = explode(",",$rule['continents']);
-                if(count($continents)>0) {
-                    foreach($continents as $code=>$ctrystring) {
-                        $countries = array_merge($countries,explode(",",$mycontinent[$ctrystring]));
-                    }
-                }
-            }
-
-            if($rule['countries']<>'') {
-                $expcountries = explode(",",$rule['countries']);
-                if(count($expcountries)>0) {
-                    $countries = array_merge($countries,$expcountries);
-                }
-            }
-
-            $countries = array_unique($countries);
-            $cuantos_paises = count($countries);
-
-            if($cuantos_paises<10) {
-                $commandParams[] = "-m geoip --src-cc ".implode($countries,',')." -m state --state NEW -j ".escapeshellarg($rule['target']);
-            } else {
-                // split countries in multiple commands because of limit in geoip matching
-                $subsetcommand = array();
-                $comando_hasta_ahora = implode(' ',$commandParams);
-                $paises = array_chunk($countries,10);
-                foreach($paises as $subset) {
-                    $impsubset = implode(",",$subset);
-                    $subsetcommand[] = $comando_hasta_ahora . " -m geoip --src-cc ".escapeshellarg($impsubset)." -m state --state NEW -j ".escapeshellarg($rule['target']);
-                }
-            }
-
-        } else {
-            $commandParams[] = "-j ".escapeshellarg($rule['target']);
-        } 
-        $ret = NULL;
-        if (($rule['protocol'] != 'GEOIP') || ($rule['protocol'] == 'GEOIP' && $dispGEOIP)) {
-            if(isset($subsetcommand)) {
-                foreach($subsetcommand as $cmd) {
-                    system($cmd,$ret);
-                }
-                unset($subsetcommand);
-            } else {
-                system(implode(' ', $commandParams), $ret);
-            }
-        }
-    
-        if ($ret) { $bExito = FALSE; break; }
-    
-    }
-    
-    // Add White List check to INPUT
-    $cmd = "/sbin/iptables -I INPUT -m set --match-set issabel_whitelist src -j ACCEPT";
-    system($cmd, $ret);
-    if(count($wl)>0) {
-
-        $cmd = "/usr/sbin/ipset flush issabel_whitelist";
-        system($cmd, $ret);
-
-        foreach($wl as $ip) {
-            $cmd = "/usr/sbin/ipset add issabel_whitelist $ip";
-            system($cmd, $ret);
-        }
-    }
-
-    // Save configuration to /etc/sysconfig/iptables
-    if ($bExito) {
-        $output = $ret = NULL;
-        system('/sbin/iptables-save > /etc/sysconfig/iptables', $ret);
-        if ($ret) $bExito = FALSE;
-    }
-
-    // Ensure that iptables will actually be restored on reboot
-    if ($bExito) {
-        $ret = NULL;
-        system('/usr/bin/systemctl enable iptables.service', $ret);
-        if ($ret) { $bExito = FALSE; }
-    }
-
-    manageF2B('same');
-
-    return $bExito;
+    return $rules;
 }
 
-function manageF2B($opt)
+/* --------------------------------------------------------------------- */
+/* GeoIP country data (GeoLite2-Country CSV)                             */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Locate the CSV files. Accepts the files directly in the directory or in
+ * the newest GeoLite2-Country-CSV_<date> subdirectory (layout of the
+ * MaxMind zip). Returns array('loc'=>, 'v4'=>, 'v6'=> path|NULL) or NULL.
+ */
+function fw_geoip_files()
 {
-    switch ($opt) {
-        case 'same':
-            exec("systemctl -q is-active fail2ban", $output, $return);
-            if ($return == 0) {
-                echo "Ok, process is running, restarting\n";
-                //exec("systemctl restart fail2ban", $output, $return);
-                //uso service ya que systemctl no devuelve error en $return
-                exec("systemctl restart fail2ban", $output, $ret);
-                if ($ret != 0) {
-                    echo "Fail2ban restart FAILED\n";
-                }
-            } else {
-                echo "Fail2ban process is not running, do nothing\n";
-            }
-            break;
-        case 'start':
-            exec("pgrep fail2ban", $output, $return);
-            if ($return == 0) {
-                echo "Process already running\n";
-            } else {
-                //exec("systemctl start fail2ban", $output, $return);
-                exec("systemctl start fail2ban", $output, $ret);
-                if ($ret != 0) {
-                    echo "Fail2ban start FAILED\n";
-                }
-            }
-            break;
-        case 'restart':
-            //exec("systemctl restart fail2ban", $output, $return);
-            exec("systemctl restart fail2ban", $output, $return);
-            if ($return != 0) {
-                echo "Fail2ban restart FAILED\n";
-            }
-            break;
-        case 'stop':
-            //exec("systemctl stop fail2ban", $output, $return);
-            exec("systemctl stop fail2ban", $output, $return);
-            if ($return != 0) {
-                echo "Fail2ban stop FAILED\n";
-            }
-            break;
+    $dir = rtrim(fw_path('geoip_dir'), '/');
+    $cands = array($dir);
+    $subs = glob($dir.'/GeoLite2-Country-CSV_*', GLOB_ONLYDIR);
+    if (is_array($subs) && count($subs) > 0) {
+        rsort($subs);
+        $cands[] = $subs[0];
     }
+    foreach ($cands as $d) {
+        $loc = "$d/GeoLite2-Country-Locations-en.csv";
+        $v4 = "$d/GeoLite2-Country-Blocks-IPv4.csv";
+        $v6 = "$d/GeoLite2-Country-Blocks-IPv6.csv";
+        if (is_file($loc) && is_readable($loc) && is_file($v4) && is_readable($v4)) {
+            return array('loc' => $loc, 'v4' => $v4, 'v6' => (is_file($v6) && is_readable($v6)) ? $v6 : NULL);
+        }
+    }
+    return NULL;
 }
 
-function isactivegeoip() {
-    exec("/usr/sbin/lsmod | grep xt_geoip", $output, $return);
-    if ($return != 0) {
-        echo "xt_geoip module not installed";
-        return FALSE;
+// Iterate a CSV file with a header; calls $fn(array assoc) per row.
+function fw_csv_each($file, $fn)
+{
+    $fh = @fopen($file, 'r');
+    if (!$fh) return FALSE;
+    $hdr = fgetcsv($fh, 0, ',', '"', '');
+    if (!is_array($hdr)) { fclose($fh); return FALSE; }
+    $hdr = array_map('trim', $hdr);
+    $n = count($hdr);
+    while (($row = fgetcsv($fh, 0, ',', '"', '')) !== FALSE) {
+        if (!is_array($row) || count($row) < 2) continue;
+        $row = array_pad(array_slice($row, 0, $n), $n, '');
+        $fn(array_combine($hdr, $row));
     }
+    fclose($fh);
     return TRUE;
 }
 
-function listgeopass() {
-
-    exec("iptables -nL ISSABEL_INPUT_GEOIP | grep RETURN | awk '{print $9}'", $output, $return);
-    if ($return == 0) {
-        foreach($output as $line) {
-            $final[]=$line;
+// geoname_id => array(country, continent)
+function fw_geoip_locations($file)
+{
+    $loc = array();
+    fw_csv_each($file, function ($r) use (&$loc) {
+        $cc = isset($r['country_iso_code']) ? strtoupper(trim($r['country_iso_code'])) : '';
+        $ct = isset($r['continent_code']) ? strtoupper(trim($r['continent_code'])) : '';
+        if (isset($r['geoname_id']) && ctype_digit($r['geoname_id'])) {
+            $loc[$r['geoname_id']] = array(fw_valid_country($cc) ? $cc : '', fw_valid_continent($ct) ? $ct : '');
         }
-        echo implode(",",$final);
-        return FALSE;
-    }
-    return TRUE;
+    });
+    return $loc;
 }
 
-
-function listgeoblocked() {
-    $final=array();
-    exec("iptables -nL ISSABEL_INPUT_GEOIP | grep 'DROP\|REJECT' | awk '{print $9}'", $output, $return);
-    if ($return == 0) {
-        foreach($output as $line) {
-            $final[]=$line;
-        }
-        if(count($final)>0) {
-            echo implode(",",$final);
-        }
-        return FALSE;
+function fw_geoip_row_geoname($r)
+{
+    foreach (array('geoname_id', 'registered_country_geoname_id') as $k) {
+        if (isset($r[$k]) && $r[$k] !== '' && ctype_digit($r[$k])) return $r[$k];
     }
-    return TRUE;
+    return NULL;
 }
 
-function fail2banblocked() {
-    $blocked=array();
-    exec("iptables -vnL | grep f2b | grep Chain | awk '{ print \$2 }'", $output, $return);
-    foreach($output as $line) {
-        exec("iptables -nL $line | grep 'DROP\|REJECT' | awk '{ print \$4 }'", $output2, $return2);
-        if(count($output2)>0) {
-            foreach($output2 as $ip) {
-                $country = geoip_country_code_by_name($ip);
-                if(!isset($blocked[$country])) { $blocked[$country]=0; }
-                $blocked[$country]++;
+/**
+ * Networks of the wanted countries: array(cc => array(4 => [...], 6 => [...])).
+ */
+function fw_geoip_networks(array $files, array $loc, array $wanted)
+{
+    $want = array_flip($wanted);
+    $nets = array();
+    foreach ($wanted as $cc) $nets[$cc] = array(4 => array(), 6 => array());
+    foreach (array(4 => 'v4', 6 => 'v6') as $fam => $k) {
+        if (is_null($files[$k])) continue;
+        fw_csv_each($files[$k], function ($r) use (&$nets, $loc, $want, $fam) {
+            $g = fw_geoip_row_geoname($r);
+            if (is_null($g) || !isset($loc[$g])) return;
+            $cc = $loc[$g][0];
+            if (!isset($want[$cc]) || !isset($r['network'])) return;
+            $a = fw_parse_addr(trim($r['network']));
+            if (is_null($a) || $a[0] != $fam) return;
+            $nets[$cc][$fam][] = $a[1];
+        });
+    }
+    return $nets;
+}
+
+/**
+ * Country of each address (packed lookup over the Blocks CSV files).
+ * Returns array(ip => cc), 'ZZ' when unknown.
+ */
+function fw_geoip_lookup(array $ips)
+{
+    $result = array();
+    foreach ($ips as $ip) $result[$ip] = 'ZZ';
+    $files = fw_geoip_files();
+    if (is_null($files) || count($ips) == 0) return $result;
+    $loc = fw_geoip_locations($files['loc']);
+    foreach (array(4 => 'v4', 6 => 'v6') as $fam => $k) {
+        $packed = array();
+        foreach ($ips as $ip) {
+            $a = fw_parse_addr($ip);
+            if (!is_null($a) && $a[0] == $fam && strpos($a[1], '/') === FALSE) $packed[inet_pton($a[1])] = $ip;
+        }
+        if (count($packed) == 0 || is_null($files[$k])) continue;
+        ksort($packed, SORT_STRING);
+        $keys = array_keys($packed);
+        fw_csv_each($files[$k], function ($r) use (&$result, $keys, $packed, $loc) {
+            if (!isset($r['network'])) return;
+            $parts = explode('/', trim($r['network']));
+            if (count($parts) != 2 || !ctype_digit($parts[1])) return;
+            $start = @inet_pton($parts[0]);
+            if ($start === FALSE || strlen($start) != strlen($keys[0])) return;
+            $start = fw_bin_network($start, (int)$parts[1]);
+            $end = fw_bin_last($start, (int)$parts[1]);
+            // first key >= start (binary search)
+            $lo = 0; $hi = count($keys);
+            while ($lo < $hi) {
+                $mid = ($lo + $hi) >> 1;
+                if (strcmp($keys[$mid], $start) < 0) $lo = $mid + 1; else $hi = $mid;
             }
+            $g = fw_geoip_row_geoname($r);
+            $cc = (!is_null($g) && isset($loc[$g]) && $loc[$g][0] !== '') ? $loc[$g][0] : NULL;
+            for ($i = $lo; $i < count($keys) && strcmp($keys[$i], $end) <= 0; $i++) {
+                if (!is_null($cc)) $result[$packed[$keys[$i]]] = $cc;
+            }
+        });
+    }
+    return $result;
+}
+
+/* --------------------------------------------------------------------- */
+/* Rule translation                                                      */
+/* --------------------------------------------------------------------- */
+
+function fw_chain_for($traffic)
+{
+    $map = array('INPUT' => 'issabel_input', 'OUTPUT' => 'issabel_output', 'FORWARD' => 'issabel_forward');
+    $t = strtoupper(trim((string)$traffic));
+    return isset($map[$t]) ? $map[$t] : NULL;
+}
+
+function fw_verdict($target)
+{
+    $map = array('ACCEPT' => 'accept', 'DROP' => 'drop', 'REJECT' => 'reject');
+    $t = strtoupper(trim((string)$target));
+    return isset($map[$t]) ? $map[$t] : NULL;
+}
+
+// Port column (port.id reference) -> '' (any), nft port text, or NULL.
+function fw_port_field($v, array $ports)
+{
+    $v = is_null($v) ? '' : trim((string)$v);
+    if ($v === '' || strtoupper($v) === 'ANY') return '';
+    if (!ctype_digit($v) || !isset($ports[$v])) return NULL;
+    return fw_parse_port((string)$ports[$v]['details']);
+}
+
+/**
+ * Common matches of a rule (interfaces and addresses).
+ * Returns array(parts, family|NULL) or a string with the rejection reason.
+ */
+function fw_rule_matches(array $r, $traffic)
+{
+    $parts = array();
+    $ein = fw_iface_field(isset($r['eth_in']) ? $r['eth_in'] : '');
+    $eout = fw_iface_field(isset($r['eth_out']) ? $r['eth_out'] : '');
+    if ($ein === FALSE) return 'invalid input interface';
+    if ($eout === FALSE) return 'invalid output interface';
+    if ($ein !== '' && $traffic == 'OUTPUT') return 'input interface on OUTPUT traffic';
+    if ($eout !== '' && $traffic == 'INPUT') return 'output interface on INPUT traffic';
+    if ($ein !== '') $parts[] = 'iifname "'.$ein.'"';
+    if ($eout !== '') $parts[] = 'oifname "'.$eout.'"';
+    $src = fw_addr_field(isset($r['ip_source']) ? $r['ip_source'] : '');
+    $dst = fw_addr_field(isset($r['ip_destiny']) ? $r['ip_destiny'] : '');
+    if ($src === FALSE) return 'invalid source address';
+    if ($dst === FALSE) return 'invalid destination address';
+    $family = NULL;
+    if (is_array($src)) $family = $src[0];
+    if (is_array($dst)) {
+        if (!is_null($family) && $family != $dst[0]) return 'source and destination address families differ';
+        $family = $dst[0];
+    }
+    if (is_array($src)) $parts[] = ($src[0] == 4 ? 'ip' : 'ip6').' saddr '.$src[1];
+    if (is_array($dst)) $parts[] = ($dst[0] == 4 ? 'ip' : 'ip6').' daddr '.$dst[1];
+    return array($parts, $family);
+}
+
+/**
+ * Translate one non-GeoIP rule. Returns array(chain, rule text) or a
+ * string with the rejection reason.
+ */
+function fw_translate_rule(array $r, array $ports)
+{
+    $traffic = strtoupper(trim((string)$r['traffic']));
+    $chain = fw_chain_for($traffic);
+    if (is_null($chain)) return 'invalid traffic';
+    $verdict = fw_verdict($r['target']);
+    if (is_null($verdict)) return 'invalid target';
+    $m = fw_rule_matches($r, $traffic);
+    if (is_string($m)) return $m;
+    list($parts, $family) = $m;
+    $proto = strtoupper(trim((string)$r['protocol']));
+    switch ($proto) {
+    case 'TCP':
+    case 'UDP':
+        $l4 = strtolower($proto);
+        $sport = fw_port_field(isset($r['sport']) ? $r['sport'] : '', $ports);
+        $dport = fw_port_field(isset($r['dport']) ? $r['dport'] : '', $ports);
+        if (is_null($sport)) return 'invalid or unknown source port';
+        if (is_null($dport)) return 'invalid or unknown destination port';
+        if ($sport === '' && $dport === '') $parts[] = "meta l4proto $l4";
+        if ($sport !== '') $parts[] = "$l4 sport $sport";
+        if ($dport !== '') $parts[] = "$l4 dport $dport";
+        break;
+    case 'ICMP':
+        if ($family === 4) $parts[] = 'meta l4proto icmp';
+        elseif ($family === 6) $parts[] = 'meta l4proto ipv6-icmp';
+        else $parts[] = 'meta l4proto { icmp, ipv6-icmp }';
+        break;
+    case 'ICMPV6':
+        if ($family === 4) return 'ICMPv6 with an IPv4 address';
+        $parts[] = 'meta l4proto ipv6-icmp';
+        break;
+    case 'IP':
+    case 'ALL':
+        break;
+    case 'STATE':
+        $st = fw_parse_state(isset($r['state']) ? $r['state'] : '');
+        if (is_null($st)) return 'invalid state';
+        $parts[] = 'ct state '.((count($st) > 1) ? '{ '.implode(', ', $st).' }' : $st[0]);
+        break;
+    default:
+        return 'invalid protocol';
+    }
+    $parts[] = $verdict;
+    return array($chain, implode(' ', $parts));
+}
+
+/**
+ * Countries of a GeoIP rule (continents expanded with the Locations CSV).
+ * Returns array of codes or a rejection reason string.
+ */
+function fw_geoip_rule_countries(array $r, array $loc)
+{
+    $countries = fw_parse_codes(isset($r['countries']) ? $r['countries'] : '', 'fw_valid_country');
+    $continents = fw_parse_codes(isset($r['continents']) ? $r['continents'] : '', 'fw_valid_continent');
+    if (is_null($countries)) return 'invalid country code';
+    if (is_null($continents)) return 'invalid continent code';
+    $list = array();
+    if (count($continents) > 0) {
+        foreach ($loc as $l) {
+            if ($l[0] !== '' && in_array($l[1], $continents, TRUE)) $list[] = $l[0];
+        }
+        $list = array_values(array_unique($list));
+        sort($list);
+    }
+    $list = array_values(array_unique(array_merge($list, $countries)));
+    if (count($list) == 0) return 'no countries or continents';
+    return $list;
+}
+
+/**
+ * Translate a GeoIP rule into rules of chain geoip. ACCEPT means "return"
+ * (the country skips the remaining GeoIP rules); DROP/REJECT apply to new
+ * connections. Returns array(rules, countries) or a rejection reason.
+ */
+function fw_translate_geoip(array $r, array $loc)
+{
+    $traffic = strtoupper(trim((string)$r['traffic']));
+    if ($traffic != 'INPUT') return 'GeoIP rules are only supported for INPUT traffic';
+    $verdict = fw_verdict($r['target']);
+    if (is_null($verdict)) return 'invalid target';
+    $m = fw_rule_matches($r, $traffic);
+    if (is_string($m)) return $m;
+    list($parts, $family) = $m;
+    $countries = fw_geoip_rule_countries($r, $loc);
+    if (is_string($countries)) return $countries;
+    $tail = ($verdict == 'accept') ? 'return' : "ct state new $verdict";
+    $rules = array();
+    foreach ($countries as $cc) {
+        foreach (array(4, 6) as $f) {
+            if (!is_null($family) && $family != $f) continue;
+            $set = 'geoip_'.strtolower($cc).'_v'.$f;
+            $rules[] = trim(implode(' ', $parts).' '.($f == 4 ? 'ip' : 'ip6')." saddr @$set $tail");
         }
     }
-    echo json_encode($blocked,1);
+    return array($rules, $countries);
 }
 
-function homecountry() {
-   $ch = curl_init();
-   curl_setopt($ch, CURLOPT_URL, 'http://myip.issabel.org:5060/whatismyip.php'); 
-   curl_setopt($ch, CURLOPT_RETURNTRANSFER, true); 
-   curl_setopt($ch, CURLOPT_HEADER, 0); 
-   $publicIP = curl_exec($ch); 
-   curl_close($ch); 
-   if ($publicIP=='') {
-       echo 'ZZ';
-   } else {
-      $country = geoip_country_code_by_name($publicIP);
-      echo "$country,$publicIP";
-   }
+/* --------------------------------------------------------------------- */
+/* Ruleset generation                                                    */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Declarations common to every ruleset. The f2b sets are declared with
+ * `add` only: their elements (fail2ban bans) survive any reload.
+ */
+function fw_ruleset_head()
+{
+    $t = FW_T;
+    return array(
+        "add table $t",
+        "add set $t f2b_v4 { type ipv4_addr; flags timeout; }",
+        "add set $t f2b_v6 { type ipv6_addr; flags timeout; }",
+        "add chain $t input { type filter hook input priority filter; policy accept; }",
+        "add chain $t forward { type filter hook forward priority filter; policy accept; }",
+        "add chain $t output { type filter hook output priority filter; policy accept; }",
+    );
 }
 
-function action_isactive() {
+function fw_interval_set_decl($name, $family)
+{
+    return 'add set '.FW_T." $name { type ".($family == 4 ? 'ipv4_addr' : 'ipv6_addr').'; flags interval; auto-merge; }';
+}
 
-    exec("/sbin/iptables -nL ISSABEL_INPUT", $output, $return);
-    if ($return != 0) {
-        echo "ISSABEL FIREWALL disabled\n";
+// Element lines for a set, in chunks.
+function fw_set_elements($name, array $elems)
+{
+    $lines = array();
+    foreach (array_chunk($elems, 500) as $chunk) {
+        $lines[] = 'add element '.FW_T." $name { ".implode(', ', $chunk).' }';
+    }
+    return $lines;
+}
+
+/**
+ * Split whitelist addresses by family. Returns array(v4, v6, warnings).
+ */
+function fw_whitelist_split(array $addrs)
+{
+    $v4 = $v6 = $warn = array();
+    foreach ($addrs as $a) {
+        $p = fw_parse_addr(trim((string)$a));
+        if (is_null($p)) {
+            $warn[] = 'whitelist entry skipped: invalid address';
+            continue;
+        }
+        if ($p[0] == 4) { if (!in_array($p[1], $v4, TRUE)) $v4[] = $p[1]; }
+        else { if (!in_array($p[1], $v6, TRUE)) $v6[] = $p[1]; }
+    }
+    return array($v4, $v6, $warn);
+}
+
+/**
+ * GeoIP part: sets and rules for chain geoip.
+ * Returns array(lines(set declarations + elements), rules, needed sets, warnings).
+ */
+function fw_geoip_section(array $geoRows)
+{
+    $warn = array();
+    if (count($geoRows) == 0) return array(array(), array(), array(), $warn);
+    $files = fw_geoip_files();
+    if (is_null($files)) {
+        $warn[] = 'GeoIP country data not found in '.fw_path('geoip_dir').': '.count($geoRows).' GeoIP rule(s) skipped';
+        return array(array(), array(), array(), $warn);
+    }
+    $loc = fw_geoip_locations($files['loc']);
+    $rules = array();
+    $countries = array();
+    foreach ($geoRows as $r) {
+        $t = fw_translate_geoip($r, $loc);
+        if (is_string($t)) {
+            $warn[] = "rule skipped ({$r['origin']}): $t";
+            continue;
+        }
+        $rules = array_merge($rules, $t[0]);
+        $countries = array_merge($countries, $t[1]);
+    }
+    $countries = array_values(array_unique($countries));
+    $nets = fw_geoip_networks($files, $loc, $countries);
+    $lines = array();
+    $needed = array();
+    foreach ($countries as $cc) {
+        foreach (array(4, 6) as $f) {
+            $set = 'geoip_'.strtolower($cc).'_v'.$f;
+            $needed[] = $set;
+            $lines[] = fw_interval_set_decl($set, $f);
+            $lines[] = 'flush set '.FW_T." $set";
+            $lines = array_merge($lines, fw_set_elements($set, $nets[$cc][$f]));
+        }
+    }
+    // Only sets referenced by a rule are kept; drop the unreferenced ones
+    $used = array();
+    foreach ($rules as $rule) {
+        $regs = NULL;
+        if (preg_match('/@(geoip_[a-z]{2}_v[46]) /', $rule, $regs)) $used[$regs[1]] = TRUE;
+    }
+    $needed = array_values(array_filter($needed, function ($s) use ($used) { return isset($used[$s]); }));
+    $lines = array_values(array_filter($lines, function ($l) use ($used) {
+        $regs = NULL;
+        return !preg_match('/ (geoip_[a-z]{2}_v[46])( |$)/', $l, $regs) || isset($used[$regs[1]]);
+    }));
+    return array($lines, $rules, $needed, $warn);
+}
+
+/**
+ * Full ruleset for an active firewall.
+ * $rules: rows from fw_db_rules(); $whitelist: addresses;
+ * $staleSets: geoip sets currently referenced by the live chain geoip.
+ * Returns array(text, warnings).
+ */
+function fw_generate_active(array $rules, array $ports, array $whitelist, array $staleSets)
+{
+    $t = FW_T;
+    $warn = array();
+    $own = array('issabel_input', 'issabel_forward', 'issabel_output', 'geoip');
+
+    $body = array('issabel_input' => array(), 'issabel_forward' => array(), 'issabel_output' => array());
+    $geoRows = array();
+    foreach ($rules as $r) {
+        if (strtoupper(trim((string)$r['protocol'])) == 'GEOIP') {
+            $geoRows[] = $r;
+            continue;
+        }
+        $x = fw_translate_rule($r, $ports);
+        if (is_string($x)) {
+            $warn[] = "rule skipped ({$r['origin']}): $x";
+            continue;
+        }
+        $body[$x[0]][] = $x[1];
+    }
+    list($geoLines, $geoRules, $geoSets, $w) = fw_geoip_section($geoRows);
+    $warn = array_merge($warn, $w);
+    list($wl4, $wl6, $w) = fw_whitelist_split($whitelist);
+    $warn = array_merge($warn, $w);
+
+    $l = fw_ruleset_head();
+    foreach ($own as $c) $l[] = "add chain $t $c";
+    $l[] = fw_interval_set_decl('whitelist_v4', 4);
+    $l[] = fw_interval_set_decl('whitelist_v6', 6);
+    foreach (array_merge(array('input', 'forward', 'output'), $own) as $c) $l[] = "flush chain $t $c";
+    $l[] = "flush set $t whitelist_v4";
+    $l[] = "flush set $t whitelist_v6";
+    $l = array_merge($l, fw_set_elements('whitelist_v4', $wl4), fw_set_elements('whitelist_v6', $wl6));
+    foreach ($staleSets as $s) {
+        if (!in_array($s, $geoSets, TRUE) && preg_match('/^geoip_[a-z]{2}_v[46]$/D', $s)) $l[] = "delete set $t $s";
+    }
+    $l = array_merge($l, $geoLines);
+
+    $l[] = "add rule $t input ct state established,related accept";
+    $l[] = "add rule $t input iif \"lo\" accept";
+    $l[] = "add rule $t input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept";
+    $l[] = "add rule $t input ip saddr @whitelist_v4 accept";
+    $l[] = "add rule $t input ip6 saddr @whitelist_v6 accept";
+    $l[] = "add rule $t input ip saddr @f2b_v4 drop";
+    $l[] = "add rule $t input ip6 saddr @f2b_v6 drop";
+    $l[] = "add rule $t input jump geoip";
+    $l[] = "add rule $t input jump issabel_input";
+    $l[] = "add rule $t forward jump issabel_forward";
+    $l[] = "add rule $t output jump issabel_output";
+    foreach ($geoRules as $g) $l[] = "add rule $t geoip $g";
+    foreach ($body as $chain => $list) {
+        foreach ($list as $rule) $l[] = "add rule $t $chain $rule";
+    }
+    return array(implode("\n", $l)."\n", $warn);
+}
+
+/**
+ * Ruleset for a disabled firewall: only the fail2ban drop path remains.
+ * Every object owned here is created first (so the deletes cannot fail)
+ * and then removed.
+ */
+function fw_generate_flush(array $staleSets)
+{
+    $t = FW_T;
+    $own = array('issabel_input', 'issabel_forward', 'issabel_output', 'geoip');
+    $l = fw_ruleset_head();
+    foreach ($own as $c) $l[] = "add chain $t $c";
+    $l[] = fw_interval_set_decl('whitelist_v4', 4);
+    $l[] = fw_interval_set_decl('whitelist_v6', 6);
+    foreach (array_merge(array('input', 'forward', 'output'), $own) as $c) $l[] = "flush chain $t $c";
+    foreach ($own as $c) $l[] = "delete chain $t $c";
+    $l[] = "delete set $t whitelist_v4";
+    $l[] = "delete set $t whitelist_v6";
+    foreach ($staleSets as $s) {
+        if (preg_match('/^geoip_[a-z]{2}_v[46]$/D', $s)) $l[] = "delete set $t $s";
+    }
+    $l[] = "add rule $t input ip saddr @f2b_v4 drop";
+    $l[] = "add rule $t input ip6 saddr @f2b_v6 drop";
+    return implode("\n", $l)."\n";
+}
+
+/**
+ * Only chain geoip and its sets (country map changes): the other chains,
+ * possibly with unapplied edits in the database, are left alone.
+ */
+function fw_generate_geoip_only(array $geoRows, array $staleSets)
+{
+    $t = FW_T;
+    list($geoLines, $geoRules, $geoSets, $warn) = fw_geoip_section($geoRows);
+    $l = array("add chain $t geoip", "flush chain $t geoip");
+    foreach ($staleSets as $s) {
+        if (!in_array($s, $geoSets, TRUE) && preg_match('/^geoip_[a-z]{2}_v[46]$/D', $s)) $l[] = "delete set $t $s";
+    }
+    $l = array_merge($l, $geoLines);
+    foreach ($geoRules as $g) $l[] = "add rule $t geoip $g";
+    return array(implode("\n", $l)."\n", $warn);
+}
+
+function fw_generate_whitelist(array $whitelist)
+{
+    $t = FW_T;
+    list($wl4, $wl6, $warn) = fw_whitelist_split($whitelist);
+    $l = array(fw_interval_set_decl('whitelist_v4', 4), fw_interval_set_decl('whitelist_v6', 6),
+        "flush set $t whitelist_v4", "flush set $t whitelist_v6");
+    $l = array_merge($l, fw_set_elements('whitelist_v4', $wl4), fw_set_elements('whitelist_v6', $wl6));
+    return array(implode("\n", $l)."\n", $warn);
+}
+
+/* --------------------------------------------------------------------- */
+/* nft interaction                                                       */
+/* --------------------------------------------------------------------- */
+
+/**
+ * Load a ruleset atomically with `nft -f` from a private temporary file
+ * (mode 0600 inside a fresh 0700 directory), removed afterwards.
+ */
+function fw_apply($text)
+{
+    $base = rtrim(fw_path('run_dir'), '/');
+    $dir = NULL;
+    for ($i = 0; $i < 5 && is_null($dir); $i++) {
+        $d = $base.'/issabel-fwconfig.'.bin2hex(random_bytes(8));
+        if (@mkdir($d, 0700)) $dir = $d;
+    }
+    if (is_null($dir)) {
+        fw_err("ERR: cannot create a private temporary directory in $base\n");
         return FALSE;
+    }
+    chmod($dir, 0700);
+    $file = "$dir/ruleset.nft";
+    $ok = FALSE;
+    $fh = @fopen($file, 'x');
+    if ($fh) {
+        chmod($file, 0600);
+        $ok = (fwrite($fh, $text) === strlen($text));
+        fclose($fh);
+    }
+    if (!$ok) {
+        fw_err("ERR: cannot write the temporary ruleset\n");
     } else {
+        list($ret, $out, $err) = fw_run(array('nft', '-f', $file));
+        if ($ret != 0) {
+            fw_err("ERR: nft failed to load the ruleset (exit $ret)\n".$err);
+            $ok = FALSE;
+        }
+    }
+    @unlink($file);
+    @rmdir($dir);
+    return $ok;
+}
+
+// Decoded `nft -j` output items, or NULL on failure.
+function fw_nft_json(array $args)
+{
+    list($ret, $out, $err) = fw_run(array_merge(array('nft', '-j'), $args));
+    if ($ret != 0) return NULL;
+    $j = json_decode($out, TRUE);
+    if (!is_array($j) || !isset($j['nftables']) || !is_array($j['nftables'])) return NULL;
+    return $j['nftables'];
+}
+
+function fw_nft_chain_exists($chain)
+{
+    $items = fw_nft_json(array('list', 'chain', 'inet', 'issabel', $chain));
+    if (is_null($items)) return FALSE;
+    foreach ($items as $it) {
+        if (isset($it['chain']['name']) && $it['chain']['name'] === $chain
+            && isset($it['chain']['table']) && $it['chain']['table'] === 'issabel') return TRUE;
+    }
+    return FALSE;
+}
+
+// Collect every "@set" reference in an expression tree.
+function fw_json_set_refs($node, array &$refs)
+{
+    if (is_string($node)) {
+        if (strlen($node) > 1 && $node[0] == '@') $refs[] = substr($node, 1);
+    } elseif (is_array($node)) {
+        foreach ($node as $v) fw_json_set_refs($v, $refs);
+    }
+}
+
+/**
+ * Rules of the live chain geoip: list of array(cc, 'pass'|'block', set).
+ */
+function fw_nft_geoip_rules()
+{
+    $items = fw_nft_json(array('list', 'chain', 'inet', 'issabel', 'geoip'));
+    $r = array();
+    if (is_null($items)) return NULL;
+    foreach ($items as $it) {
+        if (!isset($it['rule']['expr']) || !is_array($it['rule']['expr'])) continue;
+        if (!isset($it['rule']['chain']) || $it['rule']['chain'] !== 'geoip') continue;
+        $refs = array();
+        fw_json_set_refs($it['rule']['expr'], $refs);
+        $verdict = NULL;
+        foreach ($it['rule']['expr'] as $e) {
+            if (!is_array($e)) continue;
+            if (array_key_exists('return', $e) || array_key_exists('accept', $e)) $verdict = 'pass';
+            if (array_key_exists('drop', $e) || array_key_exists('reject', $e)) $verdict = 'block';
+        }
+        foreach ($refs as $s) {
+            $regs = NULL;
+            if (preg_match('/^geoip_([a-z]{2})_v[46]$/D', $s, $regs) && !is_null($verdict)) {
+                $r[] = array(strtoupper($regs[1]), $verdict, $s);
+            }
+        }
+    }
+    return $r;
+}
+
+function fw_live_geoip_sets()
+{
+    $rules = fw_nft_geoip_rules();
+    $sets = array();
+    if (is_array($rules)) foreach ($rules as $g) $sets[$g[2]] = TRUE;
+    return array_keys($sets);
+}
+
+// Addresses stored in a set of table inet issabel.
+function fw_nft_set_elements($set)
+{
+    $items = fw_nft_json(array('list', 'set', 'inet', 'issabel', $set));
+    $r = array();
+    if (is_null($items)) return $r;
+    foreach ($items as $it) {
+        if (!isset($it['set']['elem']) || !is_array($it['set']['elem'])) continue;
+        foreach ($it['set']['elem'] as $e) {
+            if (is_array($e) && isset($e['elem'])) $e = isset($e['elem']['val']) ? $e['elem']['val'] : NULL;
+            if (is_array($e) && isset($e['prefix']['addr'], $e['prefix']['len'])) $e = $e['prefix']['addr'].'/'.$e['prefix']['len'];
+            if (is_string($e) && !is_null(fw_parse_addr($e))) $r[] = $e;
+        }
+    }
+    return $r;
+}
+
+function fw_firewalld_active()
+{
+    list($ret) = fw_run(array('systemctl', 'is-active', '--quiet', 'firewalld.service'));
+    return ($ret == 0);
+}
+
+/* --------------------------------------------------------------------- */
+/* Actions                                                               */
+/* --------------------------------------------------------------------- */
+
+function fw_refuse_firewalld()
+{
+    if (!fw_firewalld_active()) return FALSE;
+    fw_err("ERR: firewalld is active. The Issabel firewall manages nftables directly and ".
+        "cannot run together with firewalld; stop and disable it first ".
+        "(systemctl disable --now firewalld) and retry.\n");
+    return TRUE;
+}
+
+function fw_action_load($boot)
+{
+    if (fw_refuse_firewalld()) return FALSE;
+    $rules = $ports = $whitelist = array();
+    try {
+        $pdo = fw_db();
+        $active = fw_db_is_active($pdo);
+        if ($active) {
+            $rules = fw_db_rules($pdo);
+            $ports = fw_db_ports($pdo);
+            $whitelist = fw_db_whitelist($pdo);
+        }
+    } catch (PDOException $e) {
+        fw_err("ERR: failed to query firewall rules - ".$e->getMessage()."\n");
+        if ($boot) {
+            // keep fail2ban working even without the rule database
+            fw_err("ERR: installing the fail2ban-only table\n");
+            fw_apply(fw_generate_flush(fw_live_geoip_sets()));
+        }
+        return FALSE;
+    }
+    $stale = fw_live_geoip_sets();
+    if (!$active) return fw_apply(fw_generate_flush($stale));
+    list($text, $warn) = fw_generate_active($rules, $ports, $whitelist, $stale);
+    fw_warn_all($warn);
+    return fw_apply($text);
+}
+
+function fw_action_flush()
+{
+    return fw_apply(fw_generate_flush(fw_live_geoip_sets()));
+}
+
+function fw_action_isactive()
+{
+    if (fw_nft_chain_exists('issabel_input')) {
         echo "ISSABEL FIREWALL enabled\n";
         return TRUE;
     }
- 
+    echo "ISSABEL FIREWALL disabled\n";
+    return FALSE;
 }
 
-function add_whitelist($ip_address) {
-   exec("ipset add issabel_whitelist $ip_address", $output, $return);
-   if($return==1) { 
-       return FALSE; 
-   } else { 
-       generate_save_file();
-       return TRUE; 
-   }
-}
-
-function remove_whitelist($ip_address) {
-   exec("ipset del issabel_whitelist $ip_address", $output, $return);
-   if($return==1) { 
-       return FALSE; 
-   } else { 
-       generate_save_file();
-       return TRUE; 
-   }
-}
-
-function generate_save_file() {
-    $content = "create issabel_whitelist hash:ip family inet hashsize 1024 maxelem 65536\n";
-    $db = new SQLite3('/var/www/db/iptables.db');
-    $res = $db->query("select ip_address from whitelist");
-    while($row = $res->fetchArray()) {
-        $content.="add issabel_whitelist ".$row['ip_address']."\n";
+function fw_action_isactivegeoip()
+{
+    if (is_null(fw_geoip_files())) {
+        echo "GeoIP country data (GeoLite2-Country CSV) not installed in ".fw_path('geoip_dir');
+        return FALSE;
     }
-    file_put_contents("/etc/sysconfig/ipset.d/issabel_whitelist.set",$content);
-    return 0;
+    return TRUE;
 }
 
-function reorder_geoip($db) {
-
-    $query="SELECT rowid,rule_order FROM filter WHERE protocol='GEOIP' ORDER BY rule_order";
-    $res = $db->query($query);
-    $neworder=100000;
-    while($row = $res->fetchArray()) {
-        $neworder++;
-        $query = "UPDATE filter SET rule_order=$neworder WHERE rowid=".$row['id'];
-        $db->exec($query);
+function fw_action_listgeo($pass)
+{
+    $rules = fw_nft_geoip_rules();
+    $out = array();
+    if (is_array($rules)) foreach ($rules as $g) {
+        if (($g[1] == 'pass') == $pass && !in_array($g[0], $out, TRUE)) $out[] = $g[0];
     }
-
-    $query="SELECT rowid,rule_order FROM filter WHERE protocol='GEOIP' ORDER BY rule_order";
-    $res = $db->query($query);
-    $neworder=100000;
-    while($row = $res->fetchArray()) {
-        print_r($row);
-    }
+    echo implode(',', $out);
+    return TRUE;
 }
 
-function block_country($country) {
-
-    $db = new SQLite3('/var/www/db/iptables.db');
-
-    $query = "DELETE FROM filter WHERE protocol='GEOIP' AND countries='$country' AND (target='DROP' OR target='REJECT')";
-    $db->exec($query);
-
-    $query = "DELETE FROM filter WHERE protocol='GEOIP' AND countries='$country' AND target='ACCEPT'";
-    $db->exec($query);
-        
-    $query = "INSERT INTO filter (protocol,countries,target,rule_order,traffic,eth_in,eth_out,ip_source,ip_destiny,continents) VALUES ('GEOIP','$country','DROP',100000,'INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','')";
-    $db->exec($query);
-
-    reorder_geoip($db);
-
-    exec("iptables -D ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -j RETURN", $output, $return);
-    exec("iptables -D ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -m state --state NEW -j DROP", $output, $return);
-    exec("iptables -I ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -m state --state NEW -j DROP", $output, $return);
-
-    if($return==1) { 
-        return FALSE; 
-    } else { 
-        return TRUE; 
+function fw_action_listf2b()
+{
+    $ips = array_merge(fw_nft_set_elements('f2b_v4'), fw_nft_set_elements('f2b_v6'));
+    $blocked = array();
+    foreach (fw_geoip_lookup($ips) as $ip => $cc) {
+        if (!isset($blocked[$cc])) $blocked[$cc] = 0;
+        $blocked[$cc]++;
     }
+    echo json_encode($blocked);
+    return TRUE;
 }
 
-function whitelist_country($country) {
-    $db = new SQLite3('/var/www/db/iptables.db');
-
-    $query = "DELETE FROM filter WHERE protocol='GEOIP' AND countries='$country' AND (target='DROP' OR target='REJECT')";
-    $db->exec($query);
-
-    $query = "DELETE FROM filter WHERE protocol='GEOIP' AND countries='$country' AND target='ACCEPT'";
-    $db->exec($query);
-        
-    $query = "INSERT INTO filter (protocol,countries,target,rule_order,traffic,eth_in,eth_out,ip_source,ip_destiny,continents) VALUES ('GEOIP','$country','ACCEPT',100000,'INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','')";
-    $db->exec($query);
-
-    reorder_geoip($db);
-
-    exec("iptables -D ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -m state --state NEW -j DROP", $output, $return);
-    exec("iptables -D ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -j RETURN", $output, $return);
-    exec("iptables -I ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -j RETURN", $output, $return);
-
-    if($return==1) { 
-        return FALSE; 
-    } else { 
-        return TRUE; 
+/**
+ * --add_wl/--remove_wl/--save_wl. The web module stores the address in
+ * whitelist before calling; the live sets are rebuilt from the database
+ * (plus/minus the given address) without reloading the chains.
+ */
+function fw_action_whitelist($op, $addr)
+{
+    $norm = NULL;
+    if ($op != 'sync') {
+        $p = fw_parse_addr(is_string($addr) ? $addr : '');
+        if (is_null($p)) {
+            fw_err("ERR: invalid IP address\n");
+            return FALSE;
+        }
+        $norm = $p[1];
     }
+    try {
+        $list = fw_db_whitelist(fw_db());
+    } catch (PDOException $e) {
+        fw_err("ERR: failed to read the whitelist - ".$e->getMessage()."\n");
+        return FALSE;
+    }
+    if (!fw_nft_chain_exists('issabel_input')) {
+        // firewall not active: nothing to update, the next --load uses the database
+        return TRUE;
+    }
+    $final = array();
+    foreach ($list as $a) {
+        $p = fw_parse_addr(trim((string)$a));
+        $n = is_null($p) ? $a : $p[1];
+        if ($op == 'remove' && $n === $norm) continue;
+        $final[] = $a;
+    }
+    if ($op == 'add') $final[] = $norm;
+    list($text, $warn) = fw_generate_whitelist($final);
+    fw_warn_all($warn);
+    return fw_apply($text);
 }
 
-function none_country($country) {
-
-    $db = new SQLite3('/var/www/db/iptables.db');
-
-    $query = "DELETE FROM filter WHERE protocol='GEOIP' AND countries='$country' AND (target='DROP' OR target='REJECT')";
-    $db->exec($query);
-
-    $query = "DELETE FROM filter WHERE protocol='GEOIP' AND countries='$country' AND target='ACCEPT'";
-    $db->exec($query);
-
-    reorder_geoip($db);
- 
-    exec("iptables -D ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -m state --state NEW -j DROP", $output, $return);
-    exec("iptables -D ISSABEL_INPUT_GEOIP -m geoip --src-cc $country -j RETURN", $output, $return);
-
-    if($return==1) { 
-        return FALSE; 
-    } else { 
-        return TRUE; 
-    }
+// Renumber GeoIP rules after the regular ones (100001, 100002, ...).
+function fw_reorder_geoip(PDO $pdo)
+{
+    $ids = $pdo->query("SELECT id FROM filter WHERE protocol = 'GEOIP' ORDER BY rule_order, id")->fetchAll(PDO::FETCH_COLUMN);
+    $upd = $pdo->prepare('UPDATE filter SET rule_order = ? WHERE id = ?');
+    $n = 100000;
+    foreach ($ids as $id) $upd->execute(array(++$n, $id));
 }
 
-
-?>
+/**
+ * --block_country (DROP), --whitelist_country (ACCEPT), --none_country
+ * (NULL: remove). Updates iptables.db and, when the firewall is active,
+ * rebuilds only chain geoip.
+ */
+function fw_action_country($cc, $target)
+{
+    if (!fw_valid_country($cc)) {
+        fw_err("ERR: invalid country code\n");
+        return FALSE;
+    }
+    try {
+        $pdo = fw_db();
+        $pdo->beginTransaction();
+        $del = $pdo->prepare("DELETE FROM filter WHERE protocol = 'GEOIP' AND countries = ? AND target IN ('DROP', 'REJECT', 'ACCEPT')");
+        $del->execute(array($cc));
+        if (!is_null($target)) {
+            $ins = $pdo->prepare(
+                'INSERT INTO filter (protocol, countries, target, rule_order, traffic, eth_in, eth_out, ip_source, ip_destiny, continents) '.
+                "VALUES ('GEOIP', ?, ?, 100000, 'INPUT', 'ANY', '', '0.0.0.0/0', '0.0.0.0/0', '')");
+            $ins->execute(array($cc, $target));
+        }
+        fw_reorder_geoip($pdo);
+        $pdo->commit();
+        $active = fw_db_is_active($pdo);
+        $geoRows = array();
+        if ($active) {
+            foreach (fw_db_rules($pdo) as $r) {
+                if (strtoupper(trim((string)$r['protocol'])) == 'GEOIP') $geoRows[] = $r;
+            }
+        }
+    } catch (PDOException $e) {
+        if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
+        fw_err("ERR: failed to update GeoIP rules - ".$e->getMessage()."\n");
+        return FALSE;
+    }
+    if (!$active || !fw_nft_chain_exists('geoip')) return TRUE;
+    if (is_null(fw_geoip_files())) {
+        fw_err("WARN: GeoIP country data not found in ".fw_path('geoip_dir').": rule stored, not applied\n");
+        return TRUE;
+    }
+    list($text, $warn) = fw_generate_geoip_only($geoRows, fw_live_geoip_sets());
+    fw_warn_all($warn);
+    return fw_apply($text);
+}

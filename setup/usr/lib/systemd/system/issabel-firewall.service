@@ -1,0 +1,22 @@
+# Issabel firewall: loads table inet issabel (nftables) from
+# /var/www/db/iptables.db at boot. With the firewall disabled in the web
+# interface only the fail2ban drop path is installed. Stopping the unit
+# leaves the rules in place; use the web interface (fwconfig --flush) to
+# disable the firewall. Not compatible with firewalld (fwconfig refuses to
+# load while it is active).
+[Unit]
+Description=Issabel firewall (nftables table inet issabel)
+DefaultDependencies=no
+Wants=network-pre.target
+After=local-fs.target firewalld.service
+Before=network-pre.target network.target fail2ban.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/share/issabel/privileged/fwconfig --boot
+ExecReload=/usr/share/issabel/privileged/fwconfig --boot
+
+[Install]
+WantedBy=multi-user.target
