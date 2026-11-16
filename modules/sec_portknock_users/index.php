@@ -62,7 +62,7 @@ function listPortKnockUsers(&$smarty, $module_name, $local_templates_dir, &$pDB,
     $pk = new paloSantoPortKnockUsers($pDB);
 
     // Manejar la operación de borrar todas las autorizaciones de un usuario
-    if (isset($_POST['delete']) && isset($_POST['id_user'])) {
+    if (isset($_POST['delete']) && isset($_POST['id_user']) && ctype_digit((string)$_POST['id_user'])) {
     	$r = $pk->deleteUserAuthorizations($_POST['id_user']);
         if (!$r) {
             $smarty->assign("mb_title", _tr("ERROR"));
@@ -95,10 +95,10 @@ function listPortKnockUsers(&$smarty, $module_name, $local_templates_dir, &$pDB,
             $protocols = array();
             foreach ($auths as $a) { $protocols[] = $a['name']; }
             $data[] = array(
-                '<input type="radio" name="id_user" value="'.$id_user.'" />',
-                $userinfo[0][1],    // Nombre de login del usuario
-                implode(' ', $protocols),
-                "<a href=\"?menu=$module_name&amp;action=edit&amp;id_user=$id_user\">["._tr('Add/Remove Ports')."]</a>"
+                '<input type="radio" name="id_user" value="'.(int)$id_user.'" />',
+                isset($userinfo[0][1]) ? htmlspecialchars($userinfo[0][1], ENT_QUOTES, 'UTF-8') : '',    // Nombre de login del usuario
+                htmlspecialchars(implode(' ', $protocols), ENT_QUOTES, 'UTF-8'),
+                "<a href=\"?menu=$module_name&amp;action=edit&amp;id_user=".(int)$id_user."\">["._tr('Add/Remove Ports')."]</a>"
             );
     	}
     }
@@ -126,7 +126,7 @@ function addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $
     
     // Verificar si el usuario existe
     if (!is_null($id_user)) {
-    	if (!isset($cbo_users[$id_user])) {
+    	if (!ctype_digit((string)$id_user) || !isset($cbo_users[$id_user])) {
             Header("Location: ?menu=$module_name");
     		return NULL;
     	}
@@ -148,15 +148,20 @@ function addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $
     $listaIdPuertos = array();
     foreach ($portlist as $portinfo) $listaIdPuertos[] = $portinfo['id'];
     
-    if (isset($_POST['apply']) && is_array($_POST['auth_port'])) {
-    	// Se requiere aplicar lista de cambios
-        $listaNuevosPuertos = array_keys($_POST['auth_port']);
+    if (isset($_POST['apply'])) {
+    	// Se requiere aplicar lista de cambios (sin casillas marcadas: revocar todo)
+        $listaNuevosPuertos = array();
+        if (isset($_POST['auth_port']) && is_array($_POST['auth_port'])) {
+            foreach (array_keys($_POST['auth_port']) as $k) {
+                if (ctype_digit((string)$k)) $listaNuevosPuertos[] = (string)$k;
+            }
+        }
         $bReglasBorradas = FALSE;
         
         // Borrar la autorización de todos los puertos que ya no aparecen
         $bExito = TRUE;
         foreach ($portauths as $id_port => $id_auth) {
-        	if (!in_array($id_port, $listaNuevosPuertos)) {
+        	if (!in_array((string)$id_port, $listaNuevosPuertos, TRUE)) {
         		if (!$pk->deleteAuthorization($id_auth)) {
                     $smarty->assign("mb_title", _tr("ERROR"));
                     $smarty->assign("mb_message", $pk->errMsg);
@@ -208,19 +213,19 @@ function addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $
             case 'UDP':
                 $protocol_details = ((stripos($portinfo['details'], ':') === false ) 
                     ? _tr('Port') : _tr('Ports')).
-                    ' '.$portinfo['details'];
+                    ' '.htmlspecialchars($portinfo['details'], ENT_QUOTES, 'UTF-8');
                 break;
             case 'ICMP':
                 $arr = explode(':', $portinfo['details']);
                 if(isset($arr[1]))
-                    $protocol_details = _tr('Type').": ".$arr[0]." "._tr('Code').": ".$arr[1];
+                    $protocol_details = _tr('Type').": ".htmlspecialchars($arr[0], ENT_QUOTES, 'UTF-8')." "._tr('Code').": ".htmlspecialchars($arr[1], ENT_QUOTES, 'UTF-8');
                 break;
             default:
-                $protocol_details = _tr('Protocol Number').': '.$portinfo['details'];
+                $protocol_details = _tr('Protocol Number').': '.htmlspecialchars($portinfo['details'], ENT_QUOTES, 'UTF-8');
                 break;
             }
             $data[] = array(
-                "<input type=\"checkbox\" name=\"auth_port[$id_port]\" ".
+                "<input type=\"checkbox\" name=\"auth_port[".(int)$id_port."]\" ".
                     (isset($portauths[$id_port]) ? 'checked="checked"' : '').' />',
                 htmlentities($portinfo['name'], ENT_COMPAT, 'UTF-8'),
                 htmlentities($portinfo['protocol'], ENT_COMPAT, 'UTF-8'),

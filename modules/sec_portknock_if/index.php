@@ -92,13 +92,14 @@ function listPortKnockInterfaces(&$smarty, $module_name, $local_templates_dir, &
         }
         ksort($recordset);
     	foreach ($recordset as $eth_in => $eth_info) {
+            if (!paloSantoPortKnockInterfaces::validInterface((string)$eth_in)) continue;
     		$data[] = array(
-                is_null($eth_info['udp_port']) ? '' : '<input type="radio" name="eth_in" value="'.$eth_in.'" />',
+                is_null($eth_info['udp_port']) ? '' : '<input type="radio" name="eth_in" value="'.htmlspecialchars($eth_in, ENT_QUOTES, 'UTF-8').'" />',
                 $eth_in,
                 is_null($eth_info['udp_port']) ? _tr('Inactive') : _tr('Active'),
-                "<a href=\"?menu=$module_name&amp;action=setport&amp;eth_in=$eth_in\">".(is_null($eth_info['udp_port']) ? '['._tr('Enable Protection').']' : $eth_info['udp_port']).'</a>',
+                "<a href=\"?menu=$module_name&amp;action=setport&amp;eth_in=".urlencode($eth_in)."\">".(is_null($eth_info['udp_port']) ? '['._tr('Enable Protection').']' : (int)$eth_info['udp_port']).'</a>',
                 ($eth_info['num_auth'] > 0) ? $eth_info['num_auth'] : '-',
-                ($eth_info['num_auth'] > 0) ? "<a href=\"?menu=$module_name&amp;action=viewauths&amp;eth_in=$eth_in\">["._tr('View authorizations').']</a>': '-',
+                ($eth_info['num_auth'] > 0) ? "<a href=\"?menu=$module_name&amp;action=viewauths&amp;eth_in=".urlencode($eth_in)."\">["._tr('View authorizations').']</a>': '-',
             );
     	}
     }
@@ -182,7 +183,7 @@ function setPortKnockPort(&$smarty, $module_name, $local_templates_dir, &$pDB, $
             }
             $smarty->assign("mb_title", _tr("Validation Error"));
             $smarty->assign("mb_message", $strErrorMsg);
-        } elseif ($_POST['port'] > 65535) {
+        } elseif (!ctype_digit((string)$_POST['port']) || $_POST['port'] < 1 || $_POST['port'] > 65535) {
             $smarty->assign("mb_title", _tr("Validation Error"));
             $smarty->assign("mb_message", _tr('Port must be in range 0-65535'));
         } elseif (!in_array($_POST['eth_in'], array_keys($listaIf))) {
@@ -206,7 +207,7 @@ function setPortKnockPort(&$smarty, $module_name, $local_templates_dir, &$pDB, $
 function listPortKnockCurrentAuths(&$smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
     $eth_in = getParameter('eth_in');
-    if (is_null($eth_in)) {
+    if (is_null($eth_in) || !paloSantoPortKnockInterfaces::validInterface($eth_in)) {
         Header("Location: ?menu=$module_name");
         return NULL;
     }
@@ -224,8 +225,8 @@ function listPortKnockCurrentAuths(&$smarty, $module_name, $local_templates_dir,
         'delete', _tr('Revoke authorization'));
     
     if (isset($_POST['delete']) && isset($_POST['id_user_ip'])) {
-    	$l = explode('-', $_POST['id_user_ip']);
-        if (count($l) >= 2) {
+    	$l = explode('-', (string)$_POST['id_user_ip'], 2);
+        if (count($l) == 2 && ctype_digit($l[0]) && filter_var($l[1], FILTER_VALIDATE_IP) !== FALSE) {
         	$bExito = $pk->removeAuthorizationsUserInterface($l[0], $l[1]);
             if (!$bExito) {
                 $smarty->assign("mb_title", _tr("Error"));
@@ -251,11 +252,11 @@ function listPortKnockCurrentAuths(&$smarty, $module_name, $local_templates_dir,
                     $ruleStart = $info_auth['rule_start'];
     			}
                 $data[] = array(
-                    '<input type="radio" name="id_user_ip" value="'.$id_user.'-'.$ip_source.'" />',
-                    $ip_source,
-                    $userinfo[0][1],
-                    implode(' ', $listaProto),
-                    $ruleStart,
+                    '<input type="radio" name="id_user_ip" value="'.htmlspecialchars($id_user.'-'.$ip_source, ENT_QUOTES, 'UTF-8').'" />',
+                    htmlspecialchars($ip_source, ENT_QUOTES, 'UTF-8'),
+                    isset($userinfo[0][1]) ? htmlspecialchars($userinfo[0][1], ENT_QUOTES, 'UTF-8') : '',
+                    htmlspecialchars(implode(' ', $listaProto), ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars((string)$ruleStart, ENT_QUOTES, 'UTF-8'),
                 );
     		}
     	}

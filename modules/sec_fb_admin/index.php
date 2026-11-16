@@ -57,13 +57,13 @@ function _moduleContent(&$smarty, $module_name)
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         case 'start':
-            exec('/usr/bin/issabel-helper fb_client start', $respuesta, $retorno);
+            IssabelF2BService::runHelper(array('start'));
             $smarty->assign("mb_title", "Message");
             $smarty->assign("mb_message", _tr("Fail2ban has been activated"));
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         case 'stop':
-            exec('/usr/bin/issabel-helper fb_client stop', $respuesta, $retorno);
+            IssabelF2BService::runHelper(array('stop'));
             $smarty->assign("mb_title", "Message");
             $smarty->assign("mb_message", _tr("Fail2ban has been deactivated"));
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -110,23 +110,20 @@ function reportJails($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
     if( is_array($arrResult) && $total>0 ){
         foreach($arrResult as $key => $value){
             //$arrTmp[0] = "<input type='checkbox' name='".$value['id']."' id='".$value['id']."'>";
-            $arrTmp[0] = $value['name'];
-            $arrTmp[1] = $value['maxretry'];
-            $arrTmp[2] = $value['bantime'];
-            $arrTmp[3] = $value['ignoreip'];
-            $arrTmp[4] = $value['enabled'];
-            $arrTmp[5] = "&nbsp;<a href='?menu=$module_name&action=view&id=".$value['id']."'>"._tr('View')."</a>";
+            $arrTmp[0] = htmlspecialchars($value['name'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[1] = htmlspecialchars($value['maxretry'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[2] = htmlspecialchars($value['bantime'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[3] = htmlspecialchars($value['ignoreip'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[4] = htmlspecialchars($value['enabled'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[5] = "&nbsp;<a href='?menu=$module_name&action=view&id=".(int)$value['id']."'>"._tr('View')."</a>";
             $arrData[] = $arrTmp;
         }
     }
 
-    if($iJails->isactive()) {
-        // if systemctl status is off (1) then offer option to enable
-        $oGrid->customAction("start",_tr("Enable fail2ban"));
-
-
-    } else {
+    if ($iJails->isActive()) {
         $oGrid->customAction("stop",_tr("Disable fail2ban"));
+    } else {
+        $oGrid->customAction("start",_tr("Enable fail2ban"));
     }
 
     $oGrid->setData($arrData);
@@ -134,7 +131,7 @@ function reportJails($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
     $contenidoModulo = $oGrid->fetchGrid();
 
     if (strpos($contenidoModulo, '<form') === FALSE) {
-        $contenidoModulo = "<form method='POST' style='margin-bottom:0;' action=$url>$contenidoModulo</form>";
+        $contenidoModulo = "<form method='POST' style='margin-bottom:0;' action='?menu=$module_name'>$contenidoModulo</form>";
     }
 
  
@@ -158,12 +155,14 @@ function NewViewZone($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
 
     if( $action == 'edit' ) {
 
-        $id = $_POST['idtemp'];
-        $smarty->assign("IDTEMP", $id);
+        $id = (string)getParameter('idtemp');
+        $smarty->assign("IDTEMP", htmlspecialchars($id, ENT_QUOTES, 'UTF-8'));
 
         $titulo = _tr('Edit Jail');
         $iJails  = new IssabelF2BService($pDB);
-        $result = $iJails->loadJail($id);
+        $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
+        if (!is_array($result))
+            return reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
 
         $_POST['name']      = $result['name'];
         $_POST['maxretry']  = $result['maxretry'];
@@ -179,12 +178,14 @@ function NewViewZone($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
 
     } else if( $action == 'view' ) {
 
-        $id = $_GET['id'];
-        $smarty->assign("IDTEMP", $id);
+        $id = (string)getParameter('id');
+        $smarty->assign("IDTEMP", htmlspecialchars($id, ENT_QUOTES, 'UTF-8'));
 
         $titulo = _tr('View Jail');
         $iJails = new IssabelF2BService($pDB);
-        $result = $iJails->loadJail($id);
+        $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
+        if (!is_array($result))
+            return reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
 
         $_POST['name']      = $result['name'];
         $_POST['maxretry']  = $result['maxretry'];
@@ -271,20 +272,24 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
     $id_except  = getParameter('idtemp');
     $isError    = false;
 
-    // Be sure ignoreip in fail2ban is separated with spaces (and one space) only
-    $ignoreip = str_replace(","," ",$ignoreip);
-    $ignoreip = preg_replace('/\s+/', ' ', $ignoreip);
-    
+    // Whitelist: IPv4/IPv6 addresses or CIDRs, stored separated by one space
+    $ignoreip = IssabelF2BService::normalizeIgnoreIp($ignoreip);
+
     $iJails = new IssabelF2BService($pDB);
 
-    if($maxretry == null){
-            $strErrorMsg = _tr("The following fields contain errors".":</b><br/>");
-            $strErrorMsg .= "IP:[Is Empty]";
-            $isError = true;
-    }else if($bantime == null){
-            $strErrorMsg = _tr("The following fields contain errors".":</b><br/>");
-            $strErrorMsg .= "Netmask:[Is Empty]";
-            $isError = true;
+    $strErrorMsg = "<b>"._tr('The following fields contain errors').":</b><br/>";
+    if (!ctype_digit((string)$id_except)) {
+        $strErrorMsg .= _tr('Invalid jail');
+        $isError = true;
+    } elseif (!preg_match('/^\d{1,4}$/D', (string)$maxretry) || $maxretry < 1 || $maxretry > 1000) {
+        $strErrorMsg .= _tr("Count Failed Attempts").": [1-1000]";
+        $isError = true;
+    } elseif (!preg_match('/^\d{1,4}$/D', (string)$bantime) || $bantime < 1 || $bantime > 8760) {
+        $strErrorMsg .= _tr("Ban Time (hours)").": [1-8760]";
+        $isError = true;
+    } elseif (is_null($ignoreip)) {
+        $strErrorMsg .= _tr("Whitelist").": "._tr("IP addresses or networks (CIDR) separated by spaces or commas");
+        $isError = true;
     }
     
     if($enabled == 'on' || $enabled == 'On' || $enabled == 'ON') {
@@ -293,7 +298,7 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
         $enabled = '0';
     }
 
-    if(!$oForm->validateForm($_POST)) {
+    if(!$isError && !$oForm->validateForm($_POST)) {
         // Falla la validación básica del formulario
         $strErrorMsg = "<b>"._tr('The following fields contain errors').":</b><br/>";
         $arrErrores = $oForm->arrErroresValidacion;
@@ -313,10 +318,13 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 
     if($iJails->updateJail($id_except, $maxretry, $bantime, $ignoreip, $enabled)) {
 
-        $iJails->F2BUpdateJails($pDB);
-    
-        $smarty->assign("mb_title", _tr("Message"));
+        if ($iJails->F2BUpdateJails($pDB, $id_except)) {
+            $smarty->assign("mb_title", _tr("Message"));
             $smarty->assign("mb_message", _tr("Update correctly"));
+        } else {
+            $smarty->assign("mb_title", _tr("Error"));
+            $smarty->assign("mb_message", $iJails->errMsg);
+        }
         }
         else{
            $smarty->assign("mb_title", _tr("Error"));

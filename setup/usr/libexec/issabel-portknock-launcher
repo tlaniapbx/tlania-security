@@ -1,0 +1,103 @@
+#!/usr/bin/php
+<?php
+/*
+  vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
+  +----------------------------------------------------------------------+
+  | Copyright (c) 2006 Palosanto Solutions S. A.                         |
+  +----------------------------------------------------------------------+
+  | The contents of this file are subject to the General Public License  |
+  | (GPL) Version 2 (the "License"); you may not use this file except in |
+  | compliance with the License. You may obtain a copy of the License at |
+  | http://www.opensource.org/licenses/gpl-license.php                   |
+  +----------------------------------------------------------------------+
+*/
+
+/*
+ * ExecStart of issabel-portknock.service (root). Starts one udp-portknock
+ * listener per protected interface of iptables.db (table portknock_eth).
+ * udp-portknock daemonizes itself, so the unit is Type=oneshot with
+ * RemainAfterExit=yes and KillMode=control-group: stopping or restarting the
+ * unit kills every listener started here. Interface names and ports are
+ * validated and each listener starts with an argv array (no shell).
+ *
+ * Exit status: 0 when every listener started (or none is configured), 1 when
+ * the database cannot be read or no listener could be started.
+ */
+
+define('IPTABLES_DB', '/var/www/db/iptables.db');
+define('UDP_PORTKNOCK', '/usr/sbin/udp-portknock');
+define('VALIDATE', '/usr/bin/issabel-portknock-validate');
+define('SYS_NET', '/sys/class/net');
+
+exit(main());
+
+function main()
+{
+    $rows = readInterfaces();
+    if (is_null($rows)) return 1;
+    $started = $failed = 0;
+    foreach ($rows as $row) {
+        $cmd = listenerCommand($row['eth_in'], $row['udp_port']);
+        if (is_null($cmd)) {
+            fwrite(STDERR, "WARN: skipping invalid portknock interface entry\n");
+            $failed++;
+            continue;
+        }
+        if (!is_dir(SYS_NET.'/'.$row['eth_in'])) {
+            fwrite(STDERR, "WARN: interface {$row['eth_in']} does not exist, not listening on it\n");
+            $failed++;
+            continue;
+        }
+        if (runCommand($cmd) == 0) {
+            $started++;
+        } else {
+            fwrite(STDERR, "ERR: udp-portknock failed to start on {$row['eth_in']}\n");
+            $failed++;
+        }
+    }
+    return ($failed > 0 && $started == 0) ? 1 : 0;
+}
+
+function readInterfaces()
+{
+    if (!is_file(IPTABLES_DB)) return array();
+    try {
+        $db = new PDO('sqlite:'.IPTABLES_DB);
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $sth = $db->query('SELECT eth_in, udp_port FROM portknock_eth ORDER BY eth_in');
+        return $sth->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        fwrite(STDERR, "FATAL: unable to read portknock interfaces - ".$e->getMessage()."\n");
+        return NULL;
+    }
+}
+
+// Linux interface name: up to 15 characters, no slash, blank or leading dash
+function validInterface($s)
+{
+    return is_string($s) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $s);
+}
+
+function validPort($s)
+{
+    return (is_int($s) || (is_string($s) && preg_match('/^\d{1,5}$/D', $s)))
+        && (int)$s >= 1 && (int)$s <= 65535;
+}
+
+// argv of one listener, NULL when the entry is invalid
+function listenerCommand($eth_in, $udp_port)
+{
+    if (!validInterface($eth_in) || !validPort($udp_port)) return NULL;
+    return array(UDP_PORTKNOCK, '-i', $eth_in, '-p', (string)(int)$udp_port, '-s', VALIDATE);
+}
+
+// Run a command (argv array, no shell); its output goes to our stderr
+function runCommand(array $cmd)
+{
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);
+    if (!is_resource($p)) {
+        fwrite(STDERR, "ERR: unable to run {$cmd[0]}\n");
+        return 127;
+    }
+    return proc_close($p);
+}

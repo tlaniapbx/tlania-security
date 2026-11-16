@@ -1,0 +1,18 @@
+[Unit]
+Description=Issabel port knocking listeners (udp-portknock)
+Documentation=file:///usr/src/portknock-client-sample
+After=network-online.target issabel-firewall.service
+Wants=network-online.target
+
+[Service]
+# One udp-portknock per interface of iptables.db (portknock_eth). The
+# listeners daemonize themselves and stay in this unit's cgroup: stop and
+# restart kill all of them (KillMode=control-group); a configuration change is
+# applied with "systemctl restart issabel-portknock".
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/issabel-portknock-launcher
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

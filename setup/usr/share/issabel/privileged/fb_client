@@ -11,113 +11,355 @@
   +----------------------------------------------------------------------+
 */
 
-if(!isset($argv[1]))
-    exit(1);
+/*
+ * fail2ban control for the web interface. Runs as root through issabel-helper;
+ * every argument is validated and commands run with argv arrays (no shell).
+ * This helper is the only writer of /etc/fail2ban/jail.d/issabel.conf, which
+ * stays root-owned 0644.
+ *
+ *  status JAIL               Banned addresses of JAIL, space separated
+ *  unban JAIL IP             fail2ban-client set JAIL unbanip IP
+ *  reload                    fail2ban-client reload
+ *  isactive                  "enabled" (exit 0) or "disabled" (exit 1)
+ *  start | stop              Enable and start / disable and stop fail2ban
+ *  setjail TARGET [--enabled=0|1] [--maxretry=N] [--bantime=SECONDS]
+ *          [--findtime=SECONDS] [--ignoreip=LIST]
+ *                            Update the jails of TARGET in jail.d/issabel.conf,
+ *                            then reload fail2ban when it is running. TARGET is
+ *                            a jail group of the web interface (asterisk, sshd,
+ *                            postfix, apache, cyrus) or one jail name. LIST is
+ *                            IPv4/IPv6 addresses or CIDRs separated by spaces or
+ *                            commas (may be empty).
+ *  migrate                   Point every jail at the nftables-issabel action,
+ *                            drop the obsolete port settings of the iptables
+ *                            action and make the file root-owned 0644.
+ */
 
-switch($argv[1]){
-    case "status":
-	if(isset($argv[2])) {
-	    jailstatus($argv[2]);
-        } else {
-            exit(1);
+define('FAIL2BAN_CLIENT', '/usr/bin/fail2ban-client');
+define('SYSTEMCTL', '/usr/bin/systemctl');
+define('JAIL_FILE', '/etc/fail2ban/jail.d/issabel.conf');
+define('BANACTION', 'nftables-issabel');
+
+// Jail groups shown by the web interface (fail2ban.db table jails) => jails
+$JAIL_GROUPS = array(
+    'asterisk'  =>  array('asterisk', 'asterisk-ami'),
+    'sshd'      =>  array('sshd'),
+    'postfix'   =>  array('postfix', 'postfix-sasl'),
+    'apache'    =>  array('apache-auth', 'apache-badbots', 'apache-botsearch',
+                          'apache-fakegooglebot', 'apache-modsecurity', 'apache-nohome',
+                          'apache-noscript', 'apache-overflows', 'apache-shellshock',
+                          'issabel-gui'),
+    'cyrus'     =>  array('cyrus-imap'),
+);
+
+exit(main(array_slice($argv, 1)));
+
+function main(array $args)
+{
+    $cmd = array_shift($args);
+    switch ($cmd) {
+    case 'status':
+        if (count($args) != 1 || !validJail($args[0])) return usage();
+        return jailStatus($args[0]);
+    case 'unban':
+        if (count($args) != 2 || !validJail($args[0])) return usage();
+        $ip = validIp($args[1]);
+        if (is_null($ip)) return usage();
+        return runCommand(array(FAIL2BAN_CLIENT, 'set', $args[0], 'unbanip', $ip)) == 0 ? 0 : 1;
+    case 'reload':
+        if (count($args) != 0) return usage();
+        return reload();
+    case 'isactive':
+        if (count($args) != 0) return usage();
+        if (isActive()) {
+            print "enabled\n";
+            return 0;
         }
-	break;
-    case "unban":
-	if(isset($argv[2]) && isset($argv[3])){
-	    unban($argv[2],$argv[3]);
-	}
-	else {
-	    exit(1);
-        }
-	break;
-    case "reload":
-        reload();
-        break;
-    case "isactive":
-        isactive();
-        break;
-    case "start":
-        start();
-        break;
-    case "stop":
-        stop();
-        break;
+        print "disabled\n";
+        return 1;
+    case 'start':
+        if (count($args) != 0) return usage();
+        return runCommand(array(SYSTEMCTL, 'enable', '--now', 'fail2ban.service')) == 0 ? 0 : 1;
+    case 'stop':
+        if (count($args) != 0) return usage();
+        return runCommand(array(SYSTEMCTL, 'disable', '--now', 'fail2ban.service')) == 0 ? 0 : 1;
+    case 'setjail':
+        return setJail($args);
+    case 'migrate':
+        if (count($args) != 0) return usage();
+        return migrate();
     default:
-	exit(1);
-	break;
+        return usage();
+    }
 }
 
-function jailstatus($jail) {
+function usage()
+{
+    fwrite(STDERR, "Usage: fb_client status JAIL | unban JAIL IP | reload | isactive | start | stop |\n".
+        "       setjail TARGET [--enabled=0|1] [--maxretry=N] [--bantime=S] [--findtime=S] [--ignoreip=LIST] |\n".
+        "       migrate\n");
+    return 2;
+}
 
-    exec("/usr/bin/fail2ban-client status ".escapeshellarg($jail),$result,$status);
-    if($status == 0){
-	foreach($result as $value) {
-            if(preg_match("/Banned IP/",$value)) {
-                $partes = preg_split("/:/",$value);
-                $ips = trim($partes[1]);
-            } 
+function allJails()
+{
+    global $JAIL_GROUPS;
+    return array_merge(...array_values($JAIL_GROUPS));
+}
+
+function validJail($s) { return is_string($s) && in_array($s, allJails(), TRUE); }
+
+// Normalized IPv4/IPv6 address, or NULL
+function validIp($s)
+{
+    if (!is_string($s) || strlen($s) > 45) return NULL;
+    if (filter_var($s, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE) return $s;
+    if (filter_var($s, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE)
+        return inet_ntop(inet_pton($s));
+    return NULL;
+}
+
+// Address or address/prefix, normalized; NULL when invalid
+function validCidr($s)
+{
+    $regs = NULL;
+    if (!preg_match('/^([0-9A-Fa-f:.]+)(?:\/(\d{1,3}))?$/D', $s, $regs)) return NULL;
+    $ip = validIp($regs[1]);
+    if (is_null($ip)) return NULL;
+    if (!isset($regs[2])) return $ip;
+    $max = (strpos($ip, ':') !== FALSE) ? 128 : 32;
+    $len = (int)$regs[2];
+    if ((string)$len !== $regs[2] || $len > $max) return NULL;
+    return "$ip/$len";
+}
+
+// Space separated normalized list, or NULL when any entry is invalid
+function validIgnoreIp($s)
+{
+    $s = trim($s);
+    if ($s === '') return '';
+    $list = array();
+    foreach (preg_split('/[\s,]+/', $s) as $entry) {
+        $cidr = validCidr($entry);
+        if (is_null($cidr)) return NULL;
+        if (!in_array($cidr, $list, TRUE)) $list[] = $cidr;
+    }
+    return (count($list) <= 100) ? implode(' ', $list) : NULL;
+}
+
+function validInt($s, $min, $max)
+{
+    if (!preg_match('/^-?\d{1,10}$/D', $s)) return NULL;
+    $n = (int)$s;
+    if ((string)$n !== ltrim($s, '+') || $n < $min || $n > $max) return NULL;
+    return $n;
+}
+
+function validBantime($s)
+{
+    if ($s === '-1') return -1;   // permanent
+    return validInt($s, 1, 31536000);
+}
+
+function jailStatus($jail)
+{
+    $out = '';
+    if (captureCommand(array(FAIL2BAN_CLIENT, 'status', $jail), $out) != 0) return 1;
+    $ips = array();
+    foreach (explode("\n", $out) as $line) {
+        $p = strpos($line, 'Banned IP list:');
+        if ($p === FALSE) continue;
+        foreach (preg_split('/\s+/', trim(substr($line, $p + strlen('Banned IP list:')))) as $ip) {
+            $ip = validIp($ip);
+            if (!is_null($ip)) $ips[] = $ip;
         }
-	print($ips."\n");
-	exit(0);
     }
-    else {
-	exit(1);
+    print implode(' ', $ips)."\n";
+    return 0;
+}
+
+function isActive()
+{
+    return (runCommand(array(SYSTEMCTL, 'is-active', '--quiet', 'fail2ban.service')) == 0);
+}
+
+function reload()
+{
+    if (runCommand(array(FAIL2BAN_CLIENT, 'reload')) != 0) {
+        fwrite(STDERR, "ERR: fail2ban-client reload failed\n");
+        return 1;
+    }
+    return 0;
+}
+
+function setJail(array $args)
+{
+    global $JAIL_GROUPS;
+
+    $target = array_shift($args);
+    if (is_string($target) && isset($JAIL_GROUPS[$target])) {
+        $jails = $JAIL_GROUPS[$target];
+    } elseif (validJail($target)) {
+        $jails = array($target);
+    } else {
+        fwrite(STDERR, "ERR: invalid jail\n");
+        return 2;
+    }
+
+    $values = array();
+    foreach ($args as $arg) {
+        $regs = NULL;
+        if (!preg_match('/^--(enabled|maxretry|bantime|findtime|ignoreip)=(.*)$/sD', $arg, $regs)) {
+            fwrite(STDERR, "ERR: invalid option\n");
+            return 2;
+        }
+        list(, $key, $value) = $regs;
+        switch ($key) {
+        case 'enabled':     $v = ($value === '0' || $value === '1') ? $value : NULL; break;
+        case 'maxretry':    $v = validInt($value, 1, 1000); break;
+        case 'bantime':     $v = validBantime($value); break;
+        case 'findtime':    $v = validInt($value, 1, 31536000); break;
+        case 'ignoreip':    $v = validIgnoreIp($value); break;
+        }
+        if (is_null($v) || isset($values[$key])) {
+            fwrite(STDERR, "ERR: invalid value for --$key\n");
+            return 2;
+        }
+        $values[$key] = (string)$v;
+    }
+    if (count($values) == 0) {
+        fwrite(STDERR, "ERR: nothing to change\n");
+        return 2;
+    }
+
+    $ini = readJailFile();
+    if (is_null($ini)) return 1;
+    $changed = 0;
+    foreach ($jails as $jail) {
+        // Only the jails Issabel configures; a group may list jails not present
+        if (!isset($ini['index'][$jail])) continue;
+        foreach ($values as $key => $value) setValue($ini, $jail, $key, $value);
+        $changed++;
+    }
+    if ($changed == 0) return 0;
+    if (!writeJailFile($ini)) return 1;
+    return isActive() ? reload() : 0;
+}
+
+function migrate()
+{
+    $ini = readJailFile();
+    if (is_null($ini)) return 1;
+    foreach (array_keys($ini['index']) as $jail) {
+        setValue($ini, $jail, 'banaction', BANACTION);
+        removeValue($ini, $jail, 'port');
+    }
+    return writeJailFile($ini) ? 0 : 1;
+}
+
+/* Line-preserving parser for the jail file: 'lines' keeps every line,
+ * 'index' maps section => array(key => line number), 'end' is the last line
+ * of each section and 'append' the new settings written after it. Keys are
+ * case sensitive, as fail2ban reads them. */
+function readJailFile()
+{
+    $content = @file_get_contents(JAIL_FILE);
+    if ($content === FALSE) {
+        fwrite(STDERR, "ERR: unable to read ".JAIL_FILE."\n");
+        return NULL;
+    }
+    $ini = array('lines' => array(), 'index' => array(), 'end' => array(), 'append' => array());
+    $section = NULL;
+    foreach (preg_split('/\r?\n/', rtrim($content, "\r\n")) as $n => $line) {
+        $ini['lines'][$n] = $line;
+        $regs = NULL;
+        if (preg_match('/^\[([^\]]+)\]\s*$/', $line, $regs)) {
+            $section = $regs[1];
+            if (!isset($ini['index'][$section])) $ini['index'][$section] = array();
+            $ini['end'][$section] = $n;
+        } elseif (!is_null($section) && preg_match('/^([A-Za-z0-9_.]+)\s*[=:]/', $line, $regs)) {
+            $ini['index'][$section][$regs[1]] = $n;
+            $ini['end'][$section] = $n;
+        }
+    }
+    return $ini;
+}
+
+function setValue(array &$ini, $section, $key, $value)
+{
+    $line = ($value === '') ? "$key =" : "$key = $value";
+    if (isset($ini['index'][$section][$key])) {
+        $ini['lines'][$ini['index'][$section][$key]] = $line;
+    } else {
+        $ini['append'][$section][$key] = $line;
     }
 }
 
-function unban($jail,$ip) {
-    exec("/usr/bin/fail2ban-client set ".escapeshellarg($jail)." unbanip ".escapeshellarg($ip),$result,$status);
-    if($status == 0){
-	exit(0);
+function removeValue(array &$ini, $section, $key)
+{
+    if (isset($ini['index'][$section][$key])) {
+        unset($ini['lines'][$ini['index'][$section][$key]]);
+        unset($ini['index'][$section][$key]);
     }
-    else {
-	exit(1);
-    }
+    unset($ini['append'][$section][$key]);
 }
 
-function reload() {
-    echo "doing reload\n";
-    exec("/usr/bin/systemctl reload fail2ban",$result,$status);
-    if($status == 0){
-        echo "ok\n";
-	exit(0);
+// Write the file atomically (temporary file in the same directory + rename), root 0644
+function writeJailFile(array $ini)
+{
+    $after = array();
+    foreach ($ini['append'] as $section => $lines) {
+        if (count($lines) == 0) continue;
+        // After the last line of the section that is still there (the header stays)
+        $n = $ini['end'][$section];
+        while (!isset($ini['lines'][$n])) $n--;
+        $after[$n] = array_merge(isset($after[$n]) ? $after[$n] : array(), array_values($lines));
     }
-    else {
-        echo "error\n";
-	exit(1);
+    $content = '';
+    foreach ($ini['lines'] as $n => $line) {
+        $content .= $line."\n";
+        if (isset($after[$n])) $content .= implode("\n", $after[$n])."\n";
     }
+
+    $tmp = JAIL_FILE.'.tmp'.getmypid();
+    if (file_put_contents($tmp, $content) === FALSE) {
+        fwrite(STDERR, "ERR: unable to write ".JAIL_FILE."\n");
+        return FALSE;
+    }
+    chmod($tmp, 0644);
+    if (function_exists('posix_geteuid') && posix_geteuid() == 0) {
+        chown($tmp, 0);
+        chgrp($tmp, 0);
+    }
+    if (!rename($tmp, JAIL_FILE)) {
+        unlink($tmp);
+        fwrite(STDERR, "ERR: unable to replace ".JAIL_FILE."\n");
+        return FALSE;
+    }
+    return TRUE;
 }
 
-function isactive() {
-    exec("/usr/bin/systemctl status fail2ban",$result,$status);
-    if($status == 0){
-        echo "enabled\n";
-	exit(0);
+// Run a command (argv array, no shell); its output goes to our stderr
+function runCommand(array $cmd)
+{
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);
+    if (!is_resource($p)) {
+        fwrite(STDERR, "ERR: unable to run {$cmd[0]}\n");
+        return 127;
     }
-    else {
-        echo "disabled\n";
-	exit(1);
-    }
+    return proc_close($p);
 }
 
-function start() {
-    exec("/usr/bin/systemctl enable fail2ban",$result,$status);
-    exec("/usr/bin/systemctl start fail2ban",$result,$status);
-    if($status == 0){
-	exit(0);
+// Run a command (argv array, no shell) capturing its stdout
+function captureCommand(array $cmd, &$sOutput)
+{
+    $sOutput = '';
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => STDERR), $pipes);
+    if (!is_resource($p)) {
+        fwrite(STDERR, "ERR: unable to run {$cmd[0]}\n");
+        return 127;
     }
-    else {
-	exit(1);
-    }
-}
-
-function stop() {
-    exec("/usr/bin/systemctl disable fail2ban",$result,$status);
-    exec("/usr/bin/systemctl stop fail2ban",$result,$status);
-    if($status == 0){
-	exit(0);
-    }
-    else {
-	exit(1);
-    }
+    $sOutput = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    return proc_close($p);
 }

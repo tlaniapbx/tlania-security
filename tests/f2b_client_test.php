@@ -1,0 +1,163 @@
+<?php
+/*
+ * fb_client (root helper, single writer of jail.d/issabel.conf): argv
+ * validation, the jail file it writes (temp + rename, other sections kept),
+ * fail2ban-client/systemctl argv, and the shipped jail.d/issabel.conf.
+ *
+ * Usage: php tests/f2b_client_test.php   (exit status 1 on any FAIL)
+ */
+require __DIR__.'/f2b_testlib.inc.php';
+
+$FBCLIENT = "$REPO/setup/usr/share/issabel/privileged/fb_client";
+$JAILS = "$REPO/setup/etc/fail2ban/jail.d/issabel.conf";
+
+/* --- shipped jail.d/issabel.conf -------------------------------------- */
+$conf = parseF2bConf($JAILS);
+ok(is_array($conf) && count($conf) >= 4, 'jail.d/issabel.conf parses');
+$conf = is_array($conf) ? $conf : array();
+$bad = array();
+foreach ($conf as $jail => $opts) {
+    if (!isset($opts['banaction']) || $opts['banaction'] !== 'nftables-issabel') $bad[] = $jail;
+}
+ok(count($conf) > 0 && count($bad) == 0, 'every jail uses banaction = nftables-issabel'.($bad ? ' ('.implode(',', $bad).')' : ''));
+ok(!preg_match('/iptables/', (string)@file_get_contents($JAILS)), 'no iptables action left in jail.d');
+foreach (array('asterisk', 'asterisk-ami', 'issabel-gui', 'sshd') as $j) ok(isset($conf[$j]), "jail [$j] present");
+ok(isset($conf['asterisk']['logpath']) && $conf['asterisk']['logpath'] === '/var/log/asterisk/messages',
+    'asterisk jail reads /var/log/asterisk/messages (issabelPBX logger: notice,warning,error,security)');
+ok(isset($conf['asterisk-ami']['logpath']) && $conf['asterisk-ami']['logpath'] === '/var/log/asterisk/messages',
+    'asterisk-ami jail reads /var/log/asterisk/messages');
+ok(isset($conf['issabel-gui']['logpath']) && $conf['issabel-gui']['logpath'] === '/var/log/issabel/audit.log',
+    'issabel-gui jail reads /var/log/issabel/audit.log');
+$foreign = array();
+foreach ($conf as $jail => $opts) {
+    foreach (preg_split('/\s+/', isset($opts['ignoreip']) ? $opts['ignoreip'] : '') as $ip) {
+        if ($ip !== '' && $ip !== '127.0.0.1' && $ip !== '::1') $foreign[] = "$jail:$ip";
+    }
+}
+ok(count($foreign) == 0, 'no public addresses whitelisted by default'.($foreign ? ' ('.implode(' ', $foreign).')' : ''));
+
+/* --- fb_client -------------------------------------------------------- */
+$sb = new Sandbox('fbclient');
+$f2b = $sb->stub('fail2ban-client');
+$systemctl = $sb->stub('systemctl');
+$jailFile = "$sb->dir/issabel.conf";
+$script = $sb->helper($FBCLIENT, array(
+    '/usr/bin/fail2ban-client'          => $f2b,
+    '/usr/bin/systemctl'                => $systemctl,
+    '/etc/fail2ban/jail.d/issabel.conf' => $jailFile,
+));
+
+$FIXTURE = "# comment kept\n".
+    "[asterisk]\nbanaction = nftables-issabel\nenabled = 1\nlogpath = /var/log/asterisk/messages\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
+    "[sshd]\nbanaction = nftables-issabel\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
+    "[asterisk-ami]\nbanaction = nftables-issabel\nenabled = 1\nfilter = asterisk-ami\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n";
+file_put_contents($jailFile, $FIXTURE);
+
+// setjail on the asterisk group: both asterisk jails change, sshd untouched,
+// findtime appended inside each section, then reload because fail2ban is active
+list($rc, , $err) = runPhp($script, array('setjail', 'asterisk', '--enabled=0', '--maxretry=7',
+    '--bantime=7200', '--findtime=600', '--ignoreip=127.0.0.1, 10.0.0.0/8  2001:DB8::/32,127.0.0.1'));
+$expected = "# comment kept\n".
+    "[asterisk]\nbanaction = nftables-issabel\nenabled = 0\nlogpath = /var/log/asterisk/messages\nmaxretry = 7\nbantime = 7200\nignoreip = 127.0.0.1 10.0.0.0/8 2001:db8::/32\nfindtime = 600\n\n".
+    "[sshd]\nbanaction = nftables-issabel\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
+    "[asterisk-ami]\nbanaction = nftables-issabel\nenabled = 0\nfilter = asterisk-ami\nmaxretry = 7\nbantime = 7200\nignoreip = 127.0.0.1 10.0.0.0/8 2001:db8::/32\nfindtime = 600\n";
+ok($rc === 0, 'setjail asterisk succeeds'.($rc ? " (rc=$rc $err)" : ''));
+ok(file_get_contents($jailFile) === $expected, 'jail file content: asterisk + asterisk-ami updated, sshd and comments kept');
+ok((fileperms($jailFile) & 0777) === 0644, 'jail file mode 0644');
+ok(count(glob("$jailFile.tmp*")) == 0, 'no temporary file left');
+ok($sb->calls() === array(array('systemctl', 'is-active', '--quiet', 'fail2ban.service'), array('fail2ban-client', 'reload')),
+    'then systemctl is-active --quiet fail2ban.service and fail2ban-client reload (argv)');
+
+// second run is stable (findtime replaced, not appended again); permanent bantime
+$sb->reset();
+runPhp($script, array('setjail', 'sshd', '--bantime=-1', '--findtime=900', '--ignoreip='));
+$c = parseF2bConf($jailFile);
+ok($c['sshd']['bantime'] === '-1' && $c['sshd']['findtime'] === '900' && $c['sshd']['ignoreip'] === ''
+    && substr_count(file_get_contents($jailFile), 'findtime') == 3, 'setjail sshd: bantime -1, empty ignoreip, findtime added once');
+
+// fail2ban stopped: file written, no reload
+$sb->reset();
+$sb->stubExit('systemctl', 3);
+list($rc) = runPhp($script, array('setjail', 'sshd', '--maxretry=3'));
+$c = parseF2bConf($jailFile);
+ok($rc === 0 && $c['sshd']['maxretry'] === '3' && $sb->calls() === array(array('systemctl', 'is-active', '--quiet', 'fail2ban.service')),
+    'with fail2ban stopped the file changes and no reload runs');
+unlink("$sb->dir/bin/systemctl.rc");
+
+// a group whose jails are absent changes nothing
+$before = file_get_contents($jailFile);
+$sb->reset();
+list($rc) = runPhp($script, array('setjail', 'cyrus', '--maxretry=3'));
+ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'setjail cyrus (no such section) is a no-op');
+
+// hostile or invalid arguments: exit 2, file unchanged, nothing run
+foreach (array(
+    array('setjail', 'asterisk', "--ignoreip=1.2.3.4\n[sshd]\nenabled = 0"),
+    array('setjail', 'asterisk', '--ignoreip=1.2.3.4 evil.example.com'),
+    array('setjail', 'asterisk', '--ignoreip=10.0.0.0/33'),
+    array('setjail', 'asterisk', '--ignoreip=10.0.0.0/08'),
+    array('setjail', 'asterisk', '--maxretry=5 x'),
+    array('setjail', 'asterisk', '--maxretry=0'),
+    array('setjail', 'asterisk', '--maxretry=05'),
+    array('setjail', 'asterisk', '--bantime=abc'),
+    array('setjail', 'asterisk', '--bantime=0'),
+    array('setjail', 'asterisk', '--findtime=-5'),
+    array('setjail', 'asterisk', '--enabled=yes'),
+    array('setjail', 'asterisk', '--enabled=1', '--enabled=0'),
+    array('setjail', 'asterisk', '--action=iptables[name=x]'),
+    array('setjail', 'asterisk', '--banaction=x'),
+    array('setjail', 'asterisk'),
+    array('setjail', 'sshd; id', '--maxretry=3'),
+    array('setjail', 'DEFAULT', '--maxretry=3'),
+    array('status', 'bogus'),
+    array('status', '../../etc/passwd'),
+    array('unban', 'sshd', '1.2.3.4 -x'),
+    array('unban', 'sshd', '1.2.3.4/24'),
+    array('unban', 'nojail', '1.2.3.4'),
+    array('reload', 'now'),
+    array('exec', 'id'),
+    array()) as $args) {
+    $before = file_get_contents($jailFile);
+    $sb->reset();
+    list($rc) = runPhp($script, $args);
+    ok($rc === 2 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0,
+        'rejected: '.str_replace("\n", '\n', implode(' ', $args)));
+}
+
+// status: only valid addresses of "Banned IP list" are printed
+$sb->reset();
+$sb->stubOutput('fail2ban-client', "Status for the jail: sshd\n|- Filter\n`- Actions\n   |- Currently banned:\t2\n   `- Banned IP list:\t203.0.113.5 2001:db8::1 bad;ip\n");
+list($rc, $out) = runPhp($script, array('status', 'sshd'));
+ok($rc === 0 && $out === "203.0.113.5 2001:db8::1\n" && $sb->calls() === array(array('fail2ban-client', 'status', 'sshd')),
+    'status sshd prints the banned addresses');
+unlink("$sb->dir/bin/fail2ban-client.out");
+
+// unban, reload, start, stop, isactive argv
+$cases = array(
+    array(array('unban', 'issabel-gui', '2001:DB8::1'), array(array('fail2ban-client', 'set', 'issabel-gui', 'unbanip', '2001:db8::1'))),
+    array(array('reload'), array(array('fail2ban-client', 'reload'))),
+    array(array('start'), array(array('systemctl', 'enable', '--now', 'fail2ban.service'))),
+    array(array('stop'), array(array('systemctl', 'disable', '--now', 'fail2ban.service'))),
+);
+foreach ($cases as $case) {
+    $sb->reset();
+    list($rc) = runPhp($script, $case[0]);
+    ok($rc === 0 && $sb->calls() === $case[1], implode(' ', $case[0]).' runs '.implode(' ', $case[1][0]));
+}
+$sb->reset();
+list($rc, $out) = runPhp($script, array('isactive'));
+ok($rc === 0 && $out === "enabled\n", 'isactive prints enabled when the unit is active');
+$sb->stubExit('systemctl', 3);
+list($rc, $out) = runPhp($script, array('isactive'));
+ok($rc === 1 && $out === "disabled\n", 'isactive prints disabled (exit 1) when it is not');
+unlink("$sb->dir/bin/systemctl.rc");
+
+// migrate: upgrade from the iptables action
+file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel\nmaxretry = 5\nport = 0:65535\n[issabel-gui]\nbanaction = iptables-multiport-issabel\nenabled = 1\nport = 80,443\n[sshd]\nenabled = 1\n");
+$sb->reset();
+list($rc) = runPhp($script, array('migrate'));
+ok($rc === 0 && file_get_contents($jailFile) ===
+    "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\n[issabel-gui]\nbanaction = nftables-issabel\nenabled = 1\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
+    'migrate switches every jail to nftables-issabel and drops port');
+
+finish();

@@ -77,6 +77,10 @@ class paloSantoPortKnockInterfaces
     
     function removeProtectedInterface($eth_in)
     {
+        if (!self::validInterface($eth_in)) {
+            $this->errMsg = _tr('Invalid interface');
+            return FALSE;
+        }
     	$sqls = array(
             'DELETE FROM portknock_user_current_rule WHERE eth_in = ?',
             'DELETE FROM portknock_eth WHERE eth_in = ?',
@@ -90,9 +94,7 @@ class paloSantoPortKnockInterfaces
         }
         
         // Reiniciar servicio de portknock para actualizar escuchas
-        $output = $retval = NULL;
-        exec('sudo /sbin/service generic-cloexec issabel-portknock restart', $output, $retval);
-        if ($retval != 0) {
+        if (!self::restartService()) {
             $this->errMsg = _tr('Failed to restart portknock service');
         	return FALSE;
         }
@@ -108,8 +110,31 @@ class paloSantoPortKnockInterfaces
         return TRUE;
     }
     
+    // Linux interface name (same rule as issabel-portknock-launcher)
+    static function validInterface($eth_in)
+    {
+        return is_string($eth_in) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $eth_in);
+    }
+
+    /* Restart issabel-portknock.service so the listeners follow portknock_eth.
+     * generic-cloexec (framework, allowed by sudoers) runs
+     * systemctl restart issabel-portknock.service; argv array, no shell. */
+    static function restartService()
+    {
+        $p = proc_open(array('sudo', '-n', '-u', 'root', '/sbin/service', 'generic-cloexec',
+            'issabel-portknock', 'restart'),
+            array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'w'),
+                  2 => array('file', '/dev/null', 'w')), $pipes);
+        return (is_resource($p) && proc_close($p) == 0);
+    }
+
     function setProtectedInterfacePort($eth_in, $port)
     {
+        if (!self::validInterface($eth_in) || !ctype_digit((string)$port) ||
+            (int)$port < 1 || (int)$port > 65535) {
+            $this->errMsg = _tr('Invalid interface');
+            return FALSE;
+        }
         $row = $this->_DB->getFirstRowQuery(
             'SELECT COUNT(*) FROM portknock_eth WHERE eth_in = ?',
             FALSE, array($eth_in));
@@ -122,16 +147,14 @@ class paloSantoPortKnockInterfaces
             ($bNuevaInterfaz
                 ? 'INSERT INTO portknock_eth (udp_port, eth_in) VALUES (?, ?)' 
                 : 'UPDATE portknock_eth SET udp_port = ? WHERE eth_in = ?'),
-            array($port, $eth_in));
+            array((int)$port, $eth_in));
         if (!$r) {
             $this->errMsg = $this->_DB->errMsg;
         	return FALSE;
         }
     	
         // Reiniciar servicio de portknock para actualizar escuchas
-        $output = $retval = NULL;
-        exec('sudo /sbin/service generic-cloexec issabel-portknock restart', $output, $retval);
-        if ($retval != 0) {
+        if (!self::restartService()) {
             $this->errMsg = _tr('Failed to restart portknock service');
             return FALSE;
         }

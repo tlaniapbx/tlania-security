@@ -1,2 +1,6 @@
 #!/bin/bash
-/usr/bin/sqlite3 /var/www/db/attacks.db "delete from attacks where datetime < date('now','-1 days')"
+# Purge fail2ban attack records older than one day. attacks.db belongs to
+# asterisk, so the purge runs as asterisk (root never writes that file).
+DB=/var/www/db/attacks.db
+[ -f "$DB" ] || exit 0
+exec /usr/bin/setsid -w /usr/sbin/runuser -u asterisk -- /usr/bin/sqlite3 "$DB" "DELETE FROM attacks WHERE datetime < date('now','-1 days')"

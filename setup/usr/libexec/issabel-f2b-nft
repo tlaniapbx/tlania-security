@@ -1,0 +1,206 @@
+#!/usr/bin/php
+<?php
+/*
+  vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
+  +----------------------------------------------------------------------+
+  | Copyright (c) 2017 - Issabel Foundation                              |
+  +----------------------------------------------------------------------+
+  | The contents of this file are subject to the General Public License  |
+  | (GPL) Version 2 (the "License"); you may not use this file except in |
+  | compliance with the License. You may obtain a copy of the License at |
+  | http://www.opensource.org/licenses/gpl-license.php                   |
+  +----------------------------------------------------------------------+
+*/
+
+/*
+ * Backend of the fail2ban action nftables-issabel (action.d/nftables-issabel.conf).
+ * fail2ban runs it as root. Every argument is validated and every command
+ * runs with an argv array (no shell).
+ *
+ *  start | check       Create table inet issabel and the sets f2b_v4/f2b_v6
+ *                      if they are missing ("add" is idempotent). No chains
+ *                      are created and nothing is flushed: the chains belong to
+ *                      fwconfig (issabel-firewall.service), which keeps the
+ *                      elements of these sets across reloads.
+ *  ban IP BANTIME      Add IP to f2b_v4 or f2b_v6 with "timeout BANTIMEs"
+ *                      (BANTIME -1: permanent, no timeout), then record the
+ *                      attack in attacks.db.
+ *  unban IP            Remove IP from its set (no error when it is absent).
+ *  log IP              Internal: record IP in attacks.db. ban runs it through
+ *                      runuser as the asterisk user, which owns attacks.db.
+ */
+
+define('NFT', '/usr/sbin/nft');
+define('RUNUSER', '/usr/sbin/runuser');
+define('GEOIPLOOKUP', '/usr/bin/geoiplookup');
+define('ATTACKS_DB', '/var/www/db/attacks.db');
+define('DB_USER', 'asterisk');
+define('NFT_TABLE', 'issabel');
+
+exit(main(array_slice($argv, 1)));
+
+function main(array $args)
+{
+    $cmd = array_shift($args);
+    switch ($cmd) {
+    case 'start':
+    case 'check':
+        if (count($args) != 0) return usage();
+        return ensureSets() ? 0 : 1;
+    case 'ban':
+        if (count($args) != 2) return usage();
+        $ip = validIp($args[0]);
+        $timeout = banTimeout($args[1]);
+        if (is_null($ip) || $timeout === FALSE) return usage();
+        if (!banIp($ip, $timeout)) return 1;
+        // The ban is in place; a failed attacks.db record does not undo it
+        runCommand(array(RUNUSER, '-u', DB_USER, '--', PHP_BINARY, __FILE__, 'log', $ip));
+        return 0;
+    case 'unban':
+        if (count($args) != 1) return usage();
+        $ip = validIp($args[0]);
+        if (is_null($ip)) return usage();
+        return unbanIp($ip) ? 0 : 1;
+    case 'log':
+        if (count($args) != 1) return usage();
+        $ip = validIp($args[0]);
+        if (is_null($ip)) return usage();
+        return logAttack($ip) ? 0 : 1;
+    default:
+        return usage();
+    }
+}
+
+function usage()
+{
+    fwrite(STDERR, "Usage: issabel-f2b-nft start|check|ban IP BANTIME|unban IP\n");
+    return 2;
+}
+
+// Normalized IPv4/IPv6 address, or NULL
+function validIp($s)
+{
+    if (!is_string($s) || strlen($s) > 45) return NULL;
+    if (filter_var($s, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE) return $s;
+    if (filter_var($s, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE)
+        return inet_ntop(inet_pton($s));
+    return NULL;
+}
+
+function isIpv6($ip) { return (strpos($ip, ':') !== FALSE); }
+
+/* fail2ban <bantime>: seconds (an integer, or a float with bantime.increment),
+ * -1 for a permanent ban. Returns the timeout in whole seconds, NULL for no
+ * timeout, FALSE when invalid. */
+function banTimeout($s)
+{
+    if ($s === '-1') return NULL;
+    if (!preg_match('/^\d{1,10}(\.\d{1,6})?$/D', $s)) return FALSE;
+    $t = (int)ceil((float)$s);
+    return ($t >= 1) ? $t : FALSE;
+}
+
+// Table and fail2ban sets with exactly the definitions of the shared contract (D2)
+function ensureRuleset()
+{
+    $t = NFT_TABLE;
+    return "add table inet $t\n".
+        "add set inet $t f2b_v4 { type ipv4_addr; flags timeout; }\n".
+        "add set inet $t f2b_v6 { type ipv6_addr; flags timeout; }\n";
+}
+
+function ensureSets()
+{
+    if (runCommand(array(NFT, '-f', '-'), ensureRuleset()) != 0) {
+        fwrite(STDERR, "ERR: unable to create table inet ".NFT_TABLE." and its fail2ban sets\n");
+        return FALSE;
+    }
+    return TRUE;
+}
+
+function banIp($ip, $timeout)
+{
+    $set = isIpv6($ip) ? 'f2b_v6' : 'f2b_v4';
+    $element = is_null($timeout) ? "{ $ip }" : "{ $ip timeout {$timeout}s }";
+    $cmd = array(NFT, 'add', 'element', 'inet', NFT_TABLE, $set, $element);
+    if (runCommand($cmd) == 0) return TRUE;
+    // Table or sets missing (firewall never loaded): create them and retry once
+    return (ensureSets() && runCommand($cmd) == 0);
+}
+
+function unbanIp($ip)
+{
+    $set = isIpv6($ip) ? 'f2b_v6' : 'f2b_v4';
+    // "destroy" does not fail when the element (or the set) is already gone
+    return (runCommand(array(NFT, 'destroy', 'element', 'inet', NFT_TABLE, $set, "{ $ip }")) == 0);
+}
+
+/* Country of the attack as stored by the old action (geoiplookup country code,
+ * "IP Address not found" when unknown). geoiplookup is optional. */
+function countryOf($ip)
+{
+    if (function_exists('geoip_country_code_by_name') && !isIpv6($ip)) {
+        $code = @geoip_country_code_by_name($ip);
+        if (is_string($code) && $code !== '') return $code;
+    }
+    if (is_executable(GEOIPLOOKUP)) {
+        $out = '';
+        if (captureCommand(array(GEOIPLOOKUP, $ip), $out) == 0) {
+            // "GeoIP Country Edition: US, United States"
+            $line = strtok($out, "\n");
+            $p = strpos((string)$line, ':');
+            if ($p !== FALSE) {
+                $field = explode(',', substr($line, $p + 1), 2);
+                $country = trim($field[0]);
+                $country = preg_replace('/[^[:print:]]/u', '', $country);
+                if ($country !== '' && $country !== NULL) return substr($country, 0, 64);
+            }
+        }
+    }
+    return 'IP Address not found';
+}
+
+function logAttack($ip)
+{
+    if (!is_file(ATTACKS_DB)) return TRUE;  // Nothing to record into
+    try {
+        $db = new PDO('sqlite:'.ATTACKS_DB);
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $sth = $db->prepare("INSERT INTO attacks (source, datetime, ip) VALUES (?, datetime('now','localtime'), ?)");
+        $sth->execute(array(countryOf($ip), $ip));
+        return TRUE;
+    } catch (PDOException $e) {
+        fwrite(STDERR, "ERR: unable to record attack - ".$e->getMessage()."\n");
+        return FALSE;
+    }
+}
+
+// Run a command (argv array, no shell) with optional stdin; output goes to our stderr
+function runCommand(array $cmd, $stdin = NULL)
+{
+    $desc = array(
+        0 => is_null($stdin) ? array('file', '/dev/null', 'r') : array('pipe', 'r'),
+        1 => STDERR,
+        2 => STDERR);
+    $p = proc_open($cmd, $desc, $pipes);
+    if (!is_resource($p)) {
+        fwrite(STDERR, "ERR: unable to run {$cmd[0]}\n");
+        return 127;
+    }
+    if (!is_null($stdin)) {
+        fwrite($pipes[0], $stdin);
+        fclose($pipes[0]);
+    }
+    return proc_close($p);
+}
+
+// Run a command (argv array, no shell) capturing its stdout
+function captureCommand(array $cmd, &$sOutput)
+{
+    $sOutput = '';
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => STDERR), $pipes);
+    if (!is_resource($p)) return 127;
+    $sOutput = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    return proc_close($p);
+}

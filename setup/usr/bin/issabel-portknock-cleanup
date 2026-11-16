@@ -31,18 +31,22 @@
  *
  * TODO: ¿debe implementarse configuración del tiempo de expiración de regla?
  */
+define('IPTABLES_DB', '/var/www/db/iptables.db');
+define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
+
 load_default_timezone();
 
 try {
-    $db = new PDO('sqlite:/var/www/db/iptables.db');
+    if (!is_file(IPTABLES_DB)) exit(0);
+    $db = new PDO('sqlite:'.IPTABLES_DB);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $sDateYesterday = date('Y-m-d H:i:s', strtotime('-1 day'));
     $sth = $db->prepare('DELETE FROM portknock_user_current_rule WHERE rule_start < ?');
     $sth->execute(array($sDateYesterday));
     if ($sth->rowCount() > 0) {
     	// Al menos una regla fue eliminada
-        $retval = NULL;
-        system('/usr/share/issabel/privileged/fwconfig --load', $retval);
+        $sth = NULL; $db = NULL;
+        $retval = runCommand(array(FWCONFIG, '--load'));
         if ($retval) {
             fputs(STDERR, "FATAL: fwconfig --load failed! (retval=$retval)\n");
         }
@@ -54,24 +58,25 @@ try {
     exit(1);
 }
 
-
+// PHP CLI defaults to UTC; use the system timezone (systemd: /etc/localtime link)
 function load_default_timezone()
 {
     $sDefaultTimezone = @date_default_timezone_get();
-    if ($sDefaultTimezone == 'UTC') {
-        $sDefaultTimezone = 'America/New_York';
-        $regs = NULL;
-        if (is_link("/etc/localtime") && preg_match("|/usr/share/zoneinfo/(.+)|", readlink("/etc/localtime"), $regs)) {
-            $sDefaultTimezone = $regs[1];
-        } elseif (file_exists('/etc/sysconfig/clock')) {
-            foreach (file('/etc/sysconfig/clock') as $s) {
-                $regs = NULL;
-                if (preg_match('/^ZONE\s*=\s*"(.+)"/', $s, $regs)) {
-                    $sDefaultTimezone = $regs[1];
-                }
-            }
-        }
+    $regs = NULL;
+    if ($sDefaultTimezone == 'UTC' && is_link('/etc/localtime') &&
+        preg_match('|zoneinfo/(.+)$|', readlink('/etc/localtime'), $regs)) {
+        $sDefaultTimezone = $regs[1];
     }
     date_default_timezone_set($sDefaultTimezone);
 }
-?>
+
+// Run a command (argv array, no shell); its output goes to our stderr
+function runCommand(array $cmd)
+{
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);
+    if (!is_resource($p)) {
+        fputs(STDERR, "ERR: unable to run {$cmd[0]}\n");
+        return 127;
+    }
+    return proc_close($p);
+}

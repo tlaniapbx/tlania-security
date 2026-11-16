@@ -49,22 +49,32 @@
  * agrega la lista de puertos a la base de datos y se recarga el firewall.
  */
 
-if (count($argv) < 5) {
-    fputs(STDERR, "$argv[0] eth-in source-ip username base64payload\n");
+define('ACL_DB', '/var/www/db/acl.db');
+define('IPTABLES_DB', '/var/www/db/iptables.db');
+define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
+
+if (count($argv) != 5) {
+    fputs(STDERR, "Usage: issabel-portknock-validate eth-in source-ip username base64payload\n");
     exit(2);
 }
 
-$eth_in = $argv[1];
-$ipFuente = $argv[2];
-$sUserName = $argv[3];
-$sPayload = base64_decode($argv[4]);
+/* udp-portknock (root) runs this program with values taken from a network
+ * packet: validate all of them before use. */
+list(, $eth_in, $ipFuente, $sUserName, $sEncoded) = $argv;
+if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $eth_in) ||
+    filter_var($ipFuente, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === FALSE ||
+    !preg_match('/^[A-Za-z0-9_@.]{1,64}$/D', $sUserName) ||
+    !preg_match('/^[A-Za-z0-9+\/]{4,4096}={0,2}$/D', $sEncoded)) {
+    exit(2);
+}
+$sPayload = base64_decode($sEncoded, TRUE);
 if ($sPayload === FALSE) exit(3);
 
 // Lectura del password y el ID de usuario
 $md5_password = NULL;
 $id_user = NULL;
 try {
-    $db = new PDO('sqlite:/var/www/db/acl.db');
+    $db = new PDO('sqlite:'.ACL_DB);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $sth = $db->prepare('SELECT id, md5_password FROM acl_user WHERE name = ?');
     $sth->execute(array($sUserName));
@@ -81,10 +91,11 @@ try {
 if (is_null($md5_password)) exit(5);
 
 // Desencriptación y validación de payload
-$sPlaintext = my_decrypt($argv[4],$md5_password);
+$sPlaintext = my_decrypt($sEncoded, $md5_password);
+if (!is_string($sPlaintext)) exit(6);
 
 $params = explode(':', $sPlaintext);
-if (count($params) != 3 || !ctype_digit($params[0]) || $ipFuente != $params[1]) exit(6);
+if (count($params) != 3 || !ctype_digit($params[0]) || $ipFuente !== $params[1]) exit(6);
 $ports = explode(',', $params[2]);
 
 exit(validar_acceso_puertos($id_user, $eth_in, $params[1], $ports) ? 0 : 1);
@@ -102,22 +113,14 @@ function generateKeyAndIV($text) {
     return array($key, $iv);
 }
 
+// PHP CLI defaults to UTC; use the system timezone (systemd: /etc/localtime link)
 function load_default_timezone()
 {
     $sDefaultTimezone = @date_default_timezone_get();
-    if ($sDefaultTimezone == 'UTC') {
-        $sDefaultTimezone = 'America/New_York';
-        $regs = NULL;
-        if (is_link("/etc/localtime") && preg_match("|/usr/share/zoneinfo/(.+)|", readlink("/etc/localtime"), $regs)) {
-            $sDefaultTimezone = $regs[1];
-        } elseif (file_exists('/etc/sysconfig/clock')) {
-            foreach (file('/etc/sysconfig/clock') as $s) {
-                $regs = NULL;
-                if (preg_match('/^ZONE\s*=\s*"(.+)"/', $s, $regs)) {
-                    $sDefaultTimezone = $regs[1];
-                }
-            }
-        }
+    $regs = NULL;
+    if ($sDefaultTimezone == 'UTC' && is_link('/etc/localtime') &&
+        preg_match('|zoneinfo/(.+)$|', readlink('/etc/localtime'), $regs)) {
+        $sDefaultTimezone = $regs[1];
     }
     date_default_timezone_set($sDefaultTimezone);
 }
@@ -139,7 +142,7 @@ LEFT JOIN portknock_user_current_rule
 WHERE   portknock_user_auth.id_user = ?
     AND portknock_user_auth.id_port = port.id
 SQL_PUERTOS;
-        $db = new PDO('sqlite:/var/www/db/iptables.db');
+        $db = new PDO('sqlite:'.IPTABLES_DB);
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $sth = $db->prepare($sqlPuertos);
         $sth->execute(array($eth_in, $sourceip, $id_user));
@@ -188,8 +191,7 @@ SQL_PUERTOS;
         }
 
         // Mandar a actualizar las reglas de firewall. Se asume usuario root
-        $retval = NULL;
-        system('/usr/share/issabel/privileged/fwconfig --load', $retval);
+        $retval = runCommand(array(FWCONFIG, '--load'));
         if ($retval) {
             fputs(STDERR, "FATAL: fwconfig --load failed! (retval=$retval)\n");
         }
@@ -199,4 +201,14 @@ SQL_PUERTOS;
 		return FALSE;
 	}
 }
-?>
+
+// Run a command (argv array, no shell); its output goes to our stderr
+function runCommand(array $cmd)
+{
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);
+    if (!is_resource($p)) {
+        fputs(STDERR, "ERR: unable to run {$cmd[0]}\n");
+        return 127;
+    }
+    return proc_close($p);
+}

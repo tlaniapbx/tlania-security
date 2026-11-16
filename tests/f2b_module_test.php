@@ -1,0 +1,63 @@
+<?php
+/*
+ * sec_fb_admin IssabelF2BService: PHP 8 constructor, whitelist validation and
+ * the fb_client argv sent through issabel-helper when a jail is saved.
+ *
+ * Usage: php tests/f2b_module_test.php   (exit status 1 on any FAIL)
+ */
+require __DIR__.'/f2b_testlib.inc.php';
+
+$CLASS = "$REPO/modules/sec_fb_admin/libs/IssabelF2Bservice.class.php";
+
+function _tr($s) { return $s; }
+
+// paloDB stand-in: fetchTable returns the jails table
+class FakeDB
+{
+    public $errMsg = '';
+    public $connStatus = FALSE;
+    public $rows;
+    function __construct($rows) { $this->rows = $rows; }
+    function fetchTable($q, $assoc = FALSE, $params = array()) { return $this->rows; }
+}
+
+$sb = new Sandbox('module');
+$helper = $sb->stub('issabel-helper');
+$copy = $sb->helper($CLASS, array('/usr/bin/issabel-helper' => $helper));
+ok(!is_null($copy), 'IssabelF2Bservice.class.php exists');
+$code = (string)@file_get_contents($CLASS);
+ok(!preg_match('/function\s+IssabelF2BService\s*\(/i', $code) && strpos($code, 'function __construct') !== FALSE,
+    'constructor is __construct (PHP4 constructor removed)');
+ok(strpos($code, '${') === FALSE, 'no ${} string embeds');
+ok(!preg_match('/\b(exec|system|shell_exec|passthru|fopen)\s*\(/', $code), 'no shell execution and no direct jail file write');
+
+if (!is_null($copy)) {
+    require $copy;
+    ok(IssabelF2BService::normalizeIgnoreIp(" 127.0.0.1,10.0.0.0/8\n2001:db8::/32 ") === '127.0.0.1 10.0.0.0/8 2001:db8::/32',
+        'whitelist normalized to single spaces');
+    ok(IssabelF2BService::normalizeIgnoreIp('') === '', 'empty whitelist accepted');
+    foreach (array('1.2.3.4 evil.example.com', '10.0.0.0/33', "1.2.3.4\n[sshd]", '1.2.3.4;id') as $bad) {
+        ok(is_null(IssabelF2BService::normalizeIgnoreIp($bad)), 'whitelist rejected: '.str_replace("\n", '\n', $bad));
+    }
+
+    $db = new FakeDB(array(
+        array('id' => '1', 'name' => 'asterisk', 'maxretry' => '5', 'bantime' => '12', 'ignoreip' => '127.0.0.1 10.0.0.0/8', 'enabled' => '1'),
+        array('id' => '2', 'name' => 'sshd', 'maxretry' => '3', 'bantime' => '1', 'ignoreip' => '127.0.0.1', 'enabled' => '0'),
+        array('id' => '3', 'name' => 'evil; id', 'maxretry' => '3', 'bantime' => '1', 'ignoreip' => '', 'enabled' => '1'),
+    ));
+    $svc = new IssabelF2BService($db);
+    ok($svc->F2BUpdateJails($db, '1') === TRUE, 'F2BUpdateJails succeeds');
+    ok($sb->calls() === array(array('issabel-helper', 'fb_client', 'setjail', 'asterisk', '--enabled=1',
+        '--maxretry=5', '--bantime=43200', '--ignoreip=127.0.0.1 10.0.0.0/8')),
+        'saving jail 1 runs only fb_client setjail asterisk with hours converted to seconds (argv)');
+    $sb->reset();
+    $svc->F2BUpdateJails($db);
+    $names = array_map(function ($c) { return $c[3]; }, $sb->calls());
+    ok($names === array('asterisk', 'sshd'), 'unknown jail names in the database are never sent');
+    $sb->reset();
+    $sb->stubExit('issabel-helper', 1);
+    ok($svc->isActive() === FALSE && $sb->calls() === array(array('issabel-helper', 'fb_client', 'isactive')),
+        'isActive() asks fb_client isactive and reports a stopped service');
+}
+
+finish();

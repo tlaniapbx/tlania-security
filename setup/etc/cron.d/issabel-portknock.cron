@@ -1,1 +1,2 @@
+# Expire port knocking authorizations older than one day (root, no arguments)
 0 * * * * root /usr/bin/issabel-portknock-cleanup

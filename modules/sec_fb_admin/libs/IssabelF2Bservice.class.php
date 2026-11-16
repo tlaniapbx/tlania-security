@@ -21,12 +21,15 @@ class IssabelF2BService {
     var $_DB;       // Reference to the active DB
     var $errMsg;    // Variable where the errors are stored
 
+    // Jail groups of the jails table; fb_client maps them to fail2ban jails
+    static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus');
+
     /**
      * Constructor of the class, receives as a parameter the database, which is stored in the class variable $_DB
      *  .
      * @param string    $pDB     object of the class paloDB    
      */
-    function IssabelF2BService(&$pDB)
+    function __construct(&$pDB)
     {
         // Se recibe como parámetro una referencia a una conexión paloDB
         if (is_object($pDB)) {
@@ -59,10 +62,9 @@ class IssabelF2BService {
                 $this->errMsg = $this->_DB->errMsg;
                 return false;
             }
-            $jails = array('asterisk','sshd','postfix','apache','cyrus');
-            foreach($jails as $jail) {
-                $query = "INSERT INTO jails (name,maxretry,bantime,ignoreip,enabled) VALUES ('$jail','5','12','127.0.0.1',1)";
-                $result = $this->_DB->genQuery($query,array());
+            foreach (self::$jailGroups as $jail) {
+                $query = "INSERT INTO jails (name,maxretry,bantime,ignoreip,enabled) VALUES (?,5,12,'127.0.0.1',1)";
+                $result = $this->_DB->genQuery($query, array($jail));
             }
         }
     }
@@ -164,110 +166,61 @@ class IssabelF2BService {
         return $result[0];
     }
 
+    // TRUE when the fail2ban service is running
     function isActive() {
-        exec('/usr/bin/issabel-helper fb_client reload', $output, $returncode);
-        return $returncode;
+        return (self::runHelper(array('isactive')) == 0);
     }
 
-    function F2BUpdateJails(&$pDB) {
-
-    $ini_file = "/etc/fail2ban/jail.d/issabel.conf";
-    $datosini = parse_ini_file($ini_file,true);
-
-    $iJails     = new IssabelF2BService($pDB);
-    $arrResult = $iJails->obtainJails();
-    $dbdatos = array();
-    $finaldatos = array();
-
-    foreach($arrResult as $idx => $datos) {
-        $dbdatos[$datos['name']]['maxretry']=$datos['maxretry'];
-        $dbdatos[$datos['name']]['bantime']=$datos['bantime'];
-        $dbdatos[$datos['name']]['ignoreip']=$datos['ignoreip'];
-        $dbdatos[$datos['name']]['enabled']=$datos['enabled'];
-    }
-
-    foreach($dbdatos as $jail => $conf) {
-
-        $conf['bantime'] = $conf['bantime'] * 60 * 60;
-
-        if($jail=='apache') {
-            $dojails = array  ( 'apache-auth','apache-badbots','apache-botsearch','apache-fakegooglebot',
-                                'apache-modsecurity','apache-nohome','apache-noscript','apache-overflows', 'apache-shellshock', 'issabel-gui');
-            foreach($dojails as $individualjail) {
-                if(file_exists("/etc/fail2ban/filter.d/${individualjail}.conf")) {
-                    $finaldatos[$individualjail]=$conf;
-                }
-            }
-        } else if($jail=='postfix') {
-            $dojails = array('postfix','postfix-sasl');
-            foreach($dojails as $individualjail) {
-                if(file_exists("/etc/fail2ban/filter.d/${individualjail}.conf")) {
-                    $finaldatos[$individualjail]=$conf;
-                }
-            }
-        } else if($jail=='sshd') {
-            $dojails = array('sshd');
-            foreach($dojails as $individualjail) {
-                if(file_exists("/etc/fail2ban/filter.d/${individualjail}.conf")) {
-                    $finaldatos[$individualjail]=$conf;
-                }
-            }
-        } else if($jail=='asterisk') {
-            $dojails = array('asterisk','asterisk-ami');
-            foreach($dojails as $individualjail) {
-                if(file_exists("/etc/fail2ban/filter.d/${individualjail}.conf")) {
-                    $finaldatos[$individualjail]=$conf;
-                }
-            }
-
-        } else {
-            $finaldatos[$jail]=$conf;
+    /* Validation shared with fb_client (which validates again as root):
+     * IPv4/IPv6 addresses or CIDRs separated by spaces or commas. Returns the
+     * space separated list, or NULL when an entry is invalid. */
+    static function normalizeIgnoreIp($s)
+    {
+        $s = trim((string)$s);
+        if ($s === '') return '';
+        $list = array();
+        foreach (preg_split('/[\s,]+/', $s) as $entry) {
+            $regs = NULL;
+            if (!preg_match('/^([0-9A-Fa-f:.]+)(?:\/(\d{1,3}))?$/D', $entry, $regs)) return NULL;
+            if (filter_var($regs[1], FILTER_VALIDATE_IP) === FALSE) return NULL;
+            $max = (strpos($regs[1], ':') !== FALSE) ? 128 : 32;
+            if (isset($regs[2]) && ((string)(int)$regs[2] !== $regs[2] || (int)$regs[2] > $max)) return NULL;
+            if (!in_array($entry, $list, TRUE)) $list[] = $entry;
         }
-
-    }
-    $finalini=array();
-    foreach($datosini as $section => $conf) {
-        if(isset($finaldatos[$section])) {
-             $finalini[$section]=array_merge($conf,$finaldatos[$section]);
-        }
+        return (count($list) <= 100) ? implode(' ', $list) : NULL;
     }
 
-    $this->write_php_ini($finalini,$ini_file);
-
-    exec('/usr/bin/issabel-helper fb_client reload', $respuesta, $retorno);
-
-    }
-
-    function write_php_ini($array, $file) {
-        $res = array();
-        foreach($array as $key => $val) {
-            if(is_array($val)) {
-                $res[] = "[$key]";
-                foreach($val as $skey => $sval) $res[] = "$skey = ".(is_numeric($sval) ? $sval : ''.$sval.'');
-            } else {
-                $res[] = "$key = ".(is_numeric($val) ? $val : ''.$val.'');
+    /* Write the jails of the database into /etc/fail2ban/jail.d/issabel.conf
+     * through fb_client (root), which reloads fail2ban when it is running.
+     * Ban times are stored in hours. With $id only that jail is written. */
+    function F2BUpdateJails(&$pDB, $id = NULL) {
+        $bExito = TRUE;
+        foreach ($this->obtainJails() as $datos) {
+            if (!is_null($id) && (string)$datos['id'] !== (string)$id) continue;
+            if (!in_array($datos['name'], self::$jailGroups, TRUE)) continue;
+            $ignoreip = self::normalizeIgnoreIp($datos['ignoreip']);
+            if (is_null($ignoreip)) $ignoreip = '127.0.0.1';
+            $args = array('setjail', $datos['name'],
+                '--enabled='.(($datos['enabled'] == '1') ? '1' : '0'),
+                '--maxretry='.(int)$datos['maxretry'],
+                '--bantime='.((int)$datos['bantime'] * 3600),
+                '--ignoreip='.$ignoreip);
+            if (self::runHelper($args) != 0) {
+                $this->errMsg = _tr('Failed to update fail2ban jail').' '.$datos['name'];
+                $bExito = FALSE;
             }
         }
-        $this->safefilerewrite($file, implode("\r\n", $res));
+        return $bExito;
     }
 
-    function safefilerewrite($fileName, $dataToSave) {
-        if ($fp = fopen($fileName, 'w')) {
-            $startTime = microtime(TRUE);
-            do {
-                $canWrite = flock($fp, LOCK_EX);
-                // If lock not obtained sleep for 0 - 100 milliseconds, to avoid collision and CPU load
-                if(!$canWrite) usleep(round(rand(0, 100)*1000));
-            } while ((!$canWrite)and((microtime(TRUE)-$startTime) < 5));
-    
-            //file was locked so now we can store information
-            if ($canWrite) {
-                fwrite($fp, $dataToSave);
-                flock($fp, LOCK_UN);
-            }
-            fclose($fp);
-        }
+    // Run fb_client through issabel-helper (argv array, no shell)
+    static function runHelper(array $args)
+    {
+        $cmd = array_merge(array('/usr/bin/issabel-helper', 'fb_client'), $args);
+        $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'),
+            1 => array('file', '/dev/null', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
+        if (!is_resource($p)) return 127;
+        return proc_close($p);
     }
-
 }
 ?>

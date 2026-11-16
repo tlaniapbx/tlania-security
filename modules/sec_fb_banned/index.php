@@ -56,31 +56,49 @@ function _moduleContent(&$smarty, $module_name)
     return $content;
 }
 
+// Run fb_client through issabel-helper (argv array, no shell); returns its stdout
+function fb_client_run(array $args, &$retorno)
+{
+    $cmd = array_merge(array('/usr/bin/issabel-helper', 'fb_client'), $args);
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'),
+        1 => array('pipe', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
+    if (!is_resource($p)) {
+        $retorno = 127;
+        return '';
+    }
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $retorno = proc_close($p);
+    return $output;
+}
+
 function fail2ban_rejected()
 {
-
-    $jails  = array('sshd','asterisk','apache-auth','issabel-gui');
-    $allban = array();
-    foreach($jails as $jail) {
-        $respuesta = array();
-        exec('/usr/bin/issabel-helper fb_client status '.$jail, $respuesta, $retorno);
-        $output = implode(" ",$respuesta);
-        $allban[$jail] = trim($output);
-    }
-
-    $id=0;    
-    $rejected=array();
-    foreach($allban as $jail=>$content) {
-        if(strlen($content)){
-            $allbanarr = explode(" ",$content);
-            foreach ($allbanarr as $v) {
-                $rejected[]=array("id"=>$id,"jail"=>$jail,"ip"=>$v);
-                $id++;
-            }
+    $jails  = array('sshd', 'asterisk', 'asterisk-ami', 'apache-auth', 'issabel-gui',
+                    'postfix', 'postfix-sasl');
+    $id = 0;
+    $rejected = array();
+    foreach ($jails as $jail) {
+        $retorno = NULL;
+        $output = fb_client_run(array('status', $jail), $retorno);
+        if ($retorno != 0) continue;
+        foreach (preg_split('/\s+/', trim($output)) as $v) {
+            if (filter_var($v, FILTER_VALIDATE_IP) === FALSE) continue;
+            $rejected[] = array("id" => $id, "jail" => $jail, "ip" => $v);
+            $id++;
         }
     }
-    
     return $rejected;
+}
+
+// Country name and code of an address; the PHP geoip extension is optional
+function fail2ban_country($ip)
+{
+    if (!function_exists('geoip_country_name_by_name') || strpos($ip, ':') !== FALSE)
+        return array('', '');
+    $country = @geoip_country_name_by_name($ip);
+    $code = @geoip_country_code_by_name($ip);
+    return array(is_string($country) ? $country : '', is_string($code) ? $code : '');
 }
 
 function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
@@ -119,13 +137,12 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
     $oGrid->setColumns($arrColumns);
     if( is_array($arrResult) && $total>0 ){
         foreach($arrResult as $key => $value){
-            $country = geoip_country_name_by_name($value['ip']);
-            $code    = geoip_country_code_by_name($value['ip']);
-            $arrTmp[0] = "<input type='checkbox' name='".$value['id']."' id='".$value['id']."'>";
-            $arrTmp[1] = $value['jail'];
-            $arrTmp[2] = $value['ip'];
-            $bandera = "<div class='flag ".strtolower($code)."'></div>";
-            $arrTmp[3] = $country." ".$bandera;
+            list($country, $code) = fail2ban_country($value['ip']);
+            $arrTmp[0] = "<input type='checkbox' name='".(int)$value['id']."' id='".(int)$value['id']."'>";
+            $arrTmp[1] = htmlspecialchars($value['jail'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[2] = htmlspecialchars($value['ip'], ENT_QUOTES, 'UTF-8');
+            $bandera = preg_match('/^[A-Za-z]{2}$/D', $code) ? "<div class='flag ".strtolower($code)."'></div>" : '';
+            $arrTmp[3] = htmlspecialchars($country, ENT_QUOTES, 'UTF-8')." ".$bandera;
 
 
 
@@ -136,7 +153,7 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
 
     $contenidoModulo = $oGrid->fetchGrid();
     if (strpos($contenidoModulo, '<form') === FALSE)
-        $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action=$url>$contenidoModulo</form>";
+        $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action='?menu=$module_name'>$contenidoModulo</form>";
     //end grid parameters
 
     $attribution="<div style='font-size:8px;'>Geolocation data provided either by <a href='https://db-ip.com'>DB-IP</a> or <a href='https://www.maxmind.com'>MaxMind</a></div>";
@@ -150,12 +167,11 @@ function deleteBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
     $rejected=fail2ban_rejected();
     $error=0;
     foreach( $_POST as $key => $value ){
-        if( $value == "on" ){
-            $jail = strtolower($rejected[$key]["jail"]);
-            $ip   = $rejected[$key]["ip"];    
-
-            exec("/usr/bin/issabel-helper fb_client unban ".escapeshellarg($jail)." ".escapeshellarg($ip), $respuesta, $retorno);
-            if($retorno==1) { $error=1; }
+        // Checkboxes are named after the row id; jail and IP come from fail2ban
+        if ($value == "on" && isset($rejected[$key])) {
+            $retorno = NULL;
+            fb_client_run(array('unban', $rejected[$key]["jail"], $rejected[$key]["ip"]), $retorno);
+            if ($retorno != 0) { $error=1; }
         }
     }
     if( $error == 0 ){
