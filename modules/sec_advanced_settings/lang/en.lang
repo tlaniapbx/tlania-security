@@ -52,6 +52,7 @@ $arrLangModule=array(
 'Anonymous SIP calls cannot be enabled.' => 'Anonymous SIP calls cannot be enabled.',
 'Anonymous SIP calls cannot be disabled.' => 'Anonymous SIP calls cannot be disabled.',
 'Dismiss'=>'Dismiss',
-'is licensed under' => 'is licensed under'
+'is licensed under' => 'is licensed under',
+'Not applicable (PJSIP only, chan_sip is not installed)' => 'Not applicable (PJSIP only, chan_sip is not installed)',
 );
 ?>

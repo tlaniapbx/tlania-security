@@ -11,188 +11,337 @@
   +----------------------------------------------------------------------+
 */
 
-if(!isset($argv[1]))
-    exit(1);
+/*
+ * Privileged helper (runs as root through issabel-helper/sudo) for the
+ * Let's Encrypt module and the daily renewal cron.
+ *
+ *  insertservername DOMAIN              set ServerName in ssl.conf
+ *  editservername DOMAIN                (same; kept for compatibility)
+ *  newcertificate EMAIL DOMAIN [staging]  run certbot (apache installer,
+ *                                       webroot authenticator) for DOMAIN
+ *  renewcertificate                     certbot renew
+ *  writevars EMAIL DOMAIN               store the account in
+ *                                       /etc/letsencrypt/values
+ *  writeasteriskcert                    create /etc/asterisk/keys/asterisk.pem
+ *                                       when it does not exist yet
+ *
+ * Every argument is validated with an anchored allowlist; programs run with
+ * an argv array (no shell). asterisk.pem is built only from fixed paths: the
+ * certbot "live" files of the validated domain, or the mod_ssl default
+ * self-signed pair. It is written through a temporary file and a rename, so
+ * a symlink planted in the asterisk-owned /etc/asterisk/keys is replaced,
+ * never followed.
+ */
 
-switch($argv[1]){
-    case "insertservername":
-        if(isset($argv[2])) {
-            insertServerName($argv[2]);
-        }
-        break;
-    case "editservername":
-        if(isset($argv[2])) {
-            editServerName($argv[2]);
-        }
-        break;
-    case "newcertificate":
+// Paths of external programs and files. Overridable only by code that
+// includes this file (the test suite); never from the command line.
+function sc_path($key)
+{
+    static $defaults = array(
+        'certbot'      => '/usr/bin/certbot',
+        'asterisk'     => '/usr/sbin/asterisk',
+        'ssl_conf'     => '/etc/httpd/conf.d/ssl.conf',
+        'values'       => '/etc/letsencrypt/values',
+        'live_dir'     => '/etc/letsencrypt/live',
+        'webroot'      => '/var/www/html',
+        'keys_dir'     => '/etc/asterisk/keys',
+        'default_cert' => '/etc/pki/tls/certs/localhost.crt',
+        'default_key'  => '/etc/pki/tls/private/localhost.key',
+        'pem_owner'    => 'asterisk',   // owner and group of asterisk.pem
+    );
+    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
+        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    return $defaults[$key];
+}
 
-        // newcertificate test@email.com my.dominio.com [staging]
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(sc_main($argv));
+}
 
-        if ($argc < 4 || $argc > 5) {
-            fputs(STDERR, "ERR: invalid number of arguments\n");
-            exit(1);
-        }
-
-        $email = $argv[2];
-        $domain = strtolower($argv[3]);
-
-        if (strlen($email) > 254 ||
-            !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            fputs(STDERR, "ERR: invalid email\n");
-            exit(1);
-        }
-
-        // Un dominio DNS ASCII, sin comodines.
-        if (strlen($domain) > 253 ||
-            !preg_match(
-                '/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+' .
-                '[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/',
-                $domain
-            )) {
-            fputs(STDERR, "ERR: invalid domain\n");
-            exit(1);
-        }
-
-        if (isset($argv[4]) && $argv[4] !== 'staging') {
-            fputs(STDERR, "ERR: invalid staging argument\n");
-            exit(1);
-        }
-
-        if (!is_executable('/usr/bin/certbot')) {
-            fputs(
-                STDERR,
-                "ERR: Could not find executable /usr/bin/certbot. " .
-                "Be sure to install the certbot package.\n"
-            );
-            exit(1);
-        }
-
-        $params = array(
-            '/usr/bin/certbot',
-            '-n',
-            '-i', 'apache',
-            '-a', 'webroot',
-            '-w', '/var/www/html',
-            '--agree-tos',
-            '--email', $email,
-            '-d', $domain
-        );
-
-        if (isset($argv[4])) {
-            $params[] = '--test-cert';
-        }
-
-        // Escapar cada argumento individualmente.
-        $comando = implode(
-            ' ',
-            array_map('escapeshellarg', $params)
-        );
-
-        $output = array();
-        $ret = 1;
-
-        exec($comando, $output, $ret);
-
-        if ($ret != 0) {
-            fputs(
-                STDERR,
-                "ERR: failed to run /usr/bin/certbot. Output follows:\n"
-            );
-            fputs(STDERR, implode("\n", $output) . "\n");
-            exit(1);
-        }
-
-        writeAsteriskPEMfile(1);
-
-        echo implode("\n", $output);
-        exit(0);
-
-        break;
-    case "renewcertificate":
-        $comando = "/usr/bin/certbot renew";
-        $output = $ret = NULL;
-
-        exec($comando, $output, $ret);
-
-        if ($ret != 0) {
-            fputs(STDERR, "ERR: failed to run /usr/bin/certbot. Output follows:\n");
-            fputs(STDERR, implode('', $output));
-            exit(1);
-        } else {
-
-            writeAsteriskPEMfile(1);
-
-            echo implode("\n",$output);
-            exit(0);
-        }
-        break;
-    case "writevars":
-        if(isset($argv[2]) && isset($argv[3])) {
-            $email  = $argv[2];
-            $domain = $argv[3];
-            $valuesc="/etc/letsencrypt/values";
-            file_put_contents($valuesc, "");
-            //create the new vars File
-            $fp = fopen($valuesc, "w");
-            fputs($fp,"domain=${domain}\n");
-            fputs($fp,"email=${email}\n");
-            fclose($fp);
-        }
-        break;
-    case "writeasteriskcert":
-        generateAsteriskCert();
-        break;
+function sc_main(array $argv)
+{
+    $verb = isset($argv[1]) ? $argv[1] : '';
+    $args = array_slice($argv, 2);
+    switch ($verb) {
+    case 'insertservername':
+    case 'editservername':
+        if (count($args) != 1) return sc_error('invalid number of arguments');
+        $domain = sc_valid_domain($args[0]);
+        if (is_null($domain)) return sc_error('invalid domain');
+        return sc_set_server_name($domain) ? 0 : 1;
+    case 'newcertificate':
+        // newcertificate test@email.com my.domain.com [staging]
+        if (count($args) < 2 || count($args) > 3) return sc_error('invalid number of arguments');
+        $email = sc_valid_email($args[0]);
+        if (is_null($email)) return sc_error('invalid email');
+        $domain = sc_valid_domain($args[1]);
+        if (is_null($domain)) return sc_error('invalid domain');
+        if (isset($args[2]) && $args[2] !== 'staging') return sc_error('invalid staging argument');
+        return sc_new_certificate($email, $domain, isset($args[2]));
+    case 'renewcertificate':
+        if (count($args) != 0) return sc_error('invalid number of arguments');
+        return sc_renew_certificate();
+    case 'writevars':
+        if (count($args) != 2) return sc_error('invalid number of arguments');
+        $email = sc_valid_email($args[0]);
+        if (is_null($email)) return sc_error('invalid email');
+        $domain = sc_valid_domain($args[1]);
+        if (is_null($domain)) return sc_error('invalid domain');
+        return sc_write_vars($email, $domain) ? 0 : 1;
+    case 'writeasteriskcert':
+        if (count($args) != 0) return sc_error('invalid number of arguments');
+        if (file_exists(sc_path('keys_dir').'/asterisk.pem')) return 0;
+        return sc_write_asterisk_pem(sc_read_vars_domain(), FALSE) ? 0 : 1;
     default:
-        exit(1);
+        return sc_error('usage: ssl_certbot insertservername|editservername|newcertificate|renewcertificate|writevars|writeasteriskcert');
+    }
+}
+
+function sc_error($msg)
+{
+    fwrite(STDERR, "ERR: $msg\n");
+    return 1;
+}
+
+/** A lowercase ASCII DNS name with at least two labels, no wildcard. */
+function sc_valid_domain($s)
+{
+    if (!is_string($s)) return NULL;
+    $s = strtolower($s);
+    if (strlen($s) > 253) return NULL;
+    if (!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/D', $s))
+        return NULL;
+    return $s;
+}
+
+function sc_valid_email($s)
+{
+    if (!is_string($s) || strlen($s) > 254) return NULL;
+    // printable ASCII only: no spaces, control characters or newlines
+    if (!preg_match('/^[\x21-\x7e]+$/D', $s)) return NULL;
+    if (filter_var($s, FILTER_VALIDATE_EMAIL) === FALSE) return NULL;
+    return $s;
+}
+
+/**
+ * Run a program with an argv array (no shell), stdin from /dev/null.
+ * $argv[0] is a key of sc_path(). Returns array(exit code, stdout, stderr).
+ */
+function sc_run(array $argv)
+{
+    $argv[0] = sc_path($argv[0]);
+    $pipes = NULL;
+    $proc = proc_open($argv, array(
+        0 => array('file', '/dev/null', 'r'),
+        1 => array('pipe', 'w'),
+        2 => array('pipe', 'w'),
+    ), $pipes);
+    if (!is_resource($proc)) return array(127, '', "cannot run {$argv[0]}\n");
+    $out = stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    return array(proc_close($proc), (string)$out, (string)$err);
+}
+
+/**
+ * Replace $path atomically with $content: a temporary file is created
+ * exclusively (O_EXCL, never through a symlink) in the same directory with
+ * the final mode, its owner is set with lchown/lchgrp (no symlink
+ * following), then it is renamed over the target.
+ */
+function sc_replace_file($path, $content, $mode, $owner = NULL, $group = NULL)
+{
+    $dir = dirname($path);
+    $tmp = NULL;
+    $fh = FALSE;
+    $oldmask = umask(0777 & ~$mode);
+    for ($i = 0; $i < 10 && is_null($tmp); $i++) {
+        $cand = $dir.'/.'.basename($path).'.tmp'.bin2hex(random_bytes(6));
+        $fh = @fopen($cand, 'x');
+        if ($fh !== FALSE) $tmp = $cand;
+    }
+    umask($oldmask);
+    if (is_null($tmp)) {
+        fwrite(STDERR, "ERR: cannot create a temporary file for $path\n");
+        return FALSE;
+    }
+    $ok = (fwrite($fh, $content) === strlen($content)) && fflush($fh);
+    fclose($fh);
+    if ($ok && !is_null($owner)) $ok = @lchown($tmp, $owner);
+    if ($ok && !is_null($group)) $ok = @lchgrp($tmp, $group);
+    if ($ok) $ok = rename($tmp, $path);
+    if (!$ok) {
+        @unlink($tmp);
+        fwrite(STDERR, "ERR: failed to write $path\n");
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/**
+ * Set "ServerName DOMAIN" in ssl.conf: active ServerName lines are
+ * replaced; without one, the directive is inserted after the
+ * <VirtualHost _default_:443> line.
+ */
+function sc_set_server_name($domain)
+{
+    $file = sc_path('ssl_conf');
+    $lines = @file($file);
+    if ($lines === FALSE) {
+        fwrite(STDERR, "ERR: cannot read $file\n");
+        return FALSE;
+    }
+    $new = array();
+    $found = FALSE;
+    foreach ($lines as $line) {
+        if (preg_match('/^\s*ServerName(\s|$)/', $line)) {
+            $line = "ServerName $domain\n";
+            $found = TRUE;
+        }
+        $new[] = $line;
+    }
+    if (!$found) {
+        $new = array();
+        foreach ($lines as $line) {
+            $new[] = $line;
+            if (!$found && preg_match('/^\s*<VirtualHost\s+_default_:443\s*>/', $line)) {
+                $new[] = "ServerName $domain\n";
+                $found = TRUE;
+            }
+        }
+        if (!$found) {
+            fwrite(STDERR, "ERR: no <VirtualHost _default_:443> in $file\n");
+            return FALSE;
+        }
+    }
+    $st = stat($file);
+    return sc_replace_file($file, implode('', $new), $st['mode'] & 0777, $st['uid'], $st['gid']);
+}
+
+function sc_new_certificate($email, $domain, $staging)
+{
+    if (!is_executable(sc_path('certbot'))) {
+        return sc_error('Could not find executable '.sc_path('certbot').'. Be sure to install the certbot package.');
+    }
+    $argv = array(
+        'certbot', '-n',
+        '-i', 'apache',
+        '-a', 'webroot', '-w', sc_path('webroot'),
+        '--agree-tos',
+        '--email', $email,
+        '--cert-name', $domain,
+        '-d', $domain,
+    );
+    if ($staging) $argv[] = '--test-cert';
+    list($rc, $out, $err) = sc_run($argv);
+    if ($rc != 0) {
+        fwrite(STDERR, "ERR: failed to run certbot. Output follows:\n$out$err");
+        return 1;
+    }
+    if (!sc_write_asterisk_pem($domain, TRUE)) return 1;
+    echo $out;
+    return 0;
+}
+
+function sc_renew_certificate()
+{
+    if (!is_executable(sc_path('certbot'))) {
+        return sc_error('Could not find executable '.sc_path('certbot').'. Be sure to install the certbot package.');
+    }
+    list($rc, $out, $err) = sc_run(array('certbot', 'renew', '-n'));
+    if ($rc != 0) {
+        fwrite(STDERR, "ERR: failed to run certbot. Output follows:\n$out$err");
+        return 1;
+    }
+    $domain = sc_read_vars_domain();
+    if (!is_null($domain) && !sc_write_asterisk_pem($domain, TRUE)) return 1;
+    echo $out;
+    return 0;
+}
+
+function sc_write_vars($email, $domain)
+{
+    $file = sc_path('values');
+    $dir = dirname($file);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, TRUE)) {
+        fwrite(STDERR, "ERR: cannot create $dir\n");
+        return FALSE;
+    }
+    return sc_replace_file($file, "domain=$domain\nemail=$email\n", 0644);
+}
+
+/** Domain stored by writevars, validated again; NULL when absent. */
+function sc_read_vars_domain()
+{
+    $content = @file_get_contents(sc_path('values'));
+    if ($content === FALSE) return NULL;
+    if (!preg_match('/^domain=(\S+)$/m', $content, $regs)) return NULL;
+    return sc_valid_domain($regs[1]);
+}
+
+/**
+ * Build asterisk.pem (certificate chain followed by the private key) for
+ * Asterisk TLS (pjsip transports, http/WSS). Source: the certbot live
+ * files of $domain when they exist, else the mod_ssl self-signed pair.
+ */
+function sc_write_asterisk_pem($domain, $reload)
+{
+    $sources = array();
+    if (!is_null($domain)) {
+        $live = sc_path('live_dir').'/'.$domain;
+        $sources[] = array("$live/fullchain.pem", "$live/privkey.pem");
+    }
+    $sources[] = array(sc_path('default_cert'), sc_path('default_key'));
+    $pem = NULL;
+    foreach ($sources as $pair) {
+        $cert = @file_get_contents($pair[0]);
+        $key = @file_get_contents($pair[1]);
+        if ($cert === FALSE || $key === FALSE) continue;
+        if (strpos($cert, '-----BEGIN CERTIFICATE-----') === FALSE ||
+            !preg_match('/-----BEGIN [A-Z ]*PRIVATE KEY-----/', $key)) {
+            fwrite(STDERR, "ERR: {$pair[0]} / {$pair[1]} are not a PEM certificate and key\n");
+            return FALSE;
+        }
+        $pem = rtrim($cert)."\n".rtrim($key)."\n";
         break;
-}
+    }
+    if (is_null($pem)) {
+        fwrite(STDERR, "ERR: no certificate available for asterisk.pem\n");
+        return FALSE;
+    }
 
-
-function insertServerName($sHostname) {
-    // Insert new line, we must do it after <VirtualHost _default_:443>
-    $sslfile = "/etc/httpd/conf.d/ssl.conf";
-    $contenidoNuevo = array();
-    foreach (file($sslfile) as $sLinea) {
-        if (preg_match('/^<VirtualHost _default_:443/', $sLinea)) {
-            $contenidoNuevo[] = $sLinea;
-            $contenidoNuevo[] = "ServerName $sHostname\n";
-        } else {
-            $contenidoNuevo[] = $sLinea;
+    $dir = sc_path('keys_dir');
+    $owner = sc_path('pem_owner');
+    if (is_link($dir)) {
+        fwrite(STDERR, "ERR: $dir is a symbolic link\n");
+        return FALSE;
+    }
+    if (!is_dir($dir)) {
+        if (!@mkdir($dir, 0750)) {
+            fwrite(STDERR, "ERR: cannot create $dir\n");
+            return FALSE;
+        }
+        if (!is_null($owner)) {
+            @lchown($dir, $owner);
+            @lchgrp($dir, $owner);
         }
     }
-    file_put_contents($sslfile, $contenidoNuevo);
+    // The daily renewal rewrites nothing (and reloads nothing) when the
+    // certificate did not change.
+    $target = "$dir/asterisk.pem";
+    if (!is_link($target) && @file_get_contents($target) === $pem) return TRUE;
+    if (!sc_replace_file($target, $pem, 0640, $owner, $owner)) return FALSE;
+
+    if ($reload) sc_reload_asterisk();
+    return TRUE;
 }
 
-function editServerName($sHostname) {
-    $sslfile = "/etc/httpd/conf.d/ssl.conf";
-    $contenidoNuevo = array();
-    foreach (file($sslfile) as $sLinea) {
-        if (preg_match('/^[\s]*?ServerName\s*/', $sLinea)) {
-            $contenidoNuevo[] = "ServerName $sHostname\n";
-        } else {
-            $contenidoNuevo[] = $sLinea;
-        }
-    }
-    file_put_contents($sslfile, $contenidoNuevo);
-}
-
-function generateAsteriskCert() {
-    if (!file_exists('/etc/asterisk/keys/asterisk.pem')) {
-        writeAsteriskPEMfile(0);
-    }
-}
-
-function writeAsteriskPEMfile($reload=1) {
-
-    if (!file_exists('/etc/asterisk/keys')) {
-        mkdir('/etc/asterisk/keys', 0751, true);
-    }
-
-    exec(">/etc/asterisk/keys/asterisk.pem", $output, $ret);
-    exec("for A in `grep '^SSLCert' /etc/httpd/conf.d/ssl.conf | awk '{print $2}' | sed 's/cert.pem/fullchain.pem/g'`; do cat \$A >>/etc/asterisk/keys/asterisk.pem; done", $output, $ret);
-    if($reload==1) {
-       system('/usr/sbin/amportal a r');
-    }
-
+/** Reload Asterisk (TLS transports and http) when it is running. */
+function sc_reload_asterisk()
+{
+    if (!is_executable(sc_path('asterisk'))) return;
+    list($rc) = sc_run(array('asterisk', '-rx', 'core show version'));
+    if ($rc != 0) return;
+    sc_run(array('asterisk', '-rx', 'core reload'));
 }

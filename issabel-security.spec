@@ -3,37 +3,71 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 1
+Release: 2
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
-BuildRoot: %{_tmppath}/%{name}-%{version}-root
 BuildArch: noarch
-Requires(pre): issabel-framework >= 5.0.0
-Requires(pre): issabelPBX >= 2.12.0
-Requires(pre): iptables
-# On CentOS 7 only, iptables does *not* install any service files
-Requires(pre): iptables-services
-Requires: issabel-system
-Requires: issabel-portknock
-Requires: net-tools
+
+%{!?_unitdir: %global _unitdir /usr/lib/systemd/system}
+
+# %%pre: rpm -q; %%post: issabel-menumerge, issabel-dbprocess, installer.php
+# as asterisk (setsid, runuser), systemctl
+Requires(pre): coreutils
+Requires(pre): rpm
+Requires(post): issabel-framework >= 5.0.0-6
+Requires(post): coreutils
+Requires(post): grep
+Requires(post): sed
+Requires(post): util-linux
+Requires(post): php-cli
+Requires(post): php-pdo
+Requires(post): systemd
+Requires(preun): issabel-framework >= 5.0.0-6
+Requires(preun): systemd
+Requires(postun): systemd
+Requires: issabel-framework >= 5.0.0-6
+Requires: issabelPBX >= 2.12.0
+# sec_weak_keys pulls extensions_batch/libs/paloSantoExtensionsBatch.class.php
+Requires: issabel-pbx >= 5.0.0-6
+# sec_letsencrypt sets the host name through paloSantoNetwork (netconfig)
+Requires: issabel-system >= 5.0.0-7
+# sec_accessaudit uses asterisk_log/libs/LogParser_Full.class.php
+Requires: issabel-reports
+
+# Firewall: native nftables ruleset (table inet issabel) loaded by fwconfig
+# and issabel-firewall.service; iptables-services, ipset-service and
+# xtables-addons (xt_geoip) do not exist on EL10.
+Requires: nftables
+# fail2ban (EPEL) with the nftables-issabel action
 Requires: fail2ban-server
 Requires: fail2ban-sendmail
-Requires: ipset-service
-Requires: php-pecl-geoip
-Requires: sqlite
+# Let's Encrypt (EPEL)
 Requires: certbot
 Requires: python3-certbot-apache
 
-# sec_weak_keys pulls extensions_batch/libs/paloSantoExtensionsBatch.class.php
-# to perform asterisk reload
-Requires: issabel-pbx >= 4.0.0-0
-
-# commands: cut
+# PHP pages and the privileged helpers (#!/usr/bin/php, PDO SQLite/MySQL)
+Requires: php-cli
+Requires: php-pdo
+# commands: sqlite3 (purgeattacks cron)
+Requires: sqlite
+# commands: runuser, setsid
+Requires: util-linux
+# commands: cut, cat, ...
 Requires: coreutils
+# commands: systemctl
+Requires: systemd
+# manage_geoip_key download: GeoLite2-Country-CSV (zip) over https
+Requires: curl
+Requires: unzip
 
-# /usr/share/issabel/privileged/anonymoussip recarga asterisk
-# Requires: asterisk
+# Country of the banned addresses (Fail2Ban banned list, attack log): the
+# legacy GeoIP API; the pages and the action degrade without it. Country
+# filtering itself uses the GeoLite2 CSV data (manage_geoip_key download).
+Recommends: php-pecl-geoip
+Recommends: GeoIP
+# Port knocking daemon (udp-portknock): el8 builds only so far
+Recommends: issabel-portknock
 
 Obsoletes: elastix-security
 Obsoletes: issabel-geoip_key
@@ -46,165 +80,123 @@ Issabel Security
 %setup -n %{name}-%{version}
 
 %install
-rm -rf $RPM_BUILD_ROOT
+rm -rf %{buildroot}
 
-# Files provided by all Issabel modules
-mkdir -p    $RPM_BUILD_ROOT%{_localstatedir}/www/html/
-mkdir -p    $RPM_BUILD_ROOT%{_datadir}/issabel/privileged
-mkdir -p    $RPM_BUILD_ROOT/usr/src/portknock-client-sample
-mv setup/usr/src/portknock-client-sample/* $RPM_BUILD_ROOT/usr/src/portknock-client-sample
-rmdir setup/usr/src/portknock-client-sample
-rmdir setup/usr/src
+# Web modules (root-owned code)
+install -d %{buildroot}/var/www/html/
+mv modules/ %{buildroot}/var/www/html/
 
-mv modules/ $RPM_BUILD_ROOT%{_localstatedir}/www/html/
-mv setup/usr/share/issabel/privileged/*  $RPM_BUILD_ROOT%{_datadir}/issabel/privileged
-rmdir setup/usr/share/issabel/privileged
+# Privileged helpers (run as root through issabel-helper, which requires
+# 0755 root:root)
+install -d %{buildroot}/usr/share/issabel/privileged/
+install -m 0755 setup/usr/share/issabel/privileged/* %{buildroot}/usr/share/issabel/privileged/
 
-chmod +x setup/updateDatabase
-chmod +x setup/reloadIssabelconf
+# systemd units (issabel-firewall.service, issabel-portknock.service) and
+# their programs
+install -d %{buildroot}%{_unitdir}/
+install -m 0644 setup/usr/lib/systemd/system/* %{buildroot}%{_unitdir}/
+install -d %{buildroot}%{_libexecdir}/
+install -m 0755 setup/usr/libexec/* %{buildroot}%{_libexecdir}/
 
-# Crontab for portknock authorization cleanup
-mkdir -p $RPM_BUILD_ROOT%{_sysconfdir}/cron.d/
-cp setup/etc/cron.d/issabel-portknock.cron $RPM_BUILD_ROOT%{_sysconfdir}/cron.d/
-chmod 644 $RPM_BUILD_ROOT%{_sysconfdir}/cron.d/issabel-portknock.cron
-mkdir -p $RPM_BUILD_ROOT%{_sysconfdir}/cron.daily/
-cp setup/etc/cron.daily/renewssl $RPM_BUILD_ROOT%{_sysconfdir}/cron.daily/
-cp setup/etc/cron.daily/purgeattacks $RPM_BUILD_ROOT%{_sysconfdir}/cron.daily/
+# Crontabs: portknock authorization cleanup, certificate renewal, attack log
+install -d %{buildroot}%{_sysconfdir}/cron.d/ %{buildroot}%{_sysconfdir}/cron.daily/
+install -m 0644 setup/etc/cron.d/issabel-portknock.cron %{buildroot}%{_sysconfdir}/cron.d/
+install -m 0755 setup/etc/cron.daily/renewssl setup/etc/cron.daily/purgeattacks %{buildroot}%{_sysconfdir}/cron.daily/
 
-mkdir -p $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/jail.d/
-cp setup/etc/fail2ban/jail.d/issabel.conf $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/jail.d
-chmod 644 $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/jail.d/issabel.conf
-
-mkdir -p $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/filter.d/
-cp setup/etc/fail2ban/filter.d/asterisk-ami.conf $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/filter.d
-chmod 644 $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/filter.d/asterisk-ami.conf
-cp setup/etc/fail2ban/filter.d/issabel-gui.conf $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/filter.d
-chmod 644 $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/filter.d/issabel-gui.conf
-
-mkdir -p $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/action.d/
-cp setup/etc/fail2ban/action.d/iptables-multiport-issabel.conf $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/action.d
-chmod 644 $RPM_BUILD_ROOT%{_sysconfdir}/fail2ban/action.d/iptables-multiport-issabel.conf
-
-# Startup service for portknock
-mkdir -p $RPM_BUILD_ROOT%{_sysconfdir}/rc.d/init.d/
-cp setup/etc/rc.d/init.d/issabel-portknock $RPM_BUILD_ROOT%{_sysconfdir}/rc.d/init.d/
-chmod 755 $RPM_BUILD_ROOT%{_sysconfdir}/rc.d/init.d/issabel-portknock
+# fail2ban action, filters and jails (root-owned)
+for d in action.d filter.d jail.d ; do
+    install -d %{buildroot}%{_sysconfdir}/fail2ban/$d/
+    install -m 0644 setup/etc/fail2ban/$d/* %{buildroot}%{_sysconfdir}/fail2ban/$d/
+done
 
 # Portknock-related utilities
-mkdir -p $RPM_BUILD_ROOT%{_bindir}/
-mv setup/usr/bin/issabel-portknock* $RPM_BUILD_ROOT%{_bindir}/
-chmod 755 $RPM_BUILD_ROOT%{_bindir}/issabel-portknock*
-rmdir setup/usr/bin
+install -d %{buildroot}%{_bindir}/
+install -m 0755 setup/usr/bin/issabel-portknock* %{buildroot}%{_bindir}/
+install -d %{buildroot}/usr/src/portknock-client-sample/
+install -m 0644 setup/usr/src/portknock-client-sample/* %{buildroot}/usr/src/portknock-client-sample/
 
-rmdir setup/usr/share/issabel setup/usr/share setup/usr
+# Everything above is installed; the installer only needs setup/db and
+# setup/installer.php.
+rm -rf setup/usr setup/etc
 
 # The following folder should contain all the data that is required by the installer,
 # that cannot be handled by RPM.
-mkdir -p    $RPM_BUILD_ROOT%{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}/
-mv setup/   $RPM_BUILD_ROOT%{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}/
-mv menu.xml $RPM_BUILD_ROOT%{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}/
+install -d %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
+mv setup/ menu.xml %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
 
 %pre
-mkdir -p %{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}/
-touch %{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
+mkdir -p /usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
+touch /usr/share/issabel/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
 if [ $1 -eq 2 ]; then
-    rpm -q --queryformat='%{VERSION}-%{RELEASE}' %{name} > %{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
+    rpm -q --queryformat='%%{VERSION}-%%{RELEASE}' %{name} > /usr/share/issabel/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
 fi
 
 %post
-pathModule="%{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}"
+pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
+preversion=$(cat "$pathModule/preversion_%{modname}.info" 2>/dev/null)
+rm -f "$pathModule/preversion_%{modname}.info"
 
-# Run installer script to fix up ACLs and add module to Issabel menus.
-issabel-menumerge $pathModule/menu.xml
-pathSQLiteDB="%{_localstatedir}/www/db"
-mkdir -p $pathSQLiteDB
-preversion=`cat $pathModule/preversion_%{modname}.info`
-rm $pathModule/preversion_%{modname}.info
+# Add module to Issabel menus.
+issabel-menumerge "$pathModule/menu.xml"
 
 if [ $1 -eq 1 ]; then #install
-    # The installer database
     issabel-dbprocess "install" "$pathModule/setup/db"
-    $pathModule/setup/reloadIssabelconf install
 elif [ $1 -eq 2 ]; then #update
-    # The update database
-    $pathModule/setup/checkFields "$preversion" "$pathModule"
-    issabel-dbprocess "update"  "$pathModule/setup/db" "$preversion"
-    $pathModule/setup/updateDatabase "$preversion"
-    $pathModule/setup/reloadIssabelconf upgrade
+    issabel-dbprocess "update" "$pathModule/setup/db" "$preversion"
 fi
 
-
-# Create line in jail.local
-if [ -f /etc/fail2ban/jail.local ]; then
-grep "START issabel" /etc/fail2ban/jail.local &>/dev/null
-if [ $? -eq 1 ]; then
-cat >> /etc/fail2ban/jail.local <<'ISSABELJAILLOCAL'
-#START issabel
-[DEFAULT]
-chain=F2B_INPUT
-#END issabel
-ISSABELJAILLOCAL
-fi
-else
-cat >> /etc/fail2ban/jail.local <<'ISSABELJAILLOCAL'
-#START issabel
-[DEFAULT]
-chain=F2B_INPUT
-#END issabel
-ISSABELJAILLOCAL
+# jails table, legacy columns and attacks.db (asterisk 0640). The firewall
+# active flag (tmp_execute.first_time) carries over from the el8 iptables
+# package: issabel-firewall.service (fwconfig --boot) loads the nftables
+# version of the same rules at the next boot. Every file it touches belongs
+# to asterisk, so it runs as asterisk, without a shell, in its own session.
+if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.php" ; then
+    echo "WARNING: $pathModule/setup/installer.php reported errors" >&2
 fi
 
-# The installer script expects to be in /tmp/new_module
-mkdir -p /tmp/new_module/%{modname}
-cp -r $pathModule/* /tmp/new_module/%{modname}/
-chown -R asterisk.asterisk /tmp/new_module/%{modname}
+# fail2ban configuration is root's: the el8 package made jail.d group-writable
+# by asterisk and issabel.conf asterisk-owned (a root command execution path).
+# The banaction comes from jail.d/issabel.conf, not from a jail.local block.
+chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
+chmod 0755 /etc/fail2ban/jail.d 2>/dev/null || :
+chmod 0644 /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
+if [ -f /etc/fail2ban/jail.local ] && grep -q '^#START issabel' /etc/fail2ban/jail.local ; then
+    sed -i '/^#START issabel/,/^#END issabel/d' /etc/fail2ban/jail.local
+fi
 
-php /tmp/new_module/%{modname}/setup/installer.php
-rm -rf /tmp/new_module
+# chan_sip allowguest=no when unset (prints "not applicable" on PJSIP-only
+# systems, where it writes nothing).
+/usr/share/issabel/privileged/anonymoussip --conddisable >/dev/null || :
 
-%{_datadir}/issabel/privileged/anonymoussip --conddisable
+# /etc/asterisk/keys/asterisk.pem for Asterisk TLS when it does not exist yet.
+/usr/share/issabel/privileged/ssl_certbot writeasteriskcert || :
 
-# Install issabel-portknock as a service
-chkconfig --add issabel-portknock
-chkconfig --level 2345 issabel-portknock on
-
-chgrp asterisk /etc/fail2ban/jail.d
-chmod g+w /etc/fail2ban/jail.d
-chown asterisk.asterisk /etc/fail2ban/jail.d/issabel.conf
-systemctl enable fail2ban
-systemctl enable ipset
-
-mkdir /etc/sysconfig/ipset.d
-echo "create issabel_whitelist hash:ip family inet hashsize 1024 maxelem 65536" >/etc/sysconfig/ipset.d/issabel_whitelist.set
-touch /etc/sysconfig/ipset.d/.saved
-
-/usr/share/issabel/privileged/fwconfig --save_wl
+# Units are enabled, never started here (image builds have no running
+# systemd and no CAP_NET_ADMIN): the firewall loads at the next boot, or when
+# the administrator activates it from Security >> Firewall Rules.
+systemctl daemon-reload >/dev/null 2>&1 || :
+systemctl enable issabel-firewall.service >/dev/null 2>&1 || :
+systemctl enable issabel-portknock.service >/dev/null 2>&1 || :
+systemctl enable fail2ban.service >/dev/null 2>&1 || :
 
 if [ $1 -eq 2 ]; then #upgrade
-    %{_datadir}/issabel/privileged/fwconfig --isactive >/dev/null
-    if [ $? -eq 0 ]; then
+    # An active nftables firewall is reloaded with the new rule generator.
+    if /usr/share/issabel/privileged/fwconfig --isactive >/dev/null 2>&1 ; then
         echo "Restarting Firewall"
-        /usr/share/issabel/privileged/fwconfig --flush
-        /usr/share/issabel/privileged/fwconfig --load
+        /usr/share/issabel/privileged/fwconfig --load || :
     fi
+    # jail.d/issabel.conf is %config(noreplace): switch a kept el8 file from
+    # the iptables action to nftables-issabel before fail2ban restarts.
+    /usr/share/issabel/privileged/fb_client migrate >/dev/null || :
+    systemctl try-restart fail2ban.service >/dev/null 2>&1 || :
 fi
 
-/usr/bin/sqlite3 /var/www/db/attacks.db "CREATE TABLE IF NOT EXISTS attacks (source text not null, datetime datetime, done int default 0, ip text)"
-chown asterisk.asterisk /var/www/db/attacks.db
-
-/usr/share/issabel/privileged/ssl_certbot writeasteriskcert
-chown asterisk.asterisk /etc/asterisk/keys -R
-
-%postun
-sed -i '/#START issabel/,/#END issabel/d' /etc/fail2ban/jail.local
-
-%clean
-rm -rf $RPM_BUILD_ROOT
-
 %preun
-pathModule="%{_datadir}/issabel/module_installer/%{name}-%{version}-%{release}"
-
 if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
+  systemctl --no-reload disable --now issabel-portknock.service >/dev/null 2>&1 || :
+  systemctl --no-reload disable issabel-firewall.service >/dev/null 2>&1 || :
+
+  pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
   echo "Delete Security menus"
   issabel-menuremove "%{modname}"
 
@@ -212,25 +204,46 @@ if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
   issabel-dbprocess "delete" "$pathModule/setup/db"
 fi
 
-%files
-%defattr(-, root, root)
-%{_localstatedir}/www/html/*
-%{_datadir}/issabel/module_installer/*
-%defattr(644, root, root)
-%{_sysconfdir}/cron.d/issabel-portknock.cron
-%{_sysconfdir}/fail2ban/filter.d/asterisk-ami.conf
-%{_sysconfdir}/fail2ban/filter.d/issabel-gui.conf
-%{_sysconfdir}/fail2ban/action.d/iptables-multiport-issabel.conf
-/usr/src/portknock-client-sample/portknock-client.go
-%defattr(0755, root, root)
-%{_datadir}/issabel/privileged/*
-%{_sysconfdir}/rc.d/init.d/issabel-portknock
-%{_sysconfdir}/cron.daily/renewssl
-%{_sysconfdir}/cron.daily/purgeattacks
-%{_bindir}/issabel-portknock-cleanup
-%{_bindir}/issabel-portknock-validate
+%postun
+systemctl daemon-reload >/dev/null 2>&1 || :
 
-%config
-%{_sysconfdir}/fail2ban/jail.d/issabel.conf
+%files
+%defattr(-, root, root, -)
+/var/www/html/modules/sec_*
+/usr/share/issabel/module_installer/*
+%attr(0755, root, root) /usr/share/issabel/privileged/*
+%{_unitdir}/issabel-*.service
+%attr(0755, root, root) %{_libexecdir}/issabel-*
+%attr(0644, root, root) %{_sysconfdir}/cron.d/issabel-portknock.cron
+%attr(0755, root, root) %{_sysconfdir}/cron.daily/renewssl
+%attr(0755, root, root) %{_sysconfdir}/cron.daily/purgeattacks
+%config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/action.d/*.conf
+%config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/filter.d/*.conf
+%config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/jail.d/issabel.conf
+%attr(0755, root, root) %{_bindir}/issabel-portknock-cleanup
+%attr(0755, root, root) %{_bindir}/issabel-portknock-validate
+/usr/src/portknock-client-sample
 
 %changelog
+* Sun Nov 15 2026 Issabel modernization <noreply@localhost> - 5.0.0-2
+- EL10 packaging: Requires nftables instead of iptables, iptables-services
+  and ipset-service; issabel-framework >= 5.0.0-6, issabel-pbx >= 5.0.0-6,
+  issabel-system >= 5.0.0-7, issabel-reports, util-linux, php-cli, php-pdo,
+  curl, unzip; php-pecl-geoip, GeoIP and issabel-portknock as Recommends.
+- %%post: no /tmp/new_module, no chkconfig, no ipset service, no jail.local
+  block; installer.php runs as asterisk (setsid/runuser, PDO) and replaces
+  checkFields, updateDatabase, compareVersion and reloadIssabelconf;
+  jail.d and jail.d/issabel.conf are root-owned again; issabel-firewall,
+  issabel-portknock and fail2ban are enabled (not started); the el8
+  firewall active flag in iptables.db is kept, so the nftables firewall
+  loads at the next boot when the old one was active.
+- %%files lists only this package's files (sec_* modules, units, helpers,
+  fail2ban configuration as noreplace); queryformat escaped.
+- ssl_certbot: validated arguments for every verb, argv-only certbot,
+  asterisk.pem built from the certbot live files of the validated domain
+  (or the mod_ssl default pair) through temp+rename, Asterisk reloaded with
+  asterisk -rx only when the certificate changed.
+- anonymoussip reports "not applicable" without chan_sip (Asterisk 21+);
+  setadminpwd takes the password on stdin and rewrites files atomically;
+  manage_geoip_key validates the key, stores it root 0600 and can download
+  the GeoLite2 country CSV data.

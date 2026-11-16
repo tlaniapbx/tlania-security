@@ -70,7 +70,7 @@ class paloSantoAdvancedSecuritySettings{
       $resultUpdateConfFiles = $this->updateConfFiles($ipbx_password,$arrConf);
       if(!$resultUpdateConfFiles['result']){
 	 $this->_DB->rollBack();
-         return $arrResult;
+         return $resultUpdateConfFiles;
       }
       $this->_DB->commit();
       //--------------------------- End Transaction --------------------------------
@@ -91,9 +91,10 @@ class paloSantoAdvancedSecuritySettings{
     
    private function createAsteriskUser($ipbx_password)
    {
-        $query = "GRANT USAGE ON *.* TO 'asteriskuser'@'localhost' IDENTIFIED BY '$ipbx_password' ";
+        // The password travels as a bound parameter, never inside the SQL.
+        $query = "ALTER USER 'asteriskuser'@'localhost' IDENTIFIED BY ?";
 
-        $result=$this->_DB->genExec($query);
+        $result=$this->_DB->genQuery($query, array($ipbx_password));
         if($result == FALSE){
             $this->errMsg = $this->_DB->errMsg;
         }
@@ -101,9 +102,10 @@ class paloSantoAdvancedSecuritySettings{
    }
     
    private function updateConfFiles($ipbx_password,$arrConf){
-        $output = $retval = NULL;
-        exec('/usr/bin/issabel-helper setadminpwd '.escapeshellarg($ipbx_password).' 2>&1', 
-            $output, $retval);
+        // The password goes to the helper on stdin, not on its command line
+        // (visible to every local user in the process list).
+        list($retval, $output) = self::runHelper(
+            array('/usr/bin/issabel-helper', 'setadminpwd', '--stdin'), $ipbx_password."\n");
         $arrResult = array(
             'result'            => ($retval == 0),
             'arrUpdateFiles'    =>  array(),
@@ -129,10 +131,25 @@ class paloSantoAdvancedSecuritySettings{
       return (get_key_settings($pDBSettings,"activatedIssabelPBX"));
    }
 
+    /**
+     * Anonymous SIP is a chan_sip setting (allowguest): it does not apply on
+     * Asterisk 21+ (PJSIP only), where chan_sip.so is not installed.
+     */
+    static function isAnonymousSIPApplicable()
+    {
+        foreach (array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so') as $f) {
+            if (is_file($f)) return TRUE;
+        }
+        return FALSE;
+    }
+
     function isActivatedAnonymousSIP()
     {
+        if (!self::isAnonymousSIPApplicable()) return FALSE;
         $bValorPrevio = TRUE;   // allowguest es yes hasta encontrar seteo
-        foreach (file('/etc/asterisk/sip_general_additional.conf') as $sLinea) {
+        $sFile = '/etc/asterisk/sip_general_additional.conf';
+        $lineas = is_readable($sFile) ? file($sFile) : array();
+        foreach ($lineas as $sLinea) {
             $regs = NULL;
             if (preg_match('/^allowguest\s*=\s*(\S+)$/', trim($sLinea), $regs)) {
                 $bValorPrevio = in_array(strtolower($regs[1]), array('yes', '1', 'true'));
@@ -143,10 +160,33 @@ class paloSantoAdvancedSecuritySettings{
     
     function updateStatusAnonymousSIP($bNuevoEstado)
     {
-    	$output = $retval = NULL;
-        exec('/usr/bin/issabel-helper anonymoussip '.($bNuevoEstado ? '--enable' : '--disable'),
-            $output, $retval);
+        if (!self::isAnonymousSIPApplicable()) return FALSE;
+        list($retval) = self::runHelper(array('/usr/bin/issabel-helper', 'anonymoussip',
+            ($bNuevoEstado ? '--enable' : '--disable')));
         return ($retval == 0);
+    }
+
+    /**
+     * Run a program with an argv array (no shell); $stdin is written to its
+     * standard input. Returns array(exit code, output lines incl. stderr).
+     */
+    static function runHelper(array $argv, $stdin = '')
+    {
+        $pipes = NULL;
+        $proc = proc_open($argv, array(
+            0 => array('pipe', 'r'),
+            1 => array('pipe', 'w'),
+            2 => array('pipe', 'w'),
+        ), $pipes);
+        if (!is_resource($proc)) return array(127, array());
+        fwrite($pipes[0], $stdin);
+        fclose($pipes[0]);
+        $out = stream_get_contents($pipes[1]).stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $rc = proc_close($proc);
+        $out = rtrim((string)$out);
+        return array($rc, ($out === '') ? array() : explode("\n", $out));
     }
 }
 ?>

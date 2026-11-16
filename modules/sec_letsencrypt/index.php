@@ -19,43 +19,32 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir = (isset($arrConf['templates_dir'])) ? $arrConf['templates_dir'] : 'themes';
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    // Check to see if we have ServerName defined in ssl.conf, if not, add it
-    $modify=0;
-    $sslfile = "/etc/httpd/conf.d/ssl.conf";
+    include_once "modules/$module_name/libs/letsencrypt.lib.php";
 
-    // Check to see if setting is already set on file
-    foreach (file($sslfile) as $sLinea) {
-        if (preg_match('/^[\s]*?ServerName\s*/', $sLinea)) {
-            $modify=1;
-        }
-    }
-
-    if(isValidIP($_SERVER['HTTP_HOST'])) {
+    $httpHost = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+    if (isValidIP($httpHost)) {
         $smarty->assign("NO_HOSTNAME_NOTICE", _tr("Please be sure to access the Web UI via a valid name configured in your DNS. That would be the same domain you will pass to Let's Encrypt to validate the SSL certificate. You should not access the site via IP address."));
     } else {
         $smarty->assign("NO_HOSTNAME_NOTICE", "");
     }
 
-    $sHostname = file_get_contents("/etc/hostname");
-    $sHostname = trim(preg_replace('/\s\s+/', ' ', $sHostname));
-    $smarty->assign("valuedomain", $sHostname);
+    $sHostname = is_readable("/etc/hostname") ? trim(file_get_contents("/etc/hostname")) : '';
+    $smarty->assign("valuedomain", htmlspecialchars($sHostname, ENT_QUOTES, 'UTF-8'));
+    $smarty->assign("valueemail", "");
 
-    // There is no ServerName in ssl.conf, let's add it, otherwise certbot won't be able to do its magic
-    if($modify==0) {
-        // Insert new line, we must do it after <VirtualHost _default_:443>
-        exec("/usr/bin/issabel-helper ssl_certbot insertservername ".escapeshellarg($sHostname), $respuesta, $retorno);
-        if($retorno==1) { $error=1; }
+    // There is no ServerName in ssl.conf: add it (certbot needs one). The
+    // helper validates the host name again.
+    $sHostDomain = le_valid_domain($sHostname);
+    if (!is_null($sHostDomain) && !le_has_server_name("/etc/httpd/conf.d/ssl.conf")) {
+        le_run(array(LE_HELPER, 'ssl_certbot', 'insertservername', $sHostDomain));
     }
 
     // Check if we already have a letsencrypt certificate
-    $valuesc="/etc/letsencrypt/values";
-    if ( file_exists($valuesc) ) {
-        $ffvalues = file_get_contents($valuesc);
-        preg_match("/email=(.*)/i",$ffvalues,$email1);
-        $smarty->assign("valueemail", $email1[1]);
-        preg_match("/domain=(.*)/i",$ffvalues,$domain2);
-        $smarty->assign("valuedomain", $domain2[1]);
-    } 
+    $values = le_read_values();
+    if ($values['email'] !== '' || $values['domain'] !== '') {
+        $smarty->assign("valueemail", htmlspecialchars($values['email'], ENT_QUOTES, 'UTF-8'));
+        $smarty->assign("valuedomain", htmlspecialchars($values['domain'], ENT_QUOTES, 'UTF-8'));
+    }
 
     $smarty->assign("INSTALLNEW", _tr("Install New Certificate from Let's Encrypt"));
     $smarty->assign("INSTALL",    _tr("Install"));
@@ -83,6 +72,8 @@ function _moduleContent(&$smarty, $module_name)
     return $contenidoModulo;
 }
 
+/** Is the Host header an IP address (optionally with a port)? */
 function isValidIP($str) {
-    return (bool)preg_match('/^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:[.](?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/', $str);
+    $host = preg_replace('/:\d+$/D', '', (string)$str);
+    return filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== FALSE;
 }

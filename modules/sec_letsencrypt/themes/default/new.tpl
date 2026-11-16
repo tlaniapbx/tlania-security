@@ -40,7 +40,7 @@
     <label for="staging">{$STAGING}</label>
 </div>
 <div class='col-md-6'>
-<input type="checkbox" name="staging" value="--test-cert" id="staging" />
+<input type="checkbox" name="staging" value="1" id="staging" />
 </div>
 </div>
 {/if}

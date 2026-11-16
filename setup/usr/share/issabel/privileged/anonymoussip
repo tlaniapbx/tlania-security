@@ -22,95 +22,207 @@
   +----------------------------------------------------------------------+
   $Id: anonymoussip.php, Fri 14 Sep 2018 12:01:47 PM EDT, nicolas@issabel.com
 */
-require_once 'Console/Getopt.php';
 
-define('PASSWD_PATH', '/etc/issabel.conf');
+/*
+ * Privileged helper: chan_sip anonymous calls (allowguest in
+ * sip_general_additional.conf and the issabelPBX sipsettings table).
+ *
+ *  --enable        set allowguest=yes
+ *  --disable       set allowguest=no
+ *  --conddisable   add allowguest=no when allowguest is not set, else noop
+ *  --status        print "enabled", "disabled" or "not applicable"
+ *
+ * Asterisk 21+ has no chan_sip: on a PJSIP-only system the setting does not
+ * apply (anonymous PJSIP calls are governed by issabelPBX), nothing is
+ * written, --status and --conddisable print "not applicable" and exit 0,
+ * --enable/--disable print it and exit 2.
+ */
 
-// Parse command-line options
-$opt = Console_Getopt::getopt($argv, '', array(
-    'enable',       // set allowguest=yes explicitly
-    'disable',      // set allowguest=no explicitly
-    'conddisable',  // add allowguest=no if allowguest is not set, else noop
-));
-if (PEAR::isError($opt)) error_exit($opt->getMessage()."\n");
-//validateOptions($opt);
-foreach ($opt[0] as $option) switch ($option[0]) {
-case '--enable':
-    exit(action_enableAnonymous($opt, TRUE, TRUE) ? 0 : 1);
-case '--disable':
-    exit(action_enableAnonymous($opt, FALSE, TRUE) ? 0 : 1);
-case '--conddisable':
-    exit(action_enableAnonymous($opt, FALSE, FALSE) ? 0 : 1);
-}
-error_exit("No action specified (--enable or --disable or --conddisable)\n");
+define('ANONSIP_NOT_APPLICABLE', 2);
 
-function error_exit($sMsg, $errorcode = 1)
+// Paths of external programs and files. Overridable only by code that
+// includes this file (the test suite); never from the command line.
+function as_path($key)
 {
-    fwrite(STDERR, $sMsg);
-    exit($errorcode);
+    static $defaults = array(
+        'chan_sip'     => array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so'),
+        'sip_general'  => '/etc/asterisk/sip_general_additional.conf',
+        'issabel_conf' => '/etc/issabel.conf',
+        'asterisk'     => '/usr/sbin/asterisk',
+        'mysql_dsn'    => 'mysql:host=localhost;dbname=asterisk',
+    );
+    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
+        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    return $defaults[$key];
 }
 
-function action_enableAnonymous($opt, $bEnable, $bExplicitSet)
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(as_main($argv));
+}
+
+function as_main(array $argv)
 {
-    $lineas = array();
-    $bEncontrado = FALSE;   // was allowguest found?
-    $bValorPrevio = TRUE;   // previous value?
-    foreach (file('/etc/asterisk/sip_general_additional.conf') as $sLinea) {
-        $regs = NULL;
-        if (preg_match('/^allowguest\s*=\s*(\S+)$/', trim($sLinea), $regs)) {
-            $bEncontrado = TRUE;
-            $bValorPrevio = in_array(strtolower($regs[1]), array('yes', '1', 'true'));
-            $sLinea = "allowguest=".($bEnable ? 'yes' : 'no')."\n";
+    if (count($argv) != 2) return as_usage();
+    switch ($argv[1]) {
+    case '--status':
+        if (!as_chan_sip_available()) {
+            echo "not applicable\n";
+            return 0;
         }
-        $lineas[] = $sLinea;
+        echo as_current_value() ? "enabled\n" : "disabled\n";
+        return 0;
+    case '--enable':
+        return as_set_anonymous(TRUE, TRUE);
+    case '--disable':
+        return as_set_anonymous(FALSE, TRUE);
+    case '--conddisable':
+        return as_set_anonymous(FALSE, FALSE);
+    default:
+        return as_usage();
     }
-    if ($bValorPrevio == $bEnable) return TRUE;
-    if ($bEncontrado && !$bExplicitSet) return TRUE;
-    if (!$bEncontrado) $lineas[] = "allowguest=".($bEnable ? 'yes' : 'no')."\n";
-    if (FALSE === file_put_contents('/etc/asterisk/sip_general_additional.conf', $lineas)) {
+}
+
+function as_usage()
+{
+    fwrite(STDERR, "No action specified (--enable, --disable, --conddisable or --status)\n");
+    return 1;
+}
+
+/** Is chan_sip installed? (removed from Asterisk 21 and later) */
+function as_chan_sip_available()
+{
+    foreach ((array)as_path('chan_sip') as $f) {
+        if (is_file($f)) return TRUE;
+    }
+    return FALSE;
+}
+
+/** allowguest from sip_general_additional.conf (chan_sip default: yes). */
+function as_current_value()
+{
+    $value = TRUE;
+    $lines = @file(as_path('sip_general'));
+    foreach (($lines === FALSE) ? array() : $lines as $line) {
+        if (preg_match('/^allowguest\s*=\s*(\S+)$/', trim($line), $regs))
+            $value = in_array(strtolower($regs[1]), array('yes', '1', 'true'));
+    }
+    return $value;
+}
+
+function as_set_anonymous($bEnable, $bExplicitSet)
+{
+    if (!as_chan_sip_available()) {
+        echo "not applicable: chan_sip is not available (PJSIP only)\n";
+        return $bExplicitSet ? ANONSIP_NOT_APPLICABLE : 0;
+    }
+
+    $file = as_path('sip_general');
+    if (is_link($file)) {
+        fwrite(STDERR, "ERR: $file is a symbolic link\n");
+        return 1;
+    }
+    $lines = file_exists($file) ? @file($file) : array();
+    if ($lines === FALSE) {
+        fwrite(STDERR, "ERR: cannot read $file\n");
+        return 1;
+    }
+    $new = array();
+    $bFound = FALSE;
+    $bPrevious = TRUE;
+    foreach ($lines as $line) {
+        if (preg_match('/^allowguest\s*=\s*(\S+)$/', trim($line), $regs)) {
+            $bFound = TRUE;
+            $bPrevious = in_array(strtolower($regs[1]), array('yes', '1', 'true'));
+            $line = 'allowguest='.($bEnable ? 'yes' : 'no')."\n";
+        }
+        $new[] = $line;
+    }
+    if ($bFound && !$bExplicitSet) return 0;
+    if ($bFound && $bPrevious == $bEnable) return 0;
+    if (!$bFound) $new[] = 'allowguest='.($bEnable ? 'yes' : 'no')."\n";
+
+    $st = @stat($file);
+    if (!as_replace_file($file, implode('', $new),
+        is_array($st) ? ($st['mode'] & 0777) : 0644,
+        is_array($st) ? $st['uid'] : NULL, is_array($st) ? $st['gid'] : NULL)) {
+        return 1;
+    }
+
+    // issabelPBX regenerates sip_general_additional.conf from sipsettings
+    as_update_sipsettings($bEnable);
+    return as_reload_chan_sip() ? 0 : 1;
+}
+
+/**
+ * Replace $path atomically: exclusive temporary file in the same directory
+ * with the final mode, lchown/lchgrp (no symlink following), rename.
+ */
+function as_replace_file($path, $content, $mode, $uid, $gid)
+{
+    $tmp = NULL;
+    $fh = FALSE;
+    $oldmask = umask(0777 & ~$mode);
+    for ($i = 0; $i < 10 && is_null($tmp); $i++) {
+        $cand = dirname($path).'/.'.basename($path).'.tmp'.bin2hex(random_bytes(6));
+        $fh = @fopen($cand, 'x');
+        if ($fh !== FALSE) $tmp = $cand;
+    }
+    umask($oldmask);
+    if (is_null($tmp)) {
+        fwrite(STDERR, "ERR: cannot create a temporary file for $path\n");
         return FALSE;
     }
-    
-    updateMysql($bEnable);
-
-    $output = $retval = NULL;
-    exec("/sbin/service asterisk status", $flag, $status);
-    if($status==0){
-        exec('/sbin/service asterisk reload > /dev/null 2>&1', $output, $retval);
-        return ($retval == 0);
-    } else {
-        return true;
+    $ok = (fwrite($fh, $content) === strlen($content)) && fflush($fh);
+    fclose($fh);
+    if ($ok && !is_null($uid) && $uid !== fileowner($tmp)) $ok = @lchown($tmp, $uid);
+    if ($ok && !is_null($gid) && $gid !== filegroup($tmp)) $ok = @lchgrp($tmp, $gid);
+    if ($ok) $ok = rename($tmp, $path);
+    if (!$ok) {
+        @unlink($tmp);
+        fwrite(STDERR, "ERR: failed to write $path\n");
+        return FALSE;
     }
+    return TRUE;
 }
 
-function updateMysql($bEnable) {
-
-    foreach (file(PASSWD_PATH) as $s) {
-        $regs = NULL;
+function as_update_sipsettings($bEnable)
+{
+    $sMysqlRootPass = NULL;
+    $lines = @file(as_path('issabel_conf'));
+    foreach (($lines === FALSE) ? array() : $lines as $s) {
         if (preg_match('/^mysqlrootpwd\s*=\s*(.+)$/', trim($s), $regs)) {
             $sMysqlRootPass = $regs[1];
-           break;
+            break;
         }
     }
-
-    if (is_null($sMysqlRootPass)) {
-        return;
-    }
-
-    $value = $bEnable ? 'yes' : 'no';
+    if (is_null($sMysqlRootPass)) return;
 
     try {
-        $conn = new PDO('mysql:host=localhost;dbname=asterisk', 'root', $sMysqlRootPass);
+        $conn = new PDO(as_path('mysql_dsn'), 'root', $sMysqlRootPass);
         $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
- 
-        $query = "UPDATE sipsettings SET data='$value' WHERE keyword='allowguest'";
-        $sth = $conn->query($query);
-        $sth = NULL;
-        $conn = NULL;
+        $sth = $conn->prepare("UPDATE sipsettings SET data = ? WHERE keyword = 'allowguest'");
+        $sth->execute(array($bEnable ? 'yes' : 'no'));
     } catch (PDOException $e) {
-        return;
+        fwrite(STDERR, "WARN: sipsettings not updated: ".$e->getMessage()."\n");
     }
-
 }
 
-?>
+/** Reload chan_sip when Asterisk is running. */
+function as_reload_chan_sip()
+{
+    if (!is_executable(as_path('asterisk'))) return TRUE;
+    if (as_run(array(as_path('asterisk'), '-rx', 'core show version')) != 0) return TRUE;
+    return as_run(array(as_path('asterisk'), '-rx', 'module reload chan_sip.so')) == 0;
+}
+
+function as_run(array $argv)
+{
+    $pipes = NULL;
+    $proc = proc_open($argv, array(
+        0 => array('file', '/dev/null', 'r'),
+        1 => array('file', '/dev/null', 'w'),
+        2 => array('file', '/dev/null', 'w'),
+    ), $pipes);
+    if (!is_resource($proc)) return 127;
+    return proc_close($proc);
+}

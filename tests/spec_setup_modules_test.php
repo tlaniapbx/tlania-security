@@ -1,0 +1,136 @@
+<?php
+/*
+ * Tests for setup/installer.php (run as asterisk by %post) and the input
+ * handling of the Let's Encrypt and Advanced Settings modules.
+ * Run: php tests/spec_setup_modules_test.php   (exit 1 on any failure)
+ * SEC_TEST_ROOT=/path/to/tree runs the same checks against another tree.
+ */
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+set_error_handler(function ($no, $str, $file, $line) {
+    if (!(error_reporting() & $no)) return FALSE;
+    throw new ErrorException($str, 0, $no, $file, $line);
+});
+
+$ROOT = getenv('SEC_TEST_ROOT') ? rtrim(getenv('SEC_TEST_ROOT'), '/') : dirname(__DIR__);
+$failures = 0;
+$passes = 0;
+
+function check($cond, $name)
+{
+    global $failures, $passes;
+    if ($cond) { $passes++; echo "PASS: $name\n"; }
+    else { $failures++; echo "FAIL: $name\n"; }
+}
+
+function attempt($name, callable $f)
+{
+    try {
+        $f();
+    } catch (Throwable $e) {
+        check(FALSE, "$name: ".get_class($e).': '.$e->getMessage());
+    }
+}
+
+$tmp = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-setup-test-'.getmypid();
+@mkdir($tmp, 0700, TRUE);
+
+// ===================================================================== installer.php
+echo "--- installer.php\n";
+attempt('installer', function () use ($ROOT, $tmp) {
+    ob_start();
+    require "$ROOT/setup/installer.php";
+    ob_end_clean();
+    check(function_exists('securityInstall'), 'installer.php defines securityInstall() and runs nothing when included');
+    $db = "$tmp/db";
+    mkdir($db, 0700);
+    // iptables.db as issabel-dbprocess leaves it, minus the legacy columns
+    $pdo = new PDO("sqlite:$db/iptables.db");
+    $pdo->exec('CREATE TABLE filter (id integer primary key, rule_order integer)');
+    $pdo->exec('CREATE TABLE tmp_execute (id integer primary key, exec_in_sys integer not null)');
+    $pdo->exec('INSERT INTO tmp_execute (exec_in_sys) VALUES (0)');
+    $pdo = NULL;
+    check(securityInstall($db) === TRUE, 'securityInstall succeeds');
+    $pdo = new PDO("sqlite:$db/iptables.db");
+    $cols = function ($t) use ($pdo) {
+        return array_map(function ($r) { return $r['name']; }, $pdo->query("PRAGMA table_info($t)")->fetchAll());
+    };
+    check(in_array('state', $cols('filter')) && in_array('first_time', $cols('tmp_execute')), 'legacy columns filter.state and tmp_execute.first_time added');
+    $jails = $pdo->query('SELECT name, maxretry, bantime, ignoreip, enabled FROM jails ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    check(count($jails) == 5 && $jails[0] == array('name' => 'asterisk', 'maxretry' => 5, 'bantime' => 12, 'ignoreip' => '127.0.0.1', 'enabled' => 1),
+        'jails table created with the default jails');
+    $pdo->exec("UPDATE jails SET maxretry = 9 WHERE name = 'sshd'");
+    $pdo = NULL;
+    check(securityInstall($db) === TRUE, 'securityInstall is idempotent (upgrade)');
+    $pdo = new PDO("sqlite:$db/iptables.db");
+    check($pdo->query('SELECT COUNT(*) FROM jails')->fetchColumn() == 5 &&
+        $pdo->query("SELECT maxretry FROM jails WHERE name = 'sshd'")->fetchColumn() == 9, 'upgrade keeps the edited jails');
+    $pdo = NULL;
+    $a = new PDO("sqlite:$db/attacks.db");
+    $c = array_map(function ($r) { return $r['name']; }, $a->query('PRAGMA table_info(attacks)')->fetchAll());
+    check($c == array('source', 'datetime', 'done', 'ip'), 'attacks.db: attacks(source, datetime, done, ip)');
+    check((fileperms("$db/attacks.db") & 0777) == 0640, 'attacks.db mode 0640 (owner: the installing user, asterisk)');
+    check(securityInstall("$tmp/missing") === FALSE, 'securityInstall reports a missing iptables.db');
+});
+$src = file_get_contents("$ROOT/setup/installer.php");
+check(!preg_match('/(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen|proc_open)\s*\(|`/', $src), 'installer.php runs no shell commands');
+check(strpos($src, '/tmp') === FALSE, 'installer.php does not use /tmp');
+foreach (array('checkFields', 'compareVersion', 'updateDatabase', 'reloadIssabelconf') as $f)
+    check(!file_exists("$ROOT/setup/$f"), "setup/$f replaced by installer.php");
+
+// ===================================================================== sec_letsencrypt
+echo "--- sec_letsencrypt\n";
+attempt('letsencrypt lib', function () use ($ROOT, $tmp) {
+    require "$ROOT/modules/sec_letsencrypt/libs/letsencrypt.lib.php";
+    check(le_valid_domain('PBX.Example.com') === 'pbx.example.com', 'domain lowercased');
+    foreach (array("a.com\nb", 'a.com;id', '-a.com', 'localhost', '*.a.com', 'a..com', "a.com'", '') as $bad)
+        check(is_null(le_valid_domain($bad)), 'domain rejected: '.json_encode($bad));
+    check(le_valid_email('admin@example.com') === 'admin@example.com', 'valid email');
+    foreach (array("a@b.com\nx", 'a b@c.com', 'nope', '') as $bad)
+        check(is_null(le_valid_email($bad)), 'email rejected: '.json_encode($bad));
+    check(le_staging_requested(array('staging' => '1')) === TRUE && le_staging_requested(array()) === FALSE &&
+        le_staging_requested(array('staging' => array('x'))) === FALSE, 'staging is a boolean');
+    check(le_newcert_argv('a@b.co', 'x.example.com', TRUE) == array('/usr/bin/issabel-helper', 'ssl_certbot', 'newcertificate', 'a@b.co', 'x.example.com', 'staging'),
+        'newcertificate argv with staging');
+    check(le_newcert_argv('a@b.co', 'x.example.com', FALSE) == array('/usr/bin/issabel-helper', 'ssl_certbot', 'newcertificate', 'a@b.co', 'x.example.com'),
+        'newcertificate argv without staging');
+    file_put_contents("$tmp/values", "domain=x.example.com\nemail=a@b.co\n");
+    check(le_read_values("$tmp/values") == array('domain' => 'x.example.com', 'email' => 'a@b.co'), 'values file read');
+    check(le_read_values("$tmp/none") == array('domain' => '', 'email' => ''), 'missing values file: empty strings, no warning');
+    check(strpos(le_output_html(array('<script>x</script>')), '<script>') === FALSE, 'helper output escaped as HTML');
+    list($rc, $lines) = le_run(array('/bin/echo', 'a;b $(id)'));
+    check($rc == 0 && $lines == array('a;b $(id)'), 'le_run passes arguments without a shell');
+});
+$ic = file_get_contents("$ROOT/modules/sec_letsencrypt/installcert.php");
+check(!preg_match('/\b(exec|shell_exec|system|passthru)\s*\(/', $ic), 'installcert.php: no exec/system');
+check(preg_match('/le_valid_domain\(.*\n(.*\n)*.*le_run\(/', $ic) === 1, 'installcert.php validates before any helper call');
+$ix = file_get_contents("$ROOT/modules/sec_letsencrypt/index.php");
+check(!preg_match('/\bexec\s*\(/', $ix), 'sec_letsencrypt/index.php: no exec');
+
+// ============================================================= sec_advanced_settings
+echo "--- sec_advanced_settings\n";
+$lib = file_get_contents("$ROOT/modules/sec_advanced_settings/libs/paloSantoChangePassword.class.php");
+check(!preg_match('/\bexec\s*\(/', $lib), 'paloSantoChangePassword: no exec (argv helper calls)');
+check(strpos($lib, "IDENTIFIED BY '\$") === FALSE && strpos($lib, 'IDENTIFIED BY ?') !== FALSE, 'MariaDB password as a bound parameter');
+check(strpos($lib, "'setadminpwd', '--stdin'") !== FALSE, 'setadminpwd receives the password on stdin');
+attempt('advanced settings class', function () use ($ROOT) {
+    require "$ROOT/modules/sec_advanced_settings/libs/paloSantoChangePassword.class.php";
+    check(method_exists('paloSantoAdvancedSecuritySettings', 'isAnonymousSIPApplicable'), 'isAnonymousSIPApplicable() exists');
+    $expected = is_file('/usr/lib64/asterisk/modules/chan_sip.so') || is_file('/usr/lib/asterisk/modules/chan_sip.so');
+    check(paloSantoAdvancedSecuritySettings::isAnonymousSIPApplicable() === $expected, 'anonymous SIP applicable only with chan_sip.so');
+    list($rc, $lines) = paloSantoAdvancedSecuritySettings::runHelper(array('/bin/cat'), "pw from stdin\n");
+    check($rc == 0 && $lines == array('pw from stdin'), 'runHelper writes stdin and reads the output');
+});
+$tpl = file_get_contents("$ROOT/modules/sec_advanced_settings/themes/default/form.tpl");
+check(strpos($tpl, '{if $anonymous_sip_applicable}') !== FALSE, 'form shows the anonymous SIP switch only when applicable');
+foreach (array('en', 'es') as $l) {
+    $arrLangModule = array();
+    include "$ROOT/modules/sec_advanced_settings/lang/$l.lang";
+    check(isset($arrLangModule['Not applicable (PJSIP only, chan_sip is not installed)']), "$l.lang has the not-applicable text");
+}
+
+foreach (array("$tmp/db/iptables.db", "$tmp/db/attacks.db", "$tmp/values") as $f) @unlink($f);
+@rmdir("$tmp/db");
+@rmdir($tmp);
+echo "\n$passes passed, $failures failed\n";
+exit($failures ? 1 : 0);

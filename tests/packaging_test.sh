@@ -1,0 +1,100 @@
+#!/bin/bash
+# Static packaging checks for issabel-security on EL10 (AlmaLinux 10, dnf,
+# systemd, nftables). Usage: bash tests/packaging_test.sh   (exits 1 on any FAIL)
+# SEC_TEST_ROOT=/path/to/tree runs the same checks against another tree.
+set -u
+
+REPO=${SEC_TEST_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
+SPEC=$REPO/issabel-security.spec
+PRIV=$REPO/setup/usr/share/issabel/privileged
+
+fails=0
+pass() { echo "PASS: $*"; }
+fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
+# check "description" command...: PASS when the command succeeds
+check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
+# refute "description" command...: PASS when the command fails (pattern absent)
+refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
+
+# Spec without %changelog (history may mention removed things).
+BODY=$(mktemp)
+trap 'rm -f "$BODY"' EXIT
+sed '/^%changelog/,$d' "$SPEC" > "$BODY"
+FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
+POST=$(sed -n '/^%post$/,/^%preun/p' "$SPEC")
+REQ='^Requires(\([a-z,]+\))?:[[:space:]]*'
+
+# --- dependencies ---
+for pkg in iptables iptables-services ipset-service ipset xtables-addons net-tools; do
+    refute "spec: no dependency on $pkg" grep -Eq "^(Requires|Recommends)(\([a-z,]+\))?:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
+done
+for pkg in nftables fail2ban-server fail2ban-sendmail certbot python3-certbot-apache issabel-reports util-linux php-cli php-pdo; do
+    check "spec: Requires $pkg" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
+done
+check "spec: Requires issabel-framework >= 5.0.0-6" grep -Eq "${REQ}issabel-framework >= 5\.0\.0-6" "$BODY"
+check "spec: Requires issabel-pbx >= 5.0.0-6" grep -Eq "${REQ}issabel-pbx >= 5\.0\.0-6" "$BODY"
+for pkg in issabel-portknock php-pecl-geoip; do
+    refute "spec: $pkg is not a hard Requires" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
+    check "spec: $pkg is Recommends" grep -Eq "^Recommends:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
+done
+refute "spec: no file requires on /bin, /sbin or /usr paths" grep -Eq "$REQ/" "$BODY"
+
+# --- scriptlets ---
+refute "spec: no /tmp/ paths" grep -q '/tmp/' "$BODY"
+refute "spec: no chkconfig" grep -q 'chkconfig' "$BODY"
+refute "spec: no /etc/rc.d or init.d" grep -Eq 'rc\.d|init\.d' "$BODY"
+refute "spec: no 'service' command" grep -Eq '(^|[;&|`[:space:]])service[[:space:]]+[a-z]' "$BODY"
+refute "spec: no ipset service or ipset.d" grep -Eq 'enable ipset|ipset\.d' "$BODY"
+refute "spec: no jail.local block appended" grep -Eq 'cat >> */etc/fail2ban/jail\.local|chain=F2B_INPUT' "$BODY"
+refute "spec: jail.d is not made group-writable" grep -Eq 'chmod g\+w|chgrp asterisk /etc/fail2ban' "$BODY"
+refute "spec: jail.d/issabel.conf is not given to asterisk" grep -Eq 'chown[^\n]*asterisk[^\n]*/etc/fail2ban' "$BODY"
+check "spec: jail.d and issabel.conf back to root" grep -q 'chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/issabel.conf' "$BODY"
+refute "spec: no chown user.group syntax" grep -Eq 'chown[[:space:]].*asterisk\.asterisk' "$BODY"
+refute "spec: no chown -R" grep -Eq 'chown[[:space:]]+(-[a-zA-Z]*R|.*[[:space:]]-R)' "$BODY"
+refute "spec: no sqlite3 CLI in scriptlets" grep -Eq '^[^#]*sqlite3[[:space:]]' "$BODY"
+check "spec: installer.php runs as asterisk without a shell" \
+    grep -Eq 'setsid -w runuser -u asterisk -- /usr/bin/php [^ ]*/setup/installer\.php' "$BODY"
+refute "spec: installer.php never runs as root through php" grep -Eq '^[[:space:]]*php[[:space:]]' "$BODY"
+check "spec: issabel-menumerge in %post" grep -q 'issabel-menumerge' <<<"$POST"
+check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POST"
+check "spec: enables issabel-firewall.service" grep -q 'systemctl enable issabel-firewall.service' <<<"$POST"
+refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
+check "spec: %pre queryformat escaped" grep -q "queryformat='%%{VERSION}-%%{RELEASE}'" "$BODY"
+refute "spec: no unescaped queryformat" grep -q "queryformat='%{VERSION}" "$BODY"
+refute "spec: no ssl_certbot output chown -R of the keys" grep -q '/etc/asterisk/keys -R' "$BODY"
+
+# --- %install / %files ---
+refute "%files: does not claim /var/www/html/*" grep -Eq '^(%\{_localstatedir\}|/var)/www/html/\*' <<<"$FILES"
+check "%files: only the sec_* modules" grep -Eq '^/var/www/html/modules/sec_\*$' <<<"$FILES"
+check "%files: systemd units" grep -Eq '^%\{_unitdir\}/issabel-\*\.service' <<<"$FILES"
+check "%files: libexec programs" grep -Eq '%\{_libexecdir\}/issabel-\*' <<<"$FILES"
+check "%files: fail2ban action/filter config noreplace" grep -Eq '^%config\(noreplace\).*fail2ban/action\.d' <<<"$FILES"
+check "%files: jail.d/issabel.conf noreplace root 0644" grep -Eq '^%config\(noreplace\) %attr\(0644, root, root\).*jail\.d/issabel\.conf' <<<"$FILES"
+refute "%files: no rc.d init script" grep -q 'init.d' <<<"$FILES"
+refute "%files: no iptables-multiport action" grep -q 'iptables-multiport' "$BODY"
+check "%files: privileged helpers root 0755" grep -Eq '^%attr\(0755, root, root\) /usr/share/issabel/privileged/\*' <<<"$FILES"
+check "%install: units installed from setup/usr/lib/systemd/system" grep -q 'setup/usr/lib/systemd/system/\*' "$BODY"
+check "%install: libexec installed" grep -q 'setup/usr/libexec/\*' "$BODY"
+
+# --- setup scripts and helpers ---
+for f in checkFields compareVersion updateDatabase reloadIssabelconf; do
+    check "setup/$f removed (installer.php does it)" test ! -e "$REPO/setup/$f"
+done
+check "installer.php: php -l" php -l "$REPO/setup/installer.php"
+refute "installer.php: no shell functions" \
+    grep -Eq '(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen|proc_open)[[:space:]]*\(|`' "$REPO/setup/installer.php"
+for h in ssl_certbot manage_geoip_key anonymoussip setadminpwd; do
+    check "$h: php -l" php -l "$PRIV/$h"
+    refute "$h: no exec/system/shell_exec/passthru/popen/backticks" \
+        grep -Eq '(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen)[[:space:]]*\(|`' "$PRIV/$h"
+    check "$h: main guarded (testable, no side effects on include)" grep -q "realpath(\$_SERVER\['SCRIPT_FILENAME'\]) === __FILE__" "$PRIV/$h"
+done
+refute "ssl_certbot: no amportal" grep -q amportal "$PRIV/ssl_certbot"
+refute "ssl_certbot: no SSLCert path parsing" grep -q "SSLCert" "$PRIV/ssl_certbot"
+refute "anonymoussip: no /sbin/service" grep -q '/sbin/service' "$PRIV/anonymoussip"
+check "renewssl: bash -n" bash -n "$REPO/setup/etc/cron.daily/renewssl"
+check "renewssl: uses the ssl_certbot helper" grep -q '/usr/share/issabel/privileged/ssl_certbot renewcertificate' "$REPO/setup/etc/cron.daily/renewssl"
+
+echo
+if [ $fails -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
+echo "all checks passed"

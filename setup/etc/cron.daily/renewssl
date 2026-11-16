@@ -1,5 +1,8 @@
 #!/bin/bash
-if [ -f /etc/letsencrypt/values ];
-then
-    /usr/share/issabel/privileged/ssl_certbot renewcertificate >/dev/null
-fi
+# Daily Let's Encrypt renewal: "certbot renew" (a no-op until the certificate
+# is due) and refresh of /etc/asterisk/keys/asterisk.pem, through the root
+# helper (argv only). asterisk.pem and Asterisk are only touched when the
+# certificate changed.
+[ -f /etc/letsencrypt/values ] || exit 0
+[ -x /usr/bin/certbot ] || exit 0
+exec /usr/share/issabel/privileged/ssl_certbot renewcertificate >/dev/null

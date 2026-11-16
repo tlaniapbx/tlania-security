@@ -1,45 +1,275 @@
-#!/bin/bash
-#  +----------------------------------------------------------------------+
-#  | Issabel version 4                                                    |
-#  | http://www.issabel.org                                               |
-#  +----------------------------------------------------------------------+
-#  | Copyright (c) 2020 Issabel Foundation                                |
-#  +----------------------------------------------------------------------+
-#  | The contents of this file are subject to the General Public License  |
-#  | (GPL) Version 2 (the "License"); you may not use this file except in |
-#  | compliance with the License. You may obtain a copy of the License at |
-#  | http://www.opensource.org/licenses/gpl-license.php                   |
-#  |                                                                      |
-#  | Software distributed under the License is distributed on an "AS IS"  |
-#  | basis, WITHOUT WARRANTY OF ANY KIND, either express or implied. See  |
-#  | the License for the specific language governing rights and           |
-#  | limitations under the License.                                       |
-#  +----------------------------------------------------------------------+
-#  | The Initial Developer of the Original Code is German Venturino       |
-#  +----------------------------------------------------------------------+
+#!/usr/bin/php
+<?php
+/*
+  +----------------------------------------------------------------------+
+  | Issabel version 4                                                    |
+  | http://www.issabel.org                                               |
+  +----------------------------------------------------------------------+
+  | Copyright (c) 2020 Issabel Foundation                                |
+  +----------------------------------------------------------------------+
+  | The contents of this file are subject to the General Public License  |
+  | (GPL) Version 2 (the "License"); you may not use this file except in |
+  | compliance with the License. You may obtain a copy of the License at |
+  | http://www.opensource.org/licenses/gpl-license.php                   |
+  |                                                                      |
+  | Software distributed under the License is distributed on an "AS IS"  |
+  | basis, WITHOUT WARRANTY OF ANY KIND, either express or implied. See  |
+  | the License for the specific language governing rights and           |
+  | limitations under the License.                                       |
+  +----------------------------------------------------------------------+
+  | The Initial Developer of the Original Code is German Venturino       |
+  +----------------------------------------------------------------------+
+*/
 
-# $1=save/get $2 key
+/*
+ * Privileged helper: MaxMind license key and GeoLite2 country data.
+ *
+ *  save KEY     validate KEY and store it in /etc/geoip_key.conf (root 0600)
+ *  get          print the stored key (nothing when there is none)
+ *  download     download GeoLite2-Country-CSV with the stored key and install
+ *               the Locations-en and Blocks-IPv4/IPv6 CSV files in
+ *               /usr/share/GeoIP/GeoLite2-Country-CSV (read by fwconfig)
+ *
+ * No shell: curl and unzip run with argv arrays. The key reaches curl through
+ * its configuration on stdin, not its command line. The archive is only read
+ * through "unzip -Z1" (member list) and "unzip -p" (member content), so no
+ * member path is ever created on disk.
+ */
 
-function save_key {
-#$1 key
-  echo "LICENSE_KEY=$1" | tr -d " " > /etc/geoip_key.conf
-  exit 0
+define('GEOIP_KEY_RE', '/^[A-Za-z0-9_]{16,64}$/D');
+define('GEOIP_MAX_ZIP', 64 * 1024 * 1024);
+define('GEOIP_MAX_CSV', 128 * 1024 * 1024);
+
+// Paths of external programs and files. Overridable only by code that
+// includes this file (the test suite); never from the command line.
+function gk_path($key)
+{
+    static $defaults = array(
+        'key_conf' => '/etc/geoip_key.conf',
+        'csv_dir'  => '/usr/share/GeoIP/GeoLite2-Country-CSV',
+        'curl'     => '/usr/bin/curl',
+        'unzip'    => '/usr/bin/unzip',
+        'url'      => 'https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country-CSV&suffix=zip&license_key=',
+    );
+    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
+        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    return $defaults[$key];
 }
 
-function get_key {
-  THE_KEY=$(cat /etc/geoip_key.conf | grep LICENSE_KEY | cut -d"=" -f2)
-  echo $THE_KEY
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(gk_main($argv));
 }
 
-case $1 in
-     save)
-        save_key $2
-     ;;
-     get)
-        get_key
-     ;;
-     *)
-        echo "USAGE: $(basename $0) save your_key_here or $(basename $0) get"
-        exit 1
-     ;;
-  esac
+function gk_main(array $argv)
+{
+    $verb = isset($argv[1]) ? $argv[1] : '';
+    if ($verb === 'save' && count($argv) == 3) return gk_save($argv[2]);
+    if ($verb === 'get' && count($argv) == 2) return gk_get();
+    if ($verb === 'download' && count($argv) == 2) return gk_download();
+    fwrite(STDERR, "USAGE: manage_geoip_key save your_key_here | get | download\n");
+    return 1;
+}
+
+function gk_valid_key($s)
+{
+    if (!is_string($s)) return NULL;
+    $s = trim($s);
+    return preg_match(GEOIP_KEY_RE, $s) ? $s : NULL;
+}
+
+function gk_save($key)
+{
+    $key = gk_valid_key($key);
+    if (is_null($key)) {
+        fwrite(STDERR, "ERR: invalid license key\n");
+        return 1;
+    }
+    return gk_replace_file(gk_path('key_conf'), "LICENSE_KEY=$key\n", 0600) ? 0 : 1;
+}
+
+/** The stored key, validated again; NULL when absent or invalid. */
+function gk_read_key()
+{
+    $content = @file_get_contents(gk_path('key_conf'));
+    if ($content === FALSE) return NULL;
+    if (!preg_match('/^LICENSE_KEY=(\S*)$/m', $content, $regs)) return NULL;
+    return gk_valid_key($regs[1]);
+}
+
+function gk_get()
+{
+    $key = gk_read_key();
+    if (!is_null($key)) echo "$key\n";
+    return 0;
+}
+
+/**
+ * Exclusive temporary file in the same directory created with the final
+ * mode, renamed over the target (a symlink there is replaced, not followed).
+ */
+function gk_replace_file($path, $content, $mode)
+{
+    $tmp = NULL;
+    $fh = FALSE;
+    $oldmask = umask(0777 & ~$mode);
+    for ($i = 0; $i < 10 && is_null($tmp); $i++) {
+        $cand = dirname($path).'/.'.basename($path).'.tmp'.bin2hex(random_bytes(6));
+        $fh = @fopen($cand, 'x');
+        if ($fh !== FALSE) $tmp = $cand;
+    }
+    umask($oldmask);
+    if (is_null($tmp)) {
+        fwrite(STDERR, "ERR: cannot create a temporary file for $path\n");
+        return FALSE;
+    }
+    $ok = (fwrite($fh, $content) === strlen($content)) && fflush($fh);
+    fclose($fh);
+    if ($ok) $ok = rename($tmp, $path);
+    if (!$ok) {
+        @unlink($tmp);
+        fwrite(STDERR, "ERR: failed to write $path\n");
+    }
+    return $ok;
+}
+
+/** Run argv (no shell) with $stdin; returns array(rc, stdout, stderr). */
+function gk_run(array $argv, $stdin = '')
+{
+    $pipes = NULL;
+    $proc = proc_open($argv, array(
+        0 => array('pipe', 'r'),
+        1 => array('pipe', 'w'),
+        2 => array('pipe', 'w'),
+    ), $pipes);
+    if (!is_resource($proc)) return array(127, '', "cannot run {$argv[0]}\n");
+    fwrite($pipes[0], $stdin);
+    fclose($pipes[0]);
+    stream_set_blocking($pipes[2], FALSE);
+    $out = '';
+    $err = '';
+    while (!feof($pipes[1])) {
+        $chunk = fread($pipes[1], 65536);
+        if ($chunk === FALSE) break;
+        $out .= $chunk;
+        $err .= (string)stream_get_contents($pipes[2]);
+        if (strlen($out) > GEOIP_MAX_CSV) break;
+    }
+    stream_set_blocking($pipes[2], TRUE);
+    $err .= (string)stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $rc = proc_close($proc);
+    if (strlen($out) > GEOIP_MAX_CSV) return array(1, '', "output too large\n");
+    return array($rc, $out, $err);
+}
+
+function gk_rrmdir($d)
+{
+    if (!is_dir($d) || is_link($d)) return;
+    foreach (scandir($d) as $f) {
+        if ($f == '.' || $f == '..') continue;
+        $p = "$d/$f";
+        (is_dir($p) && !is_link($p)) ? gk_rrmdir($p) : unlink($p);
+    }
+    rmdir($d);
+}
+
+function gk_download()
+{
+    $key = gk_read_key();
+    if (is_null($key)) {
+        fwrite(STDERR, "ERR: no valid license key stored (use: manage_geoip_key save KEY)\n");
+        return 1;
+    }
+    foreach (array('curl', 'unzip') as $prog) {
+        if (!is_executable(gk_path($prog))) {
+            fwrite(STDERR, "ERR: ".gk_path($prog)." is not installed\n");
+            return 1;
+        }
+    }
+    $target = gk_path('csv_dir');
+    $parent = dirname($target);
+    if (!is_dir($parent) && !@mkdir($parent, 0755, TRUE)) {
+        fwrite(STDERR, "ERR: cannot create $parent\n");
+        return 1;
+    }
+    // Private (0700) work directory next to the target, never in /tmp.
+    $work = $parent.'/.geolite2-'.bin2hex(random_bytes(6));
+    if (!@mkdir($work, 0700)) {
+        fwrite(STDERR, "ERR: cannot create $work\n");
+        return 1;
+    }
+    $rc = gk_download_into($key, $work, $target);
+    gk_rrmdir($work);
+    return $rc;
+}
+
+function gk_download_into($key, $work, $target)
+{
+    $zip = "$work/GeoLite2-Country-CSV.zip";
+    $config = 'url = "'.gk_path('url').$key."\"\n";
+    list($rc, , $err) = gk_run(array(gk_path('curl'),
+        '--silent', '--show-error', '--fail', '--location',
+        '--proto', '=https', '--proto-redir', '=https',
+        '--max-filesize', (string)GEOIP_MAX_ZIP, '--max-time', '600',
+        '--output', $zip, '--config', '-'), $config);
+    if ($rc != 0 || !is_file($zip)) {
+        // curl prints the URL on some errors: never echo the key back
+        fwrite(STDERR, "ERR: download failed (curl exit $rc): ".str_replace($key, '***', trim($err))."\n");
+        return 1;
+    }
+    if (filesize($zip) > GEOIP_MAX_ZIP) {
+        fwrite(STDERR, "ERR: downloaded archive is too large\n");
+        return 1;
+    }
+
+    list($rc, $list) = gk_run(array(gk_path('unzip'), '-Z1', $zip));
+    if ($rc != 0) {
+        fwrite(STDERR, "ERR: downloaded file is not a zip archive\n");
+        return 1;
+    }
+    $wanted = array(
+        'GeoLite2-Country-Locations-en.csv' => 'geoname_id,locale_code,continent_code,',
+        'GeoLite2-Country-Blocks-IPv4.csv'  => 'network,geoname_id,',
+        'GeoLite2-Country-Blocks-IPv6.csv'  => 'network,geoname_id,',
+    );
+    $members = array();
+    foreach (explode("\n", trim($list)) as $m) {
+        if (preg_match('/^GeoLite2-Country-CSV_[0-9]{8}\/(GeoLite2-Country-[A-Za-z0-9-]+\.csv)$/D', $m, $regs) &&
+            isset($wanted[$regs[1]])) {
+            $members[$regs[1]] = $m;
+        }
+    }
+    if (count($members) != count($wanted)) {
+        fwrite(STDERR, "ERR: the archive does not contain the GeoLite2 country CSV files\n");
+        return 1;
+    }
+
+    $new = "$work/GeoLite2-Country-CSV";
+    mkdir($new, 0755);
+    foreach ($wanted as $name => $header) {
+        list($rc, $csv) = gk_run(array(gk_path('unzip'), '-p', $zip, $members[$name]));
+        if ($rc != 0 || strncmp($csv, $header, strlen($header)) != 0) {
+            fwrite(STDERR, "ERR: $name is missing or has an unexpected format\n");
+            return 1;
+        }
+        if (!gk_replace_file("$new/$name", $csv, 0644)) return 1;
+    }
+
+    // Swap the directory in: old -> .old, new -> target, drop .old.
+    chmod($new, 0755);
+    $old = "$work/old";
+    if (file_exists($target) || is_link($target)) {
+        if (!rename($target, $old)) {
+            fwrite(STDERR, "ERR: cannot replace $target\n");
+            return 1;
+        }
+    }
+    if (!rename($new, $target)) {
+        if (file_exists($old)) rename($old, $target);
+        fwrite(STDERR, "ERR: cannot install $target\n");
+        return 1;
+    }
+    echo "GeoLite2 country data installed in $target\n";
+    return 0;
+}

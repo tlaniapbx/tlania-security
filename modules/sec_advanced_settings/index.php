@@ -80,6 +80,9 @@ function viewFormAdvancedSecuritySettings($smarty, $module_name, $local_template
     $smarty->assign("subtittle2", _tr("Change Password"));
     $smarty->assign("value_ipbx_frontend", $value_ipbx_frontend);
     $smarty->assign("value_anonymous_sip", $value_anonymous_sip);
+    // chan_sip allowguest: not applicable on PJSIP-only systems (Asterisk 21+)
+    $smarty->assign("anonymous_sip_applicable", paloSantoAdvancedSecuritySettings::isAnonymousSIPApplicable());
+    $smarty->assign("anonymous_sip_na", _tr("Not applicable (PJSIP only, chan_sip is not installed)"));
     $smarty->assign("icon", "modules/".$module_name."/images/security_advanced_settings.png");
 
     $htmlForm = $oForm->fetchForm("$local_templates_dir/form.tpl",_tr("Advanced Security Settings"), $_POST);
@@ -124,7 +127,10 @@ function updateStatusAnonymousSIP($arrConf)
         $word = "enabled";
     else
         $word = "disabled";
-    if($result){
+    if (!paloSantoAdvancedSecuritySettings::isAnonymousSIPApplicable()) {
+        $arrData['message_title'] = _tr("Error").":<br/>";
+        $arrData['message']       = _tr("Not applicable (PJSIP only, chan_sip is not installed)");
+    } elseif($result){
         $arrData['message_title'] = _tr("Information").":<br/>";
         $arrData['message']       = _tr("Anonymous SIP calls are now $word.");
     } else {
@@ -197,7 +203,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
 	}else{
 	    $smarty->assign("mb_title", _tr("Error").":");
 	    $messageChangePassword = "<br/>"._tr("Password has not been updated.");
-	    if(is_array($resultChangePass['arrUpdateFiles']) && count($resultChangePass['arrUpdateFiles']) > 0){
+	    if(is_array($resultChangePass) && isset($resultChangePass['arrUpdateFiles']) && count($resultChangePass['arrUpdateFiles']) > 0){
 		$messageChangePassword.= _tr(" But the following files have been modified: ");
 		foreach($resultChangePass['arrUpdateFiles'] as $updateFile ){
 		    $messageChangePassword.= $updateFile." ,";

@@ -22,7 +22,7 @@
 		</tr>
         <tr class="letra12">
             <td align="left" ><b>{$status_anonymous_sip.LABEL}:</b></td>
-            <td align="left" ><input type="hidden" name="oldstatus_anonymous_sip" id="oldstatus_anonymous_sip" value="{if $value_anonymous_sip}1{else}0{/if}" /><input type="checkbox" name="status_anonymous_sip" id="status_anonymous_sip" {if $value_anonymous_sip}checked="checked"{/if} /></td>
+            <td align="left" >{if $anonymous_sip_applicable}<input type="hidden" name="oldstatus_anonymous_sip" id="oldstatus_anonymous_sip" value="{if $value_anonymous_sip}1{else}0{/if}" /><input type="checkbox" name="status_anonymous_sip" id="status_anonymous_sip" {if $value_anonymous_sip}checked="checked"{/if} />{else}{$anonymous_sip_na}{/if}</td>
         </tr>
 	    </table>
 	</td>
