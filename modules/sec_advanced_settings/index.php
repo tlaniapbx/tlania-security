@@ -185,7 +185,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
 	    $strErrorMsg .= $msgValidationPassword;
 	  }else{
 	    $strErrorMsg = "<b>"._tr("The following field contain errors").":</b><br/>";
-	    $strErrorMsg = $msgValidationConfirPassword;
+	    $strErrorMsg .= $msgValidationConfirPassword;
 	  }
 	}
         $smarty->assign("mb_message", $strErrorMsg);
@@ -217,7 +217,8 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
 }
 
 function validatePassword($ipbx_password){
-    $patron = '/^[a-zA-Z0-9-@=_!<> .|&]+$/';
+    $patron = '/^[a-zA-Z0-9-@=_!<> .|&]+$/D';
+    $ipbx_password = (string)$ipbx_password;
     $result = preg_match($patron, $ipbx_password);
     if(trim($ipbx_password) != '' && $result)
 	return true;

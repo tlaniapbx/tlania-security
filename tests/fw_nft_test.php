@@ -234,6 +234,9 @@ foreach (array('1.2.3.4; id', '1.2.3.4/33', '1.2.3.4/255.0.255.0', '999.1.1.1', 
         'fe80::1%eth0', '2001:db8::/129', '1.2.3.4/24/1', '$(id)', '') as $bad) {
     check(is_null(fw_parse_addr($bad)), 'address rejected: '.json_encode($bad));
 }
+check(fw_addr_field('0.0.0.0/0') === NULL && fw_addr_field('') === NULL && fw_addr_field('0.0.0.0/0.0.0.0') === NULL,
+    '0.0.0.0/0 and empty are family-neutral (the GUI stores 0.0.0.0/0 for a blank address)');
+check(fw_addr_field('::/0') === array(6, NULL) && fw_addr_field('::0/0') === array(6, NULL), '::/0 means any IPv6 address only');
 check(fw_parse_port('5004:5082') === '5004-5082' && fw_parse_port('80') === '80', 'port and range');
 check(is_null(fw_parse_port('0')) && is_null(fw_parse_port('70000')) && is_null(fw_parse_port('9:3'))
     && is_null(fw_parse_port('80,443')) && is_null(fw_parse_port('80;x')), 'invalid ports rejected');
@@ -262,6 +265,32 @@ check(strpos($err, 'whitelist entry skipped') !== FALSE, 'invalid whitelist entr
 check(count($l) == 1 && strpos($l[0]['file'], 'bad') === FALSE, 'invalid whitelist entry not emitted');
 $c = calls();
 check(isset($c[0]['argv']) && $c[0]['argv'] === array('systemctl', 'is-active', '--quiet', 'firewalld.service'), 'firewalld state checked first');
+
+// Input base chain order (D2 amended, L4): bans cut established flows, so the
+// whitelist and fail2ban sets come before the conntrack accept.
+function input_chain($text)
+{
+    $r = array();
+    foreach (explode("\n", $text) as $line) if (strpos($line, 'add rule inet issabel input ') === 0) $r[] = substr($line, 28);
+    return $r;
+}
+$INPUT_ORDER = array(
+    'ip saddr @whitelist_v4 accept',
+    'ip6 saddr @whitelist_v6 accept',
+    'ip saddr @f2b_v4 drop',
+    'ip6 saddr @f2b_v6 drop',
+    'ct state established,related accept',
+    'iif "lo" accept',
+    'icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept',
+    'ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept',
+    'jump geoip',
+    'jump issabel_input',
+);
+check(count($l) == 1 && input_chain($l[0]['file']) === $INPUT_ORDER,
+    'input chain: whitelist -> f2b drop -> established/related -> lo -> ICMPv6 ND -> DHCPv6 -> geoip -> issabel_input');
+if (count($l) == 1 && input_chain($l[0]['file']) !== $INPUT_ORDER) echo implode("\n", input_chain($l[0]['file']))."\n";
+check(count($l) == 1 && strpos($l[0]['file'], "add rule inet issabel input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept\n") !== FALSE,
+    'DHCPv6 replies (fe80::/10 udp 547 -> 546) accepted in the base input chain');
 
 // ========================================================= f2b sets never touched
 echo "--- fail2ban sets survive every ruleset\n";
@@ -354,11 +383,25 @@ $GLOBALS['ISSABEL_PRIV_PATHS']['iptables_db'] = "$tmp/iptables.db";
 
 // ================================================================ firewalld
 echo "--- firewalld refusal\n";
+// firewalld running: the Issabel rules are not loaded, but the f2b-only table
+// (own table inet issabel, works alongside firewalld) is, so fail2ban bans
+// still apply. --load exits 1 (rules not loaded), --boot exits 0 (warning).
 fixtures(array('systemctl is-active --quiet firewalld.service' => array('rc' => 0)));
 list($rc, $out, $err) = run(array('--load'));
-check($rc === 1 && count(loaded()) == 0 && strpos($err, 'firewalld is active') !== FALSE, '--load refuses while firewalld is active');
+$l = loaded();
+check($rc === 1 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE
+    && strpos($l[0]['file'], "add rule inet issabel input ip saddr @f2b_v4 drop\n") !== FALSE
+    && strpos($err, 'firewalld is active') !== FALSE && strpos($err, 'Issabel firewall rules are not loaded') !== FALSE,
+    '--load with firewalld active installs the f2b-only table, reports the rules are not loaded, exits 1');
 list($rc, $out, $err) = run(array('--boot'));
-check($rc === 1 && count(loaded()) == 0, '--boot refuses while firewalld is active');
+$l = loaded();
+check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE
+    && strpos($l[0]['file'], "add rule inet issabel input ip6 saddr @f2b_v6 drop\n") !== FALSE
+    && strpos($err, 'Issabel firewall rules are not loaded') !== FALSE,
+    '--boot with firewalld active installs the f2b-only table with a warning, exits 0');
+fixtures(array('systemctl is-active --quiet firewalld.service' => array('rc' => 0), 'nft -f FILE' => array('rc' => 1)));
+list($rc, $out, $err) = run(array('--boot'));
+check($rc === 1, '--boot with firewalld active fails when even the f2b-only table cannot be loaded');
 
 // ======================================================= IPv6 rows / invalid rows
 echo "--- rule translation\n";
@@ -387,6 +430,13 @@ $rows = array(
     array('INPUT', 'ANY', '', '10.0.0.1', '2001:db8::1', 'ALL', '', '', 'ACCEPT', ''),
     array('OUTPUT', 'eth0', '', '', '', 'ALL', '', '', 'ACCEPT', ''),
     array('INPUT', 'ANY', '', '1.2.3.4', '', 'ICMPV6', '', '', 'ACCEPT', ''),
+    array('INPUT', 'ANY', '', '::/0', '10.0.0.1', 'ALL', '', '', 'ACCEPT', ''),           // IPv6-any with an IPv4 address
+    // valid again: family rules (0.0.0.0/0 neutral = GUI "any", ::/0 IPv6 only)
+    array('INPUT', 'ANY', '', '::/0', '0.0.0.0/0', 'ALL', '', '', 'DROP', ''),
+    array('INPUT', 'ANY', '', '::/0', '', 'ICMP', '', '', 'ACCEPT', ''),
+    array('INPUT', 'ANY', '', '0.0.0.0/0', '0.0.0.0/0', 'UDP', '', '11', 'ACCEPT', ''),
+    array('INPUT', 'ANY', '', '0.0.0.0/0', '192.0.2.1', 'ALL', '', '', 'DROP', ''),
+    array('INPUT', 'ANY', '', '::/0', '2001:db8::9', 'ALL', '', '', 'DROP', ''),
 );
 foreach ($rows as $i => $r) {
     $ins->execute(array($r[0], $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $r[7], $r[8], $i + 1, $r[9]));
@@ -403,14 +453,19 @@ $want = array(
     'add rule inet issabel issabel_input ip6 saddr 2001:db8::5 meta l4proto ipv6-icmp accept',
     'add rule inet issabel issabel_input meta l4proto { icmp, ipv6-icmp } accept',
     'add rule inet issabel issabel_input ct state new accept',
+    'add rule inet issabel issabel_input meta nfproto ipv6 drop',
+    'add rule inet issabel issabel_input meta nfproto ipv6 meta l4proto ipv6-icmp accept',
+    'add rule inet issabel issabel_input udp dport 5004-5082 accept',
+    'add rule inet issabel issabel_input ip daddr 192.0.2.1 drop',
+    'add rule inet issabel issabel_input ip6 daddr 2001:db8::9 drop',
     'add rule inet issabel issabel_forward iifname "eth1" oifname "eth2" reject',
     'add rule inet issabel issabel_output oifname "eth0" ip daddr 198.51.100.1 drop',
 );
 $got = array();
 foreach (explode("\n", $text) as $line) if (preg_match('/^add rule inet issabel issabel_/', $line)) $got[] = $line;
-check($rc === 0 && $got === $want, 'valid rows translated in rule_order (IPv4, IPv6, family-neutral), invalid rows not emitted');
+check($rc === 0 && $got === $want, 'valid rows translated in rule_order (IPv4, IPv6, family-neutral, ::/0 IPv6 only), invalid rows not emitted');
 if ($got !== $want) echo implode("\n", $got)."\n";
-check(substr_count($err, 'rule skipped') == 11, 'each invalid row reported (11)');
+check(substr_count($err, 'rule skipped') == 12, 'each invalid row reported (12)');
 check(strpos($err, 'filter id') !== FALSE && strpos($err, 'flush ruleset') === FALSE, 'reports name the row, not its raw content');
 check(strpos($text, '5.5.5.5') === FALSE, 'deactivated rows are not emitted');
 check(preg_match_all('/flush ruleset|LOG|XYZ|999|BOGUS/', $text) === 0, 'no invalid value reaches the ruleset');
@@ -670,7 +725,8 @@ if (!$canNs) {
         ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','GEOIP','DROP',100001,1,'CN','EU'),
         ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','GEOIP','ACCEPT',100002,1,'US','')");
     $db->exec("INSERT INTO filter (traffic, eth_in, eth_out, ip_source, ip_destiny, protocol, sport, dport, target, rule_order, activated) VALUES
-        ('INPUT','lo','','2001:db8::/32','','TCP','ANY','5','ACCEPT',0,1)");
+        ('INPUT','lo','','2001:db8::/32','','TCP','ANY','5','ACCEPT',0,1),
+        ('INPUT','ANY','','::/0','0.0.0.0/0','ICMP','','','ACCEPT',0,1)");
     unset($db);
     $h = "$tmp/harness.php";
     file_put_contents($h, '<?php

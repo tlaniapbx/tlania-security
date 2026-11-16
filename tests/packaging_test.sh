@@ -28,12 +28,13 @@ REQ='^Requires(\([a-z,]+\))?:[[:space:]]*'
 for pkg in iptables iptables-services ipset-service ipset xtables-addons net-tools; do
     refute "spec: no dependency on $pkg" grep -Eq "^(Requires|Recommends)(\([a-z,]+\))?:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
 done
-for pkg in nftables fail2ban-server fail2ban-sendmail certbot python3-certbot-apache issabel-reports util-linux php-cli php-pdo; do
+for pkg in nftables fail2ban-server fail2ban-sendmail issabel-reports util-linux php-cli php-pdo; do
     check "spec: Requires $pkg" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
 done
 check "spec: Requires issabel-framework >= 5.0.0-6" grep -Eq "${REQ}issabel-framework >= 5\.0\.0-6" "$BODY"
 check "spec: Requires issabel-pbx >= 5.0.0-6" grep -Eq "${REQ}issabel-pbx >= 5\.0\.0-6" "$BODY"
-for pkg in issabel-portknock php-pecl-geoip; do
+# certbot: uninstallable on AlmaLinux 10.2 today (EPEL pyOpenSSL needs cryptography >= 49)
+for pkg in issabel-portknock php-pecl-geoip certbot python3-certbot-apache; do
     refute "spec: $pkg is not a hard Requires" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
     check "spec: $pkg is Recommends" grep -Eq "^Recommends:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
 done
@@ -59,6 +60,13 @@ check "spec: issabel-menumerge in %post" grep -q 'issabel-menumerge' <<<"$POST"
 check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POST"
 check "spec: enables issabel-firewall.service" grep -q 'systemctl enable issabel-firewall.service' <<<"$POST"
 refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
+PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
+check "spec: Release 3" grep -Eq '^Release:[[:space:]]*3$' "$SPEC"
+check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
+check "spec: %preun deletes table inet issabel on erase, after disabling the units" \
+    awk '/^if \[ \$1 -eq 0 \]/{e=1} e && /disable issabel-firewall/{d=1} e && d && /nft delete table inet issabel/{ok=1} /^fi$/{e=0} END{exit !ok}' <<<"$PREUN"
+refute "spec: %preun never deletes the table on upgrade" \
+    awk '/^if \[ \$1 -eq 0 \]/{e=1} /^fi$/{e=0} !e && /nft delete table/{bad=1} END{exit !bad}' <<<"$PREUN"
 check "spec: %pre queryformat escaped" grep -q "queryformat='%%{VERSION}-%%{RELEASE}'" "$BODY"
 refute "spec: no unescaped queryformat" grep -q "queryformat='%{VERSION}" "$BODY"
 refute "spec: no ssl_certbot output chown -R of the keys" grep -q '/etc/asterisk/keys -R' "$BODY"

@@ -2,8 +2,9 @@
 # /var/www/db/iptables.db at boot. With the firewall disabled in the web
 # interface only the fail2ban drop path is installed. Stopping the unit
 # leaves the rules in place; use the web interface (fwconfig --flush) to
-# disable the firewall. Not compatible with firewalld (fwconfig refuses to
-# load while it is active).
+# disable the firewall. While firewalld is active only the fail2ban drop
+# path is installed (the Issabel rules are not loaded) and a warning is
+# logged.
 [Unit]
 Description=Issabel firewall (nftables table inet issabel)
 DefaultDependencies=no

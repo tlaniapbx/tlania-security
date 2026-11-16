@@ -1,3 +1,9 @@
+{if $CERTBOT_NOTICE ne ''}
+<br/>
+<div class="alert alert-danger">
+{$CERTBOT_NOTICE}
+</div>
+{/if}
 {if $NO_HOSTNAME_NOTICE ne ''}
 <br/>
 <div class="alert alert-danger">

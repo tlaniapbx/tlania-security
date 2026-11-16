@@ -3,6 +3,9 @@ Description=Issabel port knocking listeners (udp-portknock)
 Documentation=file:///usr/src/portknock-client-sample
 After=network-online.target issabel-firewall.service
 Wants=network-online.target
+# udp-portknock comes from issabel-portknock (only Recommends): without it the
+# unit is skipped instead of failing (no degraded system)
+ConditionFileIsExecutable=/usr/sbin/udp-portknock
 
 [Service]
 # One udp-portknock per interface of iptables.db (portknock_eth). The

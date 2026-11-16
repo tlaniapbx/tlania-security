@@ -21,13 +21,14 @@ flush set inet issabel whitelist_v4
 flush set inet issabel whitelist_v6
 add element inet issabel whitelist_v4 { 203.0.113.5, 198.51.100.0/24 }
 add element inet issabel whitelist_v6 { 2001:db8:1::/48 }
-add rule inet issabel input ct state established,related accept
-add rule inet issabel input iif "lo" accept
-add rule inet issabel input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept
 add rule inet issabel input ip saddr @whitelist_v4 accept
 add rule inet issabel input ip6 saddr @whitelist_v6 accept
 add rule inet issabel input ip saddr @f2b_v4 drop
 add rule inet issabel input ip6 saddr @f2b_v6 drop
+add rule inet issabel input ct state established,related accept
+add rule inet issabel input iif "lo" accept
+add rule inet issabel input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept
+add rule inet issabel input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
 add rule inet issabel input jump geoip
 add rule inet issabel input jump issabel_input
 add rule inet issabel forward jump issabel_forward

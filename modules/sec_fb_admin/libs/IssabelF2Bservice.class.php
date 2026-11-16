@@ -24,6 +24,9 @@ class IssabelF2BService {
     // Jail groups of the jails table; fb_client maps them to fail2ban jails
     static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus');
 
+    // Default whitelist of every jail, as in /etc/fail2ban/jail.d/issabel.conf
+    const DEFAULT_IGNOREIP = '127.0.0.1 ::1';
+
     /**
      * Constructor of the class, receives as a parameter the database, which is stored in the class variable $_DB
      *  .
@@ -63,7 +66,7 @@ class IssabelF2BService {
                 return false;
             }
             foreach (self::$jailGroups as $jail) {
-                $query = "INSERT INTO jails (name,maxretry,bantime,ignoreip,enabled) VALUES (?,5,12,'127.0.0.1',1)";
+                $query = "INSERT INTO jails (name,maxretry,bantime,ignoreip,enabled) VALUES (?,5,12,'".self::DEFAULT_IGNOREIP."',1)";
                 $result = $this->_DB->genQuery($query, array($jail));
             }
         }
@@ -199,7 +202,7 @@ class IssabelF2BService {
             if (!is_null($id) && (string)$datos['id'] !== (string)$id) continue;
             if (!in_array($datos['name'], self::$jailGroups, TRUE)) continue;
             $ignoreip = self::normalizeIgnoreIp($datos['ignoreip']);
-            if (is_null($ignoreip)) $ignoreip = '127.0.0.1';
+            if (is_null($ignoreip)) $ignoreip = self::DEFAULT_IGNOREIP;
             $args = array('setjail', $datos['name'],
                 '--enabled='.(($datos['enabled'] == '1') ? '1' : '0'),
                 '--maxretry='.(int)$datos['maxretry'],

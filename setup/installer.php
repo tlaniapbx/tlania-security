@@ -116,7 +116,7 @@ function setupIptablesDB($path)
             'maxretry integer, bantime integer, ignoreip text, enabled integer)');
         $st = $db->prepare('INSERT INTO jails (name, maxretry, bantime, ignoreip, enabled) VALUES (?, ?, ?, ?, ?)');
         foreach (array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus') as $jail) {
-            $st->execute(array($jail, 5, 12, '127.0.0.1', 1));
+            $st->execute(array($jail, 5, 12, '127.0.0.1 ::1', 1));   // as in jail.d/issabel.conf
         }
         $db->commit();
     }

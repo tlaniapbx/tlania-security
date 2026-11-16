@@ -38,12 +38,23 @@
       chain input/forward/output        (base, filter, policy accept)
       chain issabel_input/_forward/_output, geoip
 
-    input: ct established,related accept -> iif lo accept -> ICMPv6
-           neighbour discovery accept -> @whitelist accept -> @f2b drop ->
-           jump geoip -> jump issabel_input (iptables.db rules)
+    input: @whitelist accept -> @f2b drop -> ct established,related accept
+           -> iif lo accept -> ICMPv6 neighbour discovery accept -> DHCPv6
+           replies accept -> jump geoip -> jump issabel_input (iptables.db
+           rules). The bans come before the conntrack accept so that a ban
+           also cuts the flows already established by the banned address.
 
   With the firewall disabled (--flush, or tmp_execute.first_time = 1) the
-  table keeps only the f2b drop rules so fail2ban keeps working.
+  table keeps only the f2b drop rules so fail2ban keeps working. The same
+  f2b-only table is installed by --load/--boot while firewalld is running
+  (firewalld keeps its own table; the Issabel rules are not loaded then):
+  --load exits 1, --boot exits 0 with a warning.
+
+  Address families of a rule: an empty address, "ANY" and 0.0.0.0/0 mean
+  "anywhere" for both families (the web interface stores 0.0.0.0/0 for a
+  blank address, and the default rows use it); ::/0 means any IPv6 address
+  only. A specific IPv4 (IPv6) address on either side makes the rule IPv4
+  (IPv6) only; mixing families in one rule is rejected.
 
   Every value coming from the database or argv goes through an allowlist;
   a database row that fails validation is skipped and reported, never
@@ -262,16 +273,19 @@ function fw_bin_last($bin, $len)
 }
 
 /**
- * Address column of a rule. Returns NULL for "anywhere" (empty, 0.0.0.0/0
- * or ::/0: applies to IPv4 and IPv6), array(family, text) for an address,
- * FALSE when invalid.
+ * Address column of a rule. Returns NULL for "anywhere" in both families
+ * (empty, ANY or 0.0.0.0/0: the web interface stores 0.0.0.0/0 for a blank
+ * address), array(6, NULL) for ::/0 (any IPv6 address only), array(family,
+ * text) for an address, FALSE when invalid.
  */
 function fw_addr_field($v)
 {
     $v = is_null($v) ? '' : trim((string)$v);
-    if ($v === '' || $v === '0.0.0.0/0' || $v === '::/0' || strtoupper($v) === 'ANY') return NULL;
+    if ($v === '' || strtoupper($v) === 'ANY') return NULL;
     $a = fw_parse_addr($v);
-    return is_null($a) ? FALSE : $a;
+    if (is_null($a)) return FALSE;
+    if (substr($a[1], -2) === '/0') return ($a[0] == 4) ? NULL : array(6, NULL);
+    return $a;
 }
 
 // Interface name or '' for any; FALSE when invalid.
@@ -620,8 +634,11 @@ function fw_rule_matches(array $r, $traffic)
         if (!is_null($family) && $family != $dst[0]) return 'source and destination address families differ';
         $family = $dst[0];
     }
-    if (is_array($src)) $parts[] = ($src[0] == 4 ? 'ip' : 'ip6').' saddr '.$src[1];
-    if (is_array($dst)) $parts[] = ($dst[0] == 4 ? 'ip' : 'ip6').' daddr '.$dst[1];
+    if (is_array($src) && !is_null($src[1])) $parts[] = ($src[0] == 4 ? 'ip' : 'ip6').' saddr '.$src[1];
+    if (is_array($dst) && !is_null($dst[1])) $parts[] = ($dst[0] == 4 ? 'ip' : 'ip6').' daddr '.$dst[1];
+    // ::/0 without a specific address: restrict the rule to IPv6
+    $specific = (is_array($src) && !is_null($src[1])) || (is_array($dst) && !is_null($dst[1]));
+    if ($family === 6 && !$specific) $parts[] = 'meta nfproto ipv6';
     return array($parts, $family);
 }
 
@@ -877,13 +894,15 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
     }
     $l = array_merge($l, $geoLines);
 
-    $l[] = "add rule $t input ct state established,related accept";
-    $l[] = "add rule $t input iif \"lo\" accept";
-    $l[] = "add rule $t input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept";
+    // Bans before the conntrack accept: a ban cuts established flows too
     $l[] = "add rule $t input ip saddr @whitelist_v4 accept";
     $l[] = "add rule $t input ip6 saddr @whitelist_v6 accept";
     $l[] = "add rule $t input ip saddr @f2b_v4 drop";
     $l[] = "add rule $t input ip6 saddr @f2b_v6 drop";
+    $l[] = "add rule $t input ct state established,related accept";
+    $l[] = "add rule $t input iif \"lo\" accept";
+    $l[] = "add rule $t input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept";
+    $l[] = "add rule $t input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept";   // DHCPv6 replies
     $l[] = "add rule $t input jump geoip";
     $l[] = "add rule $t input jump issabel_input";
     $l[] = "add rule $t forward jump issabel_forward";
@@ -1085,18 +1104,27 @@ function fw_firewalld_active()
 /* Actions                                                               */
 /* --------------------------------------------------------------------- */
 
-function fw_refuse_firewalld()
+/**
+ * firewalld running: install only the fail2ban drop path (own table, it
+ * works alongside firewalld) and report that the Issabel rules are not
+ * loaded. Returns NULL when firewalld is not active, otherwise the result
+ * of the action: FALSE for --load (the requested rules were not loaded),
+ * TRUE for --boot when the f2b-only table loaded (the unit must not fail).
+ */
+function fw_firewalld_fallback($boot)
 {
-    if (!fw_firewalld_active()) return FALSE;
-    fw_err("ERR: firewalld is active. The Issabel firewall manages nftables directly and ".
-        "cannot run together with firewalld; stop and disable it first ".
-        "(systemctl disable --now firewalld) and retry.\n");
-    return TRUE;
+    if (!fw_firewalld_active()) return NULL;
+    fw_err(($boot ? 'WARNING' : 'ERR').": firewalld is active. The Issabel firewall manages nftables directly and ".
+        "cannot run together with firewalld: the Issabel firewall rules are not loaded, only the fail2ban ".
+        "drop rules (table inet issabel). Stop and disable firewalld (systemctl disable --now firewalld) and retry.\n");
+    $ok = fw_apply(fw_generate_flush(fw_live_geoip_sets()));
+    return $boot ? $ok : FALSE;
 }
 
 function fw_action_load($boot)
 {
-    if (fw_refuse_firewalld()) return FALSE;
+    $fallback = fw_firewalld_fallback($boot);
+    if (!is_null($fallback)) return $fallback;
     $rules = $ports = $whitelist = array();
     try {
         $pdo = fw_db();

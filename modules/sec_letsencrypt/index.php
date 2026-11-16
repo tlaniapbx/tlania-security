@@ -46,6 +46,9 @@ function _moduleContent(&$smarty, $module_name)
         $smarty->assign("valuedomain", htmlspecialchars($values['domain'], ENT_QUOTES, 'UTF-8'));
     }
 
+    // certbot is only a weak dependency of the package
+    $smarty->assign("CERTBOT_NOTICE", le_certbot_installed() ? '' :
+        htmlspecialchars(_tr(LE_NO_CERTBOT).'. '._tr("Install the certbot and python3-certbot-apache packages to request certificates."), ENT_QUOTES, 'UTF-8'));
     $smarty->assign("INSTALLNEW", _tr("Install New Certificate from Let's Encrypt"));
     $smarty->assign("INSTALL",    _tr("Install"));
     $smarty->assign("RENEW",      _tr("Renew"));

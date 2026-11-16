@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 2
+Release: 3
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -25,6 +25,7 @@ Requires(post): php-pdo
 Requires(post): systemd
 Requires(preun): issabel-framework >= 5.0.0-6
 Requires(preun): systemd
+Requires(preun): nftables
 Requires(postun): systemd
 Requires: issabel-framework >= 5.0.0-6
 Requires: issabelPBX >= 2.12.0
@@ -42,9 +43,6 @@ Requires: nftables
 # fail2ban (EPEL) with the nftables-issabel action
 Requires: fail2ban-server
 Requires: fail2ban-sendmail
-# Let's Encrypt (EPEL)
-Requires: certbot
-Requires: python3-certbot-apache
 
 # PHP pages and the privileged helpers (#!/usr/bin/php, PDO SQLite/MySQL)
 Requires: php-cli
@@ -68,6 +66,11 @@ Recommends: php-pecl-geoip
 Recommends: GeoIP
 # Port knocking daemon (udp-portknock): el8 builds only so far
 Recommends: issabel-portknock
+# Let's Encrypt (EPEL): not installable on AlmaLinux 10.2 today (EPEL
+# pyOpenSSL needs python3-cryptography >= 49); sec_letsencrypt and
+# ssl_certbot report "certbot is not installed" without it.
+Recommends: certbot
+Recommends: python3-certbot-apache
 
 Obsoletes: elastix-security
 Obsoletes: issabel-geoip_key
@@ -195,6 +198,8 @@ fi
 if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
   systemctl --no-reload disable --now issabel-portknock.service >/dev/null 2>&1 || :
   systemctl --no-reload disable issabel-firewall.service >/dev/null 2>&1 || :
+  # erase only: remove the Issabel ruleset (bans included); upgrades keep it
+  nft delete table inet issabel >/dev/null 2>&1 || :
 
   pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
   echo "Delete Security menus"
@@ -225,6 +230,20 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Sun Nov 15 2026 Issabel modernization <noreply@localhost> - 5.0.0-3
+- Firewall: the whitelist and fail2ban sets come before the conntrack
+  accept in the input chain, so a ban also cuts established flows;
+  DHCPv6 replies (fe80::/10 udp 547 -> 546) accepted; ::/0 means any IPv6
+  address only (0.0.0.0/0 and blank stay family-neutral); with firewalld
+  running --load/--boot install the fail2ban-only table and report that
+  the Issabel rules are not loaded (--load exits 1, --boot 0).
+- certbot and python3-certbot-apache are Recommends (not installable on
+  AlmaLinux 10.2 today); %%preun deletes table inet issabel on erase.
+- issabel-portknock.service is skipped when udp-portknock is missing;
+  default ignoreip "127.0.0.1 ::1"; one action (one attacks.db row) per ban
+  in the asterisk jail; DB password change without a transaction around
+  ALTER USER; English "Wrong Mask".
+
 * Sun Nov 15 2026 Issabel modernization <noreply@localhost> - 5.0.0-2
 - EL10 packaging: Requires nftables instead of iptables, iptables-services
   and ipset-service; issabel-framework >= 5.0.0-6, issabel-pbx >= 5.0.0-6,

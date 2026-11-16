@@ -18,7 +18,9 @@ class FakeDB
     public $connStatus = FALSE;
     public $rows;
     function __construct($rows) { $this->rows = $rows; }
+    public $queries = array();
     function fetchTable($q, $assoc = FALSE, $params = array()) { return $this->rows; }
+    function genQuery($q, $params = array()) { $this->queries[] = array($q, $params); return TRUE; }
 }
 
 $sb = new Sandbox('module');
@@ -44,6 +46,7 @@ if (!is_null($copy)) {
         array('id' => '1', 'name' => 'asterisk', 'maxretry' => '5', 'bantime' => '12', 'ignoreip' => '127.0.0.1 10.0.0.0/8', 'enabled' => '1'),
         array('id' => '2', 'name' => 'sshd', 'maxretry' => '3', 'bantime' => '1', 'ignoreip' => '127.0.0.1', 'enabled' => '0'),
         array('id' => '3', 'name' => 'evil; id', 'maxretry' => '3', 'bantime' => '1', 'ignoreip' => '', 'enabled' => '1'),
+        array('id' => '4', 'name' => 'postfix', 'maxretry' => '3', 'bantime' => '1', 'ignoreip' => '1.2.3.4;id', 'enabled' => '1'),
     ));
     $svc = new IssabelF2BService($db);
     ok($svc->F2BUpdateJails($db, '1') === TRUE, 'F2BUpdateJails succeeds');
@@ -53,7 +56,14 @@ if (!is_null($copy)) {
     $sb->reset();
     $svc->F2BUpdateJails($db);
     $names = array_map(function ($c) { return $c[3]; }, $sb->calls());
-    ok($names === array('asterisk', 'sshd'), 'unknown jail names in the database are never sent');
+    ok($names === array('asterisk', 'sshd', 'postfix'), 'unknown jail names in the database are never sent');
+    $calls = $sb->calls();
+    ok(isset($calls[2][7]) && $calls[2][7] === '--ignoreip=127.0.0.1 ::1', 'invalid stored ignoreip falls back to the default "127.0.0.1 ::1"');
+    $empty = new FakeDB(array());
+    $svc2 = new IssabelF2BService($empty);
+    $svc2->creaTablaSiNoExiste();
+    $ins = array_values(array_filter($empty->queries, function ($q) { return strpos($q[0], 'INSERT') === 0; }));
+    ok(count($ins) == 5 && strpos($ins[0][0], "'127.0.0.1 ::1'") !== FALSE, 'default jails created with ignoreip "127.0.0.1 ::1"');
     $sb->reset();
     $sb->stubExit('issabel-helper', 1);
     ok($svc->isActive() === FALSE && $sb->calls() === array(array('issabel-helper', 'fb_client', 'isactive')),

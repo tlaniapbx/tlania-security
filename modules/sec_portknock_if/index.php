@@ -129,7 +129,8 @@ function setPortKnockPort(&$smarty, $module_name, $local_templates_dir, &$pDB, $
     $requested_eth_in = getParameter('eth_in');
     if (!is_null($requested_eth_in) && !isset($cbo_eth[$requested_eth_in]))
         $requested_eth_in = NULL;
-    $_POST['eth_in'] = $requested_eth_in;
+    // '' (not NULL) for the form: paloForm trims the value
+    $_POST['eth_in'] = is_null($requested_eth_in) ? '' : $requested_eth_in;
 
     $pk = new paloSantoPortKnockInterfaces($pDB);
     $recordset = $pk->listProtectedInterfaces();

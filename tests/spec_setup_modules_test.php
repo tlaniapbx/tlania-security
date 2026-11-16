@@ -57,8 +57,8 @@ attempt('installer', function () use ($ROOT, $tmp) {
     };
     check(in_array('state', $cols('filter')) && in_array('first_time', $cols('tmp_execute')), 'legacy columns filter.state and tmp_execute.first_time added');
     $jails = $pdo->query('SELECT name, maxretry, bantime, ignoreip, enabled FROM jails ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
-    check(count($jails) == 5 && $jails[0] == array('name' => 'asterisk', 'maxretry' => 5, 'bantime' => 12, 'ignoreip' => '127.0.0.1', 'enabled' => 1),
-        'jails table created with the default jails');
+    check(count($jails) == 5 && $jails[0] == array('name' => 'asterisk', 'maxretry' => 5, 'bantime' => 12, 'ignoreip' => '127.0.0.1 ::1', 'enabled' => 1),
+        'jails table created with the default jails (ignoreip "127.0.0.1 ::1" as in jail.d)');
     $pdo->exec("UPDATE jails SET maxretry = 9 WHERE name = 'sshd'");
     $pdo = NULL;
     check(securityInstall($db) === TRUE, 'securityInstall is idempotent (upgrade)');
@@ -100,12 +100,28 @@ attempt('letsencrypt lib', function () use ($ROOT, $tmp) {
     check(strpos(le_output_html(array('<script>x</script>')), '<script>') === FALSE, 'helper output escaped as HTML');
     list($rc, $lines) = le_run(array('/bin/echo', 'a;b $(id)'));
     check($rc == 0 && $lines == array('a;b $(id)'), 'le_run passes arguments without a shell');
+    // certbot is only Recommends (not installable on AlmaLinux 10.2 today)
+    check(function_exists('le_certbot_installed') && le_certbot_installed('/bin/sh') === TRUE
+        && le_certbot_installed("$tmp/no-certbot") === FALSE, 'le_certbot_installed() checks the certbot executable');
+    check(defined('LE_CERTBOT') && LE_CERTBOT === '/usr/bin/certbot' && defined('LE_NO_CERTBOT') && LE_NO_CERTBOT === 'certbot is not installed',
+        'certbot path and "certbot is not installed" message defined');
 });
 $ic = file_get_contents("$ROOT/modules/sec_letsencrypt/installcert.php");
 check(!preg_match('/\b(exec|shell_exec|system|passthru)\s*\(/', $ic), 'installcert.php: no exec/system');
 check(preg_match('/le_valid_domain\(.*\n(.*\n)*.*le_run\(/', $ic) === 1, 'installcert.php validates before any helper call');
 $ix = file_get_contents("$ROOT/modules/sec_letsencrypt/index.php");
 check(!preg_match('/\bexec\s*\(/', $ix), 'sec_letsencrypt/index.php: no exec');
+check(preg_match('/if \(!le_certbot_installed\(\)\) \{\n\s*echo json_encode\(array\(\'domain\' => \'\', \'email\' => \'\', \'result\' => .*LE_NO_CERTBOT/', $ic) === 1
+    && strpos($ic, 'le_certbot_installed()') < strpos($ic, "isset(\$_POST['renew'])"),
+    'installcert.php answers "certbot is not installed" before renew/new when certbot is absent');
+check(strpos($ix, '"CERTBOT_NOTICE"') !== FALSE && strpos($ix, 'le_certbot_installed()') !== FALSE, 'sec_letsencrypt page shows a notice without certbot');
+$ntpl = file_get_contents("$ROOT/modules/sec_letsencrypt/themes/default/new.tpl");
+check(strpos($ntpl, '{$CERTBOT_NOTICE}') !== FALSE, 'new.tpl renders CERTBOT_NOTICE');
+foreach (array('en', 'es') as $l) {
+    $arrLangModule = array();
+    include "$ROOT/modules/sec_letsencrypt/lang/$l.lang";
+    check(isset($arrLangModule['certbot is not installed']), "sec_letsencrypt $l.lang has the certbot text");
+}
 
 // ============================================================= sec_advanced_settings
 echo "--- sec_advanced_settings\n";
@@ -121,6 +137,40 @@ attempt('advanced settings class', function () use ($ROOT) {
     list($rc, $lines) = paloSantoAdvancedSecuritySettings::runHelper(array('/bin/cat'), "pw from stdin\n");
     check($rc == 0 && $lines == array('pw from stdin'), 'runHelper writes stdin and reads the output');
 });
+// paloDB over MariaDB stand-in: ALTER USER commits implicitly, after which
+// PDO commit()/rollBack() throw "There is no active transaction".
+class TxFakeDB
+{
+    public $errMsg = '';
+    public $inTx = FALSE;
+    public $log = array();
+    function beginTransaction() { $this->inTx = TRUE; $this->log[] = 'BEGIN'; }
+    function commit() { if (!$this->inTx) throw new PDOException('There is no active transaction'); $this->inTx = FALSE; $this->log[] = 'COMMIT'; }
+    function rollBack() { if (!$this->inTx) throw new PDOException('There is no active transaction'); $this->inTx = FALSE; $this->log[] = 'ROLLBACK'; }
+    function genQuery($q, $p = array())
+    {
+        if (stripos(ltrim($q), 'ALTER') === 0) $this->inTx = FALSE;   // implicit commit
+        $this->log[] = strtok(ltrim($q), ' ');
+        return TRUE;
+    }
+}
+attempt('password change without a transaction around ALTER USER', function () {
+    $db = new TxFakeDB();
+    $p = new paloSantoAdvancedSecuritySettings(array(), $db);
+    $r = $p->changeIssabelPBXPassword('Secret-123', array());   // issabel-helper absent here: step 3 fails
+    check(is_array($r) && in_array('ALTER', $db->log, TRUE) && !in_array('COMMIT', $db->log, TRUE) && !in_array('ROLLBACK', $db->log, TRUE),
+        'changeIssabelPBXPassword runs UPDATE + ALTER USER without commit()/rollBack() (no PDOException after the implicit commit)');
+});
+$idx = file_get_contents("$ROOT/modules/sec_advanced_settings/index.php");
+$m = NULL;
+if (preg_match('/function validatePassword\(.*?\n}\n/s', $idx, $m)) {
+    eval($m[0]);
+    check(validatePassword('Secret-123') && !validatePassword("Secret-123\n") && !validatePassword('pw;id') && !validatePassword(''),
+        'validatePassword: allowed characters only, trailing newline rejected (/D)');
+} else {
+    check(FALSE, 'validatePassword found in sec_advanced_settings/index.php');
+}
+check(strpos($idx, '$strErrorMsg = $msgValidationConfirPassword;') === FALSE, 'confirmation error keeps its heading');
 $tpl = file_get_contents("$ROOT/modules/sec_advanced_settings/themes/default/form.tpl");
 check(strpos($tpl, '{if $anonymous_sip_applicable}') !== FALSE, 'form shows the anonymous SIP switch only when applicable');
 foreach (array('en', 'es') as $l) {

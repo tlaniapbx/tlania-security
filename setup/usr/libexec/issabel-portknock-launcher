@@ -20,8 +20,9 @@
  * unit kills every listener started here. Interface names and ports are
  * validated and each listener starts with an argv array (no shell).
  *
- * Exit status: 0 when every listener started (or none is configured), 1 when
- * the database cannot be read or no listener could be started.
+ * Exit status: 0 when every listener started (or none is configured, or
+ * udp-portknock is not installed: warning only), 1 when the database cannot
+ * be read or no listener could be started.
  */
 
 define('IPTABLES_DB', '/var/www/db/iptables.db');
@@ -33,6 +34,11 @@ exit(main());
 
 function main()
 {
+    if (!is_executable(UDP_PORTKNOCK)) {
+        // issabel-portknock is only a weak dependency
+        fwrite(STDERR, "WARN: ".UDP_PORTKNOCK." not found: udp-portknock is not installed, no port knocking listener started\n");
+        return 0;
+    }
     $rows = readInterfaces();
     if (is_null($rows)) return 1;
     $started = $failed = 0;

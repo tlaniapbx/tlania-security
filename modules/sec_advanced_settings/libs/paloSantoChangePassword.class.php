@@ -52,29 +52,16 @@ class paloSantoAdvancedSecuritySettings{
     
     function changeIssabelPBXPassword($ipbx_password, $arrConf)
     {
-      //--------------------------- Begin Transaction --------------------------------
+      // No transaction: ALTER USER commits implicitly in MariaDB (a PDO
+      // commit()/rollBack() afterwards throws), and neither it nor the
+      // configuration files could be rolled back anyway. Each step stops
+      // the sequence when it fails.
       //Paso #1: Actualizar la clave del usuario Admin.
-      $this->_DB->beginTransaction();
-      $resultUpdatePass = $this->updateIssabelPBXPasswordAdmin($ipbx_password);
-      if(!$resultUpdatePass){
-	  $this->_DB->rollBack();
-          return false;
-      }
-      //Paso #2: Crear el usuario asteriskuser y asignarle el password ingresado.
-      $resultCreateUser = $this->createAsteriskUser($ipbx_password);
-      if(!$resultCreateUser){
-	  $this->_DB->rollBack();
-          return false;
-      }
+      if (!$this->updateIssabelPBXPasswordAdmin($ipbx_password)) return false;
+      //Paso #2: Asignar el password ingresado al usuario asteriskuser.
+      if (!$this->createAsteriskUser($ipbx_password)) return false;
       //Paso #3: Actualizar los archivos de configuración.
-      $resultUpdateConfFiles = $this->updateConfFiles($ipbx_password,$arrConf);
-      if(!$resultUpdateConfFiles['result']){
-	 $this->_DB->rollBack();
-         return $resultUpdateConfFiles;
-      }
-      $this->_DB->commit();
-      //--------------------------- End Transaction --------------------------------
-      return $resultUpdateConfFiles;
+      return $this->updateConfFiles($ipbx_password,$arrConf);
     }
 
     private function updateIssabelPBXPasswordAdmin($ipbx_password)
@@ -173,7 +160,7 @@ class paloSantoAdvancedSecuritySettings{
     static function runHelper(array $argv, $stdin = '')
     {
         $pipes = NULL;
-        $proc = proc_open($argv, array(
+        $proc = @proc_open($argv, array(   // missing program: FALSE, exit 127
             0 => array('pipe', 'r'),
             1 => array('pipe', 'w'),
             2 => array('pipe', 'w'),

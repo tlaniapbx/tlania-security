@@ -39,6 +39,12 @@ if (!$pACL->isUserAdministratorGroup($issabel_user)) {
 
 header('Content-Type: application/json');
 
+// certbot is only Recommends: answer cleanly when it is missing
+if (!le_certbot_installed()) {
+    echo json_encode(array('domain' => '', 'email' => '', 'result' => htmlspecialchars(LE_NO_CERTBOT, ENT_QUOTES, 'UTF-8')));
+    exit;
+}
+
 // Renew
 if (isset($_POST['renew'])) {
     list($ret, $lines) = le_run(array(LE_HELPER, 'ssl_certbot', 'renewcertificate'));

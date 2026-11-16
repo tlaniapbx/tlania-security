@@ -20,6 +20,15 @@
 
 define('LE_HELPER', '/usr/bin/issabel-helper');
 define('LE_VALUES_FILE', '/etc/letsencrypt/values');
+// certbot is only a weak dependency (not installable on AlmaLinux 10.2 today)
+define('LE_CERTBOT', '/usr/bin/certbot');
+define('LE_NO_CERTBOT', 'certbot is not installed');
+
+/** Is the certbot program installed? */
+function le_certbot_installed($path = LE_CERTBOT)
+{
+    return is_file($path) && is_executable($path);
+}
 
 /** Lowercase ASCII DNS name (two labels or more, no wildcard) or NULL. */
 function le_valid_domain($s)

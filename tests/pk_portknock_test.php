@@ -24,11 +24,20 @@ ok(isset($unit['Service']['Type'], $unit['Service']['RemainAfterExit'], $unit['S
     && $unit['Service']['KillMode'] === 'control-group',
     'unit is oneshot + RemainAfterExit with KillMode=control-group (stop kills the daemonized listeners)');
 ok(isset($unit['Install']['WantedBy']) && $unit['Install']['WantedBy'] === 'multi-user.target', 'unit WantedBy=multi-user.target');
+ok(isset($unit['Unit']['ConditionFileIsExecutable']) && $unit['Unit']['ConditionFileIsExecutable'] === '/usr/sbin/udp-portknock',
+    'unit ConditionFileIsExecutable=/usr/sbin/udp-portknock (skipped, not failed, without issabel-portknock)');
 $cron = (string)@file_get_contents("$REPO/setup/etc/cron.d/issabel-portknock.cron");
 ok(preg_match('/^0 \* \* \* \* root \/usr\/bin\/issabel-portknock-cleanup\n\z/m', $cron) === 1,
     'cron.d entry: root, absolute path, no arguments, newline-terminated');
 $purge = (string)@file_get_contents("$REPO/setup/etc/cron.daily/purgeattacks");
 ok(strpos($purge, '/usr/sbin/runuser -u asterisk -- /usr/bin/sqlite3') !== FALSE, 'purgeattacks runs sqlite3 as asterisk');
+
+$pkif = (string)@file_get_contents("$REPO/modules/sec_portknock_if/index.php");
+ok(strpos($pkif, "\$_POST['eth_in'] = is_null(\$requested_eth_in) ? '' : \$requested_eth_in;") !== FALSE,
+    "sec_portknock_if: an invalid eth_in becomes '' in the form, never NULL (no trim(null) deprecation)");
+$arrLangModule = array();
+include "$REPO/modules/sec_rules/lang/en.lang";
+ok(isset($arrLangModule['Wrong Mask']) && $arrLangModule['Wrong Mask'] === 'Wrong Mask', 'sec_rules en.lang: "Wrong Mask" in English');
 
 /* --- launcher --------------------------------------------------------- */
 $sb = new Sandbox('launcher');
@@ -75,6 +84,24 @@ $sb->stubExit('udp-portknock', 1);
 list($rc) = runPhp($script, array());
 ok($rc === 1, 'listener failing to start: exit 1');
 $pdo = NULL;
+
+// udp-portknock not installed (issabel-portknock is only Recommends): warning, exit 0
+$sb2 = new Sandbox('launcher-nobin');
+mkdir("$sb2->dir/net");
+mkdir("$sb2->dir/net/eth0");
+$db2 = "$sb2->dir/iptables.db";
+$p2 = new PDO("sqlite:$db2");
+$p2->exec('CREATE TABLE portknock_eth (eth_in varchar(15) NOT NULL, udp_port integer NOT NULL)');
+$p2->exec("INSERT INTO portknock_eth VALUES ('eth0', 40000)");
+$p2 = NULL;
+$script2 = $sb2->helper($LAUNCHER, array(
+    '/var/www/db/iptables.db'   => $db2,
+    '/usr/sbin/udp-portknock'   => "$sb2->dir/bin/udp-portknock-absent",
+    '/sys/class/net'            => "$sb2->dir/net",
+));
+list($rc, , $err) = runPhp($script2, array());
+ok($rc === 0 && count($sb2->calls()) == 0 && strpos($err, 'udp-portknock is not installed') !== FALSE,
+    'launcher without udp-portknock: warning, nothing started, exit 0');
 
 /* --- validate --------------------------------------------------------- */
 $sb = new Sandbox('validate');

@@ -22,6 +22,13 @@ foreach ($conf as $jail => $opts) {
 ok(count($conf) > 0 && count($bad) == 0, 'every jail uses banaction = nftables-issabel'.($bad ? ' ('.implode(',', $bad).')' : ''));
 ok(!preg_match('/iptables/', (string)@file_get_contents($JAILS)), 'no iptables action left in jail.d');
 foreach (array('asterisk', 'asterisk-ami', 'issabel-gui', 'sshd') as $j) ok(isset($conf[$j]), "jail [$j] present");
+// fail2ban's stock [asterisk] jail runs its action twice (-tcp and -udp
+// instances): with nftables-issabel that recorded two attacks.db rows per ban.
+ok(isset($conf['asterisk']['action']) && $conf['asterisk']['action'] === '%(banaction)s',
+    'asterisk jail: a single action instance (action = %(banaction)s), one attacks.db row per ban');
+$multi = array();
+foreach ($conf as $jail => $opts) if (isset($opts['action']) && strpos($opts['action'], "\n") !== FALSE) $multi[] = $jail;
+ok(count($multi) == 0, 'no jail declares several action instances'.($multi ? ' ('.implode(',', $multi).')' : ''));
 ok(isset($conf['asterisk']['logpath']) && $conf['asterisk']['logpath'] === '/var/log/asterisk/messages',
     'asterisk jail reads /var/log/asterisk/messages (issabelPBX logger: notice,warning,error,security)');
 ok(isset($conf['asterisk-ami']['logpath']) && $conf['asterisk-ami']['logpath'] === '/var/log/asterisk/messages',
