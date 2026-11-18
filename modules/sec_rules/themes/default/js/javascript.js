@@ -129,7 +129,7 @@ function createMsg(tittle,message_data,button_tittle,aviso){
                         "</div>" +
                     "</div>";
 
-            $(".neo-module-content:first").prepend(message);
+            $(".neo-module-content").first().prepend(message);
             document.getElementById("msg_status").style.border = "1px solid #AAA";
             $("#msg_status").html(aviso);
                 setTimeout('$("#msg_status").html("")',300);
@@ -151,7 +151,7 @@ function createMsg(tittle,message_data,button_tittle,aviso){
             var message= "<div id='message_error'><table width='100%'><tr><td align='left'><b style='color:red;'>" +
                     tittle + ": </b>" + message_data + "</td> <td align='right'><input type='button' onclick='hide_message_error();' value='" +
                     button_tittle+ "'/></td></tr></table></div>";
-            $("body > table > tbody > tr > td:last").prepend(message);
+            $("body > table > tbody > tr > td").last().prepend(message);
             $("#msg_status").html("<span style='color:red;'>"+aviso+"</span>");
                 setTimeout('$("#msg_status").html("")',300);
         }

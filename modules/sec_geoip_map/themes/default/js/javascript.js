@@ -21,7 +21,7 @@ function resize() {
     $('#chartdiv').height(wh);
 }
 
-$( window  ).resize(function() {
+$( window  ).on('resize', function() {
     resize();
 });
 

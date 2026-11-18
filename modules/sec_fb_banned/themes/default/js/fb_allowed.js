@@ -1,5 +1,5 @@
 $(document).ready(function(){
-    $('input[name=chkoldavailability]').iButton({
+    $('input[name=chkoldavailability]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){

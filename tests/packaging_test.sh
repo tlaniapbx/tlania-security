@@ -31,7 +31,7 @@ done
 for pkg in nftables fail2ban-server fail2ban-sendmail issabel-reports util-linux php-cli php-pdo php-process; do
     check "spec: Requires $pkg" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
 done
-check "spec: Requires issabel-framework >= 5.0.0-6" grep -Eq "${REQ}issabel-framework >= 5\.0\.0-6" "$BODY"
+check "spec: Requires issabel-framework >= 5.0.0-11" grep -Eq "${REQ}issabel-framework >= 5\.0\.0-11" "$BODY"
 check "spec: Requires issabel-pbx >= 5.0.0-6" grep -Eq "${REQ}issabel-pbx >= 5\.0\.0-6" "$BODY"
 # certbot: uninstallable on AlmaLinux 10.2 today (EPEL pyOpenSSL needs cryptography >= 49)
 for pkg in issabel-portknock php-pecl-geoip certbot python3-certbot-apache; do
@@ -61,7 +61,7 @@ check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POS
 check "spec: enables issabel-firewall.service" grep -q 'systemctl enable issabel-firewall.service' <<<"$POST"
 refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
 PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
-check "spec: Release 4" grep -Eq '^Release:[[:space:]]*4$' "$SPEC"
+check "spec: Release 5" grep -Eq '^Release:[[:space:]]*5$' "$SPEC"
 check "spec: changelog entry 5.0.0-4" grep -Eq '^\* .* - 5\.0\.0-4$' "$SPEC"
 check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
 check "spec: Requires(post) findutils (jail.d audit)" grep -Eq '^Requires\(post\):[[:space:]]*findutils$' "$BODY"

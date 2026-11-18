@@ -1,7 +1,7 @@
 $(function(){
 
 //generate certificate
-$("#btninstall").click(function() {
+$("#btninstall").on('click', function() {
     $("#loading1").html("<div align=center><br><br><img src='modules/sec_letsencrypt/themes/default/ajaxl.gif'/></div><br><br>");
     $.ajax({
         type: "POST",
@@ -28,7 +28,7 @@ $("#btninstall").click(function() {
 });
 
 // Renew Certificate
-$("#btnrenew").click(function() {
+$("#btnrenew").on('click', function() {
     $("#loading1").html("<div align=center><br><br><img  src='modules/sec_letsencrypt/themes/default/ajaxl.gif'/></div><br><br>");
     $.ajax({
         type: "POST",

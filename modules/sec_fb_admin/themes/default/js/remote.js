@@ -2,7 +2,7 @@ $(document).ready(function(){
 
     setSelectedDomain();
     changeActivateDefault();
-    $('#SMTP_Server').change(function(){
+    $('#SMTP_Server').on('change', function(){
         var domain = $('#SMTP_Server option:selected').val();
         if(domain == "custom"){
             $('input[name=relayhost]').val("");
@@ -12,7 +12,7 @@ $(document).ready(function(){
             $('input[name=port]').val("587");
         }
     });
-    $('input[name=chkoldhanguponpolarityswitch]').iButton({
+    $('input[name=chkoldhanguponpolarityswitch]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -20,7 +20,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldenddialkey]').iButton({
+    $('input[name=chkoldenddialkey]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -29,7 +29,7 @@ $(document).ready(function(){
     }).trigger("change");
 
 
-    $('input[name=chkoldsendpolarityrev]').iButton({
+    $('input[name=chkoldsendpolarityrev]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -38,7 +38,7 @@ $(document).ready(function(){
     }).trigger("change");
 
 
-    $('input[name=chkoldchecksipbinded]').iButton({
+    $('input[name=chkoldchecksipbinded]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -46,7 +46,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldflashwink]').iButton({
+    $('input[name=chkoldflashwink]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -54,7 +54,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldciddisplay]').iButton({
+    $('input[name=chkoldciddisplay]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -62,7 +62,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldusecallerid]').iButton({
+    $('input[name=chkoldusecallerid]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -70,7 +70,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldhidecallerid]').iButton({
+    $('input[name=chkoldhidecallerid]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -78,7 +78,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldbusydetect]').iButton({
+    $('input[name=chkoldbusydetect]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -86,7 +86,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldsilencedetect]').iButton({
+    $('input[name=chkoldsilencedetect]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -94,7 +94,7 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldfaxecm]').iButton({
+    $('input[name=chkoldfaxecm]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
@@ -102,14 +102,14 @@ $(document).ready(function(){
         }
     }).trigger("change");
 
-    $('input[name=chkoldecho]').iButton({
+    $('input[name=chkoldecho]').onOffSwitch({
         labelOn: "On",
         labelOff: "Off",
         change: function ($input){
             $("#echo").val($input.is(":checked") ? "on" : "off");
         }
     }).trigger("change");
-    $('input[name=chkoldhandleirregularcid]').iButton({                                  
+    $('input[name=chkoldhandleirregularcid]').onOffSwitch({                                  
         labelOn: "On",                                                     
         labelOff: "Off",                                                   
         change: function ($input){                                         
@@ -120,7 +120,7 @@ $(document).ready(function(){
 //	changeActivateDefault();
 //	setSelectedDomain();
 
-    $('#SMTP_Server').change(function(){
+    $('#SMTP_Server').on('change', function(){
         var server = $('#SMTP_Server option:selected').text();
         var example = "";
 

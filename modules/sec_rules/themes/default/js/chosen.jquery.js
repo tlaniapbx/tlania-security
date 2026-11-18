@@ -3,6 +3,8 @@
  * by Patrick Filler for Harvest, http://getharvest.com
  *
  * Version 1.1.0
+ * Issabel: local group_selectable option; .bind/.unbind -> .on/.off,
+ * .focus() -> .trigger('focus') and $.trim -> String#trim for jQuery 3.
  * Full source at https://github.com/harvesthq/chosen
  * Copyright (c) 2011 Harvest http://getharvest.com
  *
@@ -607,82 +609,82 @@
 
     Chosen.prototype.register_observers = function() {
       var _this = this;
-      this.container.bind('mousedown.chosen', function(evt) {
+      this.container.on('mousedown.chosen', function(evt) {
         _this.container_mousedown(evt);
       });
-      this.container.bind('mouseup.chosen', function(evt) {
+      this.container.on('mouseup.chosen', function(evt) {
         _this.container_mouseup(evt);
       });
-      this.container.bind('mouseenter.chosen', function(evt) {
+      this.container.on('mouseenter.chosen', function(evt) {
         _this.mouse_enter(evt);
       });
-      this.container.bind('mouseleave.chosen', function(evt) {
+      this.container.on('mouseleave.chosen', function(evt) {
         _this.mouse_leave(evt);
       });
-      this.search_results.bind('mouseup.chosen', function(evt) {
+      this.search_results.on('mouseup.chosen', function(evt) {
         _this.search_results_mouseup(evt);
       });
-      this.search_results.bind('mouseover.chosen', function(evt) {
+      this.search_results.on('mouseover.chosen', function(evt) {
         _this.search_results_mouseover(evt);
       });
-      this.search_results.bind('mouseout.chosen', function(evt) {
+      this.search_results.on('mouseout.chosen', function(evt) {
         _this.search_results_mouseout(evt);
       });
-      this.search_results.bind('mousewheel.chosen DOMMouseScroll.chosen', function(evt) {
+      this.search_results.on('mousewheel.chosen DOMMouseScroll.chosen', function(evt) {
         _this.search_results_mousewheel(evt);
       });
-      this.search_results.bind('touchstart.chosen', function(evt) {
+      this.search_results.on('touchstart.chosen', function(evt) {
         _this.search_results_touchstart(evt);
       });
-      this.search_results.bind('touchmove.chosen', function(evt) {
+      this.search_results.on('touchmove.chosen', function(evt) {
         _this.search_results_touchmove(evt);
       });
-      this.search_results.bind('touchend.chosen', function(evt) {
+      this.search_results.on('touchend.chosen', function(evt) {
         _this.search_results_touchend(evt);
       });
-      this.form_field_jq.bind("chosen:updated.chosen", function(evt) {
+      this.form_field_jq.on("chosen:updated.chosen", function(evt) {
         _this.results_update_field(evt);
       });
-      this.form_field_jq.bind("chosen:activate.chosen", function(evt) {
+      this.form_field_jq.on("chosen:activate.chosen", function(evt) {
         _this.activate_field(evt);
       });
-      this.form_field_jq.bind("chosen:open.chosen", function(evt) {
+      this.form_field_jq.on("chosen:open.chosen", function(evt) {
         _this.container_mousedown(evt);
       });
-      this.form_field_jq.bind("chosen:close.chosen", function(evt) {
+      this.form_field_jq.on("chosen:close.chosen", function(evt) {
         _this.input_blur(evt);
       });
-      this.search_field.bind('blur.chosen', function(evt) {
+      this.search_field.on('blur.chosen', function(evt) {
         _this.input_blur(evt);
       });
-      this.search_field.bind('keyup.chosen', function(evt) {
+      this.search_field.on('keyup.chosen', function(evt) {
         _this.keyup_checker(evt);
       });
-      this.search_field.bind('keydown.chosen', function(evt) {
+      this.search_field.on('keydown.chosen', function(evt) {
         _this.keydown_checker(evt);
       });
-      this.search_field.bind('focus.chosen', function(evt) {
+      this.search_field.on('focus.chosen', function(evt) {
         _this.input_focus(evt);
       });
-      this.search_field.bind('cut.chosen', function(evt) {
+      this.search_field.on('cut.chosen', function(evt) {
         _this.clipboard_event_checker(evt);
       });
-      this.search_field.bind('paste.chosen', function(evt) {
+      this.search_field.on('paste.chosen', function(evt) {
         _this.clipboard_event_checker(evt);
       });
       if (this.is_multiple) {
-        return this.search_choices.bind('click.chosen', function(evt) {
+        return this.search_choices.on('click.chosen', function(evt) {
           _this.choices_click(evt);
         });
       } else {
-        return this.container.bind('click.chosen', function(evt) {
+        return this.container.on('click.chosen', function(evt) {
           evt.preventDefault();
         });
       }
     };
 
     Chosen.prototype.destroy = function() {
-      $(this.container[0].ownerDocument).unbind("click.chosen", this.click_test_action);
+      $(this.container[0].ownerDocument).off("click.chosen", this.click_test_action);
       if (this.search_field[0].tabIndex) {
         this.form_field_jq[0].tabIndex = this.search_field[0].tabIndex;
       }
@@ -697,14 +699,14 @@
         this.container.addClass('chosen-disabled');
         this.search_field[0].disabled = true;
         if (!this.is_multiple) {
-          this.selected_item.unbind("focus.chosen", this.activate_action);
+          this.selected_item.off("focus.chosen", this.activate_action);
         }
         return this.close_field();
       } else {
         this.container.removeClass('chosen-disabled');
         this.search_field[0].disabled = false;
         if (!this.is_multiple) {
-          return this.selected_item.bind("focus.chosen", this.activate_action);
+          return this.selected_item.on("focus.chosen", this.activate_action);
         }
       }
     };
@@ -719,7 +721,7 @@
             if (this.is_multiple) {
               this.search_field.val("");
             }
-            $(this.container[0].ownerDocument).bind('click.chosen', this.click_test_action);
+            $(this.container[0].ownerDocument).on('click.chosen', this.click_test_action);
             this.results_show();
           } else if (!this.is_multiple && evt && (($(evt.target)[0] === this.selected_item[0]) || $(evt.target).parents("a.chosen-single").length)) {
             evt.preventDefault();
@@ -757,7 +759,7 @@
     };
 
     Chosen.prototype.close_field = function() {
-      $(this.container[0].ownerDocument).unbind("click.chosen", this.click_test_action);
+      $(this.container[0].ownerDocument).off("click.chosen", this.click_test_action);
       this.active_field = false;
       this.results_hide();
       this.container.removeClass("chosen-container-active");
@@ -770,7 +772,7 @@
       this.container.addClass("chosen-container-active");
       this.active_field = true;
       this.search_field.val(this.search_field.val());
-      return this.search_field.focus();
+      return this.search_field.trigger('focus');
     };
 
     Chosen.prototype.test_active_click = function(evt) {
@@ -843,7 +845,7 @@
       }
       this.container.addClass("chosen-with-drop");
       this.results_showing = true;
-      this.search_field.focus();
+      this.search_field.trigger('focus');
       this.search_field.val(this.search_field.val());
       this.winnow_results();
       return this.form_field_jq.trigger("chosen:showing_dropdown", {
@@ -882,7 +884,7 @@
         this.form_field_label = $("label[for='" + this.form_field.id + "']");
       }
       if (this.form_field_label.length > 0) {
-        return this.form_field_label.bind('click.chosen', function(evt) {
+        return this.form_field_label.on('click.chosen', function(evt) {
           if (_this.is_multiple) {
             return _this.container_mousedown(evt);
           } else {
@@ -908,7 +910,7 @@
       if (target.length) {
         this.result_highlight = target;
         this.result_select(evt);
-        return this.search_field.focus();
+        return this.search_field.trigger('focus');
       }
     };
 
@@ -939,7 +941,7 @@
           "class": 'search-choice-close',
           'data-option-array-index': item.array_index
         });
-        close_link.bind('click.chosen', function(evt) {
+        close_link.on('click.chosen', function(evt) {
           return _this.choice_destroy_link_click(evt);
         });
         choice.append(close_link);
@@ -1078,7 +1080,7 @@
       if (this.search_field.val() === this.default_text) {
         return "";
       } else {
-        return $('<div/>').text($.trim(this.search_field.val())).html();
+        return $('<div/>').text((this.search_field.val() || '').trim()).html();
       }
     };
 

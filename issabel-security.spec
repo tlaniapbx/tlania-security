@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 4
+Release: 5
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -15,7 +15,7 @@ BuildArch: noarch
 # as asterisk (setsid, runuser), systemctl
 Requires(pre): coreutils
 Requires(pre): rpm
-Requires(post): issabel-framework >= 5.0.0-6
+Requires(post): issabel-framework >= 5.0.0-11
 Requires(post): coreutils
 Requires(post): grep
 Requires(post): sed
@@ -24,11 +24,11 @@ Requires(post): findutils
 Requires(post): php-cli
 Requires(post): php-pdo
 Requires(post): systemd
-Requires(preun): issabel-framework >= 5.0.0-6
+Requires(preun): issabel-framework >= 5.0.0-11
 Requires(preun): systemd
 Requires(preun): nftables
 Requires(postun): systemd
-Requires: issabel-framework >= 5.0.0-6
+Requires: issabel-framework >= 5.0.0-11
 Requires: issabelPBX >= 2.12.0
 # sec_weak_keys pulls extensions_batch/libs/paloSantoExtensionsBatch.class.php
 Requires: issabel-pbx >= 5.0.0-6
@@ -245,6 +245,11 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-5
+- jQuery 3: jquery.ibutton replaced by an on/off switch; sec_rules Chosen
+  and DataTables patched for jQuery 3; module JS ported to jQuery 3.
+- Requires issabel-framework >= 5.0.0-11 (jQuery 3.7.1, jQuery UI 1.14.2).
+
 * Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-4
 - fail2ban: jails banning the same address share its nftables element
   per jail (action passes <name>; root-only /run/issabel-f2b-nft): an
