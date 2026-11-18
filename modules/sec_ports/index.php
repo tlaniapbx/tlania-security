@@ -454,10 +454,11 @@ function deletePuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
 		if( $oPalo->deletePuerto($key) == false )
 		    $str_msj_error .= $oPalo->errMsg."<br />";
 	    }
-	    else
+	    else {
 		$portRow = $oPalo->loadPuerto($key);
 		$port = is_array($portRow) ? $portRow['name'] : $key;
 		$str_msj_error .= _tr("Port used in a firewall rule").": ".htmlspecialchars((string)$port).". "._tr("You have to delete the rule related in order to delete this port")."<br />";
+	    }
         }
     }
     if( strlen($str_msj_error) == 0 ){
