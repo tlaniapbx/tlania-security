@@ -30,6 +30,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     require_once "modules/$module_name/configs/default.conf.php";
     require_once "modules/$module_name/libs/paloSantoPortKnockInterfaces.class.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
 
     load_language_module($module_name);
 
@@ -44,14 +45,26 @@ function _moduleContent(&$smarty, $module_name)
 
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
+    // Unprotect, set port and remove authorizations must be a POST with the session token
+    $csrfError = secCsrfGuard(isset($_POST['unprotect']) || isset($_POST['save']) || isset($_POST['delete']));
+    if (!is_null($csrfError)) {
+        $smarty->assign("mb_title", _tr("ERROR"));
+        $smarty->assign("mb_message", $csrfError);
+        secCsrfDropRequest();
+    }
+
     switch (getParameter('action')) {
     case 'setport':
-        return setPortKnockPort($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        $content = setPortKnockPort($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        break;
     case 'viewauths':
-        return listPortKnockCurrentAuths($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        $content = listPortKnockCurrentAuths($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        break;
     default:
-        return listPortKnockInterfaces($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        $content = listPortKnockInterfaces($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        break;
     }
+    return is_string($content) ? secCsrfDecorate($content) : $content;
 }
 
 function listPortKnockInterfaces(&$smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)

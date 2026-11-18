@@ -27,6 +27,7 @@ function _moduleContent(&$smarty, $module_name) {
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/$module_name/libs/issabelAttacks.class.php";
     include_once "modules/$module_name/libs/issabelGeoIPMap.class.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
 
     $lang=get_language();
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
@@ -50,6 +51,13 @@ function _moduleContent(&$smarty, $module_name) {
     if($action=="") {
         $content = viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $arrLang);
         return $content;
+    }
+
+    // Country block/unblock/delist must be a POST with the session token
+    $csrfError = secCsrfGuard(in_array($action, array('block', 'unblock', 'noneblock'), TRUE));
+    if (!is_null($csrfError)) {
+        header('Content-type: text/plain; charset=utf-8');
+        return $csrfError;
     }
 
     $return = '';
@@ -95,7 +103,7 @@ function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $a
     $smarty->assign('GEOIP_UNAVAILABLE', issabelGeoIPMap::geoipAvailable()
         ? '' : _tr('GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available'));
     $content = $smarty->fetch("$local_templates_dir/map.tpl");
-    return $content;
+    return $content.secCsrfScript();
 }
 
 function getAction() {

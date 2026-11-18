@@ -26,6 +26,7 @@ include_once "libs/paloSantoGrid.class.php";
 include_once "libs/paloSantoForm.class.php";
 include_once "libs/paloSantoDB.class.php";
 include_once "modules/sec_ports/libs/paloSantoPortService.class.php";
+include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
 include_once "libs/paloSantoJSON.class.php";
 require_once "libs/paloSantoNetwork.class.php";
 
@@ -53,6 +54,13 @@ function _moduleContent(&$smarty, $module_name)
 
     //actions
     $accion = getAction();
+
+    // Every action that changes rules or the firewall must be a POST with the session token
+    $csrfError = secCsrfGuard(rulesActionChangesState($accion, (string)getParameter('action')));
+    if (!is_null($csrfError)) {
+        header('Content-Type: application/json; charset=utf-8');
+        return rulesJSON('error', _tr('ERROR'), $csrfError);
+    }
 
     switch($accion){
         case "new":
@@ -90,6 +98,15 @@ function _moduleContent(&$smarty, $module_name)
             break;
     }
     return $content;
+}
+
+/* Does the request ($accion from getAction(), raw "action" parameter) change state? */
+function rulesActionChangesState($accion, $rawAction)
+{
+    if (in_array($accion, array('save', 'sort', 'deleterules', 'activatefirewall', 'desactivatefirewall'), TRUE))
+        return TRUE;
+    // Rule enable/disable is handled by the report view
+    return $accion == 'report' && in_array($rawAction, array('Activate', 'Desactivate'), TRUE);
 }
 
 function dosort($pDB) {
@@ -624,7 +641,7 @@ function showDataTables($smarty, $module_name, $local_templates_dir, &$pDB, $arr
 
     $smarty->assign('module_name', $module_name);
     $content = $smarty->fetch("$local_templates_dir/datatables.tpl");
-    return $content;
+    return $content.secCsrfScript();
 }
 
 function getAction()

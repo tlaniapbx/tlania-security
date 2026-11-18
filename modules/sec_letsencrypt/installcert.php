@@ -15,6 +15,7 @@
  * AJAX endpoint of the Let's Encrypt module (administrators only):
  *  POST renew=1                         renew the certificate
  *  POST domain, email[, staging]        request a new certificate
+ * Both require the session CSRF token (X-CSRF-Token header or sec_csrf field).
  * Answers JSON {domain, email, result}; "0" when a field is empty.
  */
 include("/var/www/html/libs/misc.lib.php");
@@ -23,6 +24,7 @@ include("/var/www/html/libs/paloSantoACL.class.php");
 include_once("/var/www/html/libs/paloSantoDB.class.php");
 include_once("/var/www/html/libs/paloSantoNetwork.class.php");
 include_once(__DIR__."/libs/letsencrypt.lib.php");
+include_once(__DIR__."/../sec_ports/libs/paloSantoSecurityCsrf.lib.php");
 
 session_name("issabelSession");
 session_start();
@@ -38,6 +40,13 @@ if (!$pACL->isUserAdministratorGroup($issabel_user)) {
 }
 
 header('Content-Type: application/json');
+
+// Renew and new certificate both change the system: POST with the session token
+$csrfError = secCsrfGuard(TRUE);
+if (!is_null($csrfError)) {
+    echo json_encode(array('domain' => '', 'email' => '', 'result' => htmlspecialchars($csrfError, ENT_QUOTES, 'UTF-8')));
+    exit;
+}
 
 // certbot is only Recommends: answer cleanly when it is missing
 if (!le_certbot_installed()) {

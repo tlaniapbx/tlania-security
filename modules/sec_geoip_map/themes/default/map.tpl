@@ -153,20 +153,20 @@ am4core.ready(function() {
         if(blockState[iso2]==1) {
             polygonSeries.getPolygonById(iso2).fill = am4core.color(none_color);
             blockState[iso2]=-1;
-            $.get( "index.php?menu=sec_geoip_map&rawmode=yes&noneblock="+iso2, function( data  ) {
+            $.post( "index.php", { menu: "sec_geoip_map", rawmode: "yes", noneblock: iso2 }, function( data  ) {
                 console.log(data);
             });
         } else  
         if(blockState[iso2]==-1) {
             polygonSeries.getPolygonById(iso2).fill = am4core.color(unblocked_color);
             blockState[iso2]=0;
-            $.get( "index.php?menu=sec_geoip_map&rawmode=yes&unblock="+iso2, function( data  ) {
+            $.post( "index.php", { menu: "sec_geoip_map", rawmode: "yes", unblock: iso2 }, function( data  ) {
                 console.log(data);
             });
         } else {
             blockState[iso2]=1;
             polygonSeries.getPolygonById(iso2).fill = am4core.color(blocked_color);
-            $.get( "index.php?menu=sec_geoip_map&rawmode=yes&block="+iso2, function( data  ) {
+            $.post( "index.php", { menu: "sec_geoip_map", rawmode: "yes", block: iso2 }, function( data  ) {
                 console.log(data);
             });
         }

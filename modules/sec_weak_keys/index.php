@@ -28,6 +28,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     //include module files
     include_once "modules/$module_name/configs/default.conf.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/paloSantoWeakKeys.class.php";
 
     load_language_module($module_name);
@@ -50,6 +51,15 @@ function _moduleContent(&$smarty, $module_name)
     $action = getAction();
     $content = "";
 
+    // Saving a new secret must be a POST with the session token
+    $csrfError = secCsrfGuard(in_array($action, array('save'), TRUE));
+    if (!is_null($csrfError)) {
+        $smarty->assign("mb_title", _tr("Error"));
+        $smarty->assign("mb_message", $csrfError);
+        secCsrfDropRequest();
+        $action = getAction();
+    }
+
     switch($action){
         case "change":
             $content = editWeakKeys($smarty, $module_name, $local_templates_dir, $pDB);
@@ -61,7 +71,7 @@ function _moduleContent(&$smarty, $module_name)
             $content = reportWeakKeys($smarty, $module_name, $local_templates_dir, $pDB);
             break;
     }
-    return $content;
+    return secCsrfDecorate($content);
 }
 
 function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)

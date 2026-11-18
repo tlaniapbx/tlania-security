@@ -20,6 +20,7 @@ function _moduleContent(&$smarty, $module_name)
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
     include_once "modules/$module_name/libs/letsencrypt.lib.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
 
     $httpHost = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
     if (isValidIP($httpHost)) {
@@ -70,7 +71,7 @@ function _moduleContent(&$smarty, $module_name)
     $smarty->assign("STEP10",     _tr(" Enjoy. ;)"));
     $smarty->assign("STEP11",     _tr("<small>Visit <strong>https://letsencrypt.org</strong> to know more about free certification process their TOS and License Agreement, this is a basic GUI for the APACHE CERTBOT and is provided as is and without warranty.If you have any questions please provide it in the forum.Don't forget to Donate to the Let's Encrypt Project</small>"));
 
-    $contenidoModulo = $smarty->fetch("$local_templates_dir/new.tpl");
+    $contenidoModulo = secCsrfDecorate($smarty->fetch("$local_templates_dir/new.tpl"));
 
     return $contenidoModulo;
 }

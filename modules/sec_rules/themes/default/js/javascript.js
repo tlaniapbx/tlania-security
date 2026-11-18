@@ -64,8 +64,9 @@ $(document).ready(function(){
     $(document).on('click',".activate", function(e) {
         $("body").addClass('waiting');
         $.ajax({
-            url : '/index.php?menu=sec_rules&action=Activate&rawmode=yes&id='+$(e.target).data('id'),
-            type : 'GET',
+            url : 'index.php',
+            type : 'POST',
+            data : { menu: 'sec_rules', action: 'Activate', rawmode: 'yes', id: $(e.target).data('id') },
         }).always(function(data) { 
            table.ajax.reload(); 
            geoiptable.ajax.reload();
@@ -78,8 +79,9 @@ $(document).ready(function(){
         console.log('body add class waiting');
         $("body").addClass('waiting');
         $.ajax({
-            url : '/index.php?menu=sec_rules&action=Desactivate&rawmode=yes&id='+$(e.target).data('id'),
-            type : 'GET',
+            url : 'index.php',
+            type : 'POST',
+            data : { menu: 'sec_rules', action: 'Desactivate', rawmode: 'yes', id: $(e.target).data('id') },
         }).always(function(data) { 
              table.ajax.reload(); 
              geoiptable.ajax.reload();

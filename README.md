@@ -53,6 +53,12 @@ junto con los forks `framework`, `firstboot`, `config_helpers`, `issabelPBX`, `p
   con SQL preparado; el usuario `asterisk` ya no puede hacer que fail2ban, certbot, `ssl.conf`
   o `jail.d` ejecuten comandos o lean archivos de root, y las entradas web no llegan sin
   escapar a un shell.
+- **CSRF:** toda acción que cambia estado en los módulos `sec_*` (reglas, activar/desactivar
+  el cortafuegos, puertos, lista blanca, bloqueo por país, fail2ban, claves, port knocking,
+  ajustes avanzados y Let's Encrypt) exige un POST con el token de la sesión, en el campo
+  `sec_csrf` o en la cabecera `X-CSRF-Token`; sin él responde 403 y no cambia nada. El
+  ayudante común es `modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php`: agrega el campo a
+  los formularios POST de cada página y la cabecera a sus peticiones AJAX de jQuery.
 
 **Pruebas:** `php tests/<nombre>_test.php` (por ejemplo `php tests/fw_nft_test.php`) para cada
 archivo `tests/*_test.php`, y `bash tests/packaging_test.sh`. La capa de docker

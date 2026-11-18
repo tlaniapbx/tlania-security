@@ -26,6 +26,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     //include module files
     include_once "modules/$module_name/configs/default.conf.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     load_language_module($module_name);
 
     //global variables
@@ -44,6 +45,15 @@ function _moduleContent(&$smarty, $module_name)
     //actions
     $accion = getAction();
     $content = "";
+
+    // Unbanning addresses must be a POST with the session token
+    $csrfError = secCsrfGuard(in_array($accion, array('delete'), TRUE));
+    if (!is_null($csrfError)) {
+        $smarty->assign("mb_title", _tr("Error"));
+        $smarty->assign("mb_message", $csrfError);
+        secCsrfDropRequest();
+        $accion = getAction();
+    }
   
     switch($accion){
         case 'delete':
@@ -53,7 +63,7 @@ function _moduleContent(&$smarty, $module_name)
             $content = reportBloqueados($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
     }
-    return $content;
+    return secCsrfDecorate($content);
 }
 
 // Run fb_client through issabel-helper (argv array, no shell); returns its stdout

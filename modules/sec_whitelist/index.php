@@ -27,6 +27,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     //include module files
     include_once "modules/$module_name/configs/default.conf.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/Issabelwhitelist.class.php";
 
     //include file language agree to issabel configuration
@@ -56,6 +57,15 @@ function _moduleContent(&$smarty, $module_name)
     $action = getAction();
     $content = "";
 
+    // Whitelist edits and deletions must be a POST with the session token
+    $csrfError = secCsrfGuard(in_array($action, array('save', 'delete'), TRUE));
+    if (!is_null($csrfError)) {
+        $smarty->assign("mb_title", _tr("Error"));
+        $smarty->assign("mb_message", $csrfError);
+        secCsrfDropRequest();
+        $action = getAction();
+    }
+
     switch($action){
         case 'save':
             $content = savewhitelist($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -73,7 +83,7 @@ function _moduleContent(&$smarty, $module_name)
             $content = reportwhitelist($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
     }
-    return $content;
+    return secCsrfDecorate($content);
 
 
 

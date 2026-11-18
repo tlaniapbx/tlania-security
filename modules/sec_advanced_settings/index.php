@@ -30,6 +30,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     //include module files
     include_once "modules/$module_name/configs/default.conf.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/paloSantoChangePassword.class.php";
 
     load_language_module($module_name);
@@ -50,6 +51,28 @@ function _moduleContent(&$smarty, $module_name)
     //actions
     $action = getAction();
     $content = "";
+
+    // Every settings change must be a POST with the session token
+    $csrfError = secCsrfGuard($action != 'view_form');
+    if (!is_null($csrfError)) {
+        if ($action == 'update_advanced_security_settings') {
+            $smarty->assign("mb_title", _tr("Error"));
+            $smarty->assign("mb_message", $csrfError);
+            secCsrfDropRequest();
+            $action = getAction();
+        } else {
+            $jsonObject = new PaloSantoJSON();
+            $jsonObject->set_message(array(
+                'result'        => FALSE,
+                'button_title'  => _tr("Dismiss"),
+                'message_title' => _tr("Error").":<br/>",
+                'message'       => htmlspecialchars($csrfError, ENT_QUOTES, 'UTF-8'),
+            ));
+            Header('Content-Type: application/json');
+            return $jsonObject->createJSON();
+        }
+    }
+
     switch($action){
         case "update_advanced_security_settings":
             $content = updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -64,7 +87,8 @@ function _moduleContent(&$smarty, $module_name)
             $content = viewFormAdvancedSecuritySettings($smarty, $module_name, $local_templates_dir, $arrConf);
             break;
     }
-    return $content;
+    // The update_status_* actions answer JSON; the rest is the settings page
+    return (strpos($action, 'update_status_') === 0) ? $content : secCsrfDecorate($content);
 }
 
 function viewFormAdvancedSecuritySettings($smarty, $module_name, $local_templates_dir, $arrConf)

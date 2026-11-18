@@ -33,6 +33,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     require_once "modules/$module_name/configs/default.conf.php";
     require_once "modules/$module_name/libs/paloSantoPortKnockUsers.class.php";
+    include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
 
     load_language_module($module_name);
 
@@ -47,13 +48,24 @@ function _moduleContent(&$smarty, $module_name)
 
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
+    // Deleting a user's authorizations and applying port changes must be a POST with the session token
+    $csrfError = secCsrfGuard(isset($_POST['delete']) || isset($_POST['apply']));
+    if (!is_null($csrfError)) {
+        $smarty->assign("mb_title", _tr("ERROR"));
+        $smarty->assign("mb_message", $csrfError);
+        secCsrfDropRequest();
+    }
+
     switch (getParameter('action')) {
     case 'new':
     case 'edit':
-        return addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        $content = addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        break;
     default:
-        return listPortKnockUsers($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        $content = listPortKnockUsers($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
+        break;
     }
+    return is_string($content) ? secCsrfDecorate($content) : $content;
 }
 
 function listPortKnockUsers(&$smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
