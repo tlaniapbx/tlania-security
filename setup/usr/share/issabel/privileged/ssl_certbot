@@ -24,13 +24,18 @@
  *                                       /etc/letsencrypt/values
  *  writeasteriskcert                    create /etc/asterisk/keys/asterisk.pem
  *                                       when it does not exist yet
+ *  writepem DIR                         internal, never as root: store the
+ *                                       PEM read from stdin as DIR/asterisk.pem
  *
  * Every argument is validated with an anchored allowlist; programs run with
  * an argv array (no shell). asterisk.pem is built only from fixed paths: the
  * certbot "live" files of the validated domain, or the mod_ssl default
- * self-signed pair. It is written through a temporary file and a rename, so
- * a symlink planted in the asterisk-owned /etc/asterisk/keys is replaced,
- * never followed.
+ * self-signed pair. Root never writes into the asterisk-owned
+ * /etc/asterisk/keys: it hands the PEM to "writepem" running as the asterisk
+ * user (runuser), so a symlink swapped in for the directory or the file
+ * gives nothing beyond asterisk's own permissions. The file is written
+ * through a temporary file and a rename (a planted symlink is replaced,
+ * never followed).
  */
 
 // Paths of external programs and files. Overridable only by code that
@@ -48,11 +53,15 @@ function sc_path($key)
         'default_cert' => '/etc/pki/tls/certs/localhost.crt',
         'default_key'  => '/etc/pki/tls/private/localhost.key',
         'pem_owner'    => 'asterisk',   // owner and group of asterisk.pem
+        'runuser'      => '/usr/sbin/runuser',
     );
     if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
         return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
     return $defaults[$key];
 }
+
+// Exit status of writepem when asterisk.pem already holds the PEM
+define('SC_PEM_UNCHANGED', 10);
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     exit(sc_main($argv));
@@ -92,6 +101,13 @@ function sc_main(array $argv)
         if (count($args) != 0) return sc_error('invalid number of arguments');
         if (file_exists(sc_path('keys_dir').'/asterisk.pem')) return 0;
         return sc_write_asterisk_pem(sc_read_vars_domain(), FALSE) ? 0 : 1;
+    case 'writepem':
+        if (count($args) != 1) return sc_error('invalid number of arguments');
+        if (function_exists('posix_geteuid') && posix_geteuid() == 0) return sc_error('writepem never runs as root');
+        if (!preg_match('|^/[^\0\n]{1,4095}$|D', $args[0])) return sc_error('invalid directory');
+        $pem = stream_get_contents(STDIN, 1048576);
+        if (!is_string($pem) || !sc_valid_pem($pem)) return sc_error('stdin is not a PEM certificate and key');
+        return sc_store_pem($args[0], $pem, NULL);
     default:
         return sc_error('usage: ssl_certbot insertservername|editservername|newcertificate|renewcertificate|writevars|writeasteriskcert');
     }
@@ -127,16 +143,20 @@ function sc_valid_email($s)
  * Run a program with an argv array (no shell), stdin from /dev/null.
  * $argv[0] is a key of sc_path(). Returns array(exit code, stdout, stderr).
  */
-function sc_run(array $argv)
+function sc_run(array $argv, $stdin = NULL)
 {
     $argv[0] = sc_path($argv[0]);
     $pipes = NULL;
     $proc = proc_open($argv, array(
-        0 => array('file', '/dev/null', 'r'),
+        0 => is_null($stdin) ? array('file', '/dev/null', 'r') : array('pipe', 'r'),
         1 => array('pipe', 'w'),
         2 => array('pipe', 'w'),
     ), $pipes);
     if (!is_resource($proc)) return array(127, '', "cannot run {$argv[0]}\n");
+    if (!is_null($stdin)) {
+        fwrite($pipes[0], $stdin);
+        fclose($pipes[0]);
+    }
     $out = stream_get_contents($pipes[1]);
     $err = stream_get_contents($pipes[2]);
     fclose($pipes[1]);
@@ -298,12 +318,11 @@ function sc_write_asterisk_pem($domain, $reload)
         $cert = @file_get_contents($pair[0]);
         $key = @file_get_contents($pair[1]);
         if ($cert === FALSE || $key === FALSE) continue;
-        if (strpos($cert, '-----BEGIN CERTIFICATE-----') === FALSE ||
-            !preg_match('/-----BEGIN [A-Z ]*PRIVATE KEY-----/', $key)) {
+        $pem = rtrim($cert)."\n".rtrim($key)."\n";
+        if (!sc_valid_pem($pem)) {
             fwrite(STDERR, "ERR: {$pair[0]} / {$pair[1]} are not a PEM certificate and key\n");
             return FALSE;
         }
-        $pem = rtrim($cert)."\n".rtrim($key)."\n";
         break;
     }
     if (is_null($pem)) {
@@ -313,28 +332,51 @@ function sc_write_asterisk_pem($domain, $reload)
 
     $dir = sc_path('keys_dir');
     $owner = sc_path('pem_owner');
+    $me = function_exists('posix_getpwuid') ? posix_getpwuid(posix_geteuid()) : FALSE;
+    if (!is_null($owner) && (!is_array($me) || $me['name'] !== $owner)) {
+        // Written by the owner of the keys directory, never by root
+        list($rc, , $err) = sc_run(array('runuser', '-u', $owner, '--', PHP_BINARY, __FILE__, 'writepem', $dir), $pem);
+        if ($rc != 0 && $rc != SC_PEM_UNCHANGED) fwrite(STDERR, $err);
+    } else {
+        $rc = sc_store_pem($dir, $pem, $owner);
+    }
+    if ($rc == SC_PEM_UNCHANGED) return TRUE;
+    if ($rc != 0) return FALSE;
+
+    if ($reload) sc_reload_asterisk();
+    return TRUE;
+}
+
+function sc_valid_pem($pem)
+{
+    return strpos($pem, '-----BEGIN CERTIFICATE-----') !== FALSE &&
+        preg_match('/-----BEGIN [A-Z ]*PRIVATE KEY-----/', $pem);
+}
+
+/**
+ * Store $pem as $dir/asterisk.pem (mode 0640, owner/group $owner when not
+ * NULL). Returns 0 when written, SC_PEM_UNCHANGED when the file already
+ * holds $pem (the daily renewal rewrites and reloads nothing), 1 on error.
+ */
+function sc_store_pem($dir, $pem, $owner)
+{
     if (is_link($dir)) {
         fwrite(STDERR, "ERR: $dir is a symbolic link\n");
-        return FALSE;
+        return 1;
     }
     if (!is_dir($dir)) {
         if (!@mkdir($dir, 0750)) {
             fwrite(STDERR, "ERR: cannot create $dir\n");
-            return FALSE;
+            return 1;
         }
         if (!is_null($owner)) {
             @lchown($dir, $owner);
             @lchgrp($dir, $owner);
         }
     }
-    // The daily renewal rewrites nothing (and reloads nothing) when the
-    // certificate did not change.
     $target = "$dir/asterisk.pem";
-    if (!is_link($target) && @file_get_contents($target) === $pem) return TRUE;
-    if (!sc_replace_file($target, $pem, 0640, $owner, $owner)) return FALSE;
-
-    if ($reload) sc_reload_asterisk();
-    return TRUE;
+    if (!is_link($target) && @file_get_contents($target) === $pem) return SC_PEM_UNCHANGED;
+    return sc_replace_file($target, $pem, 0640, $owner, $owner) ? 0 : 1;
 }
 
 /** Reload Asterisk (TLS transports and http) when it is running. */

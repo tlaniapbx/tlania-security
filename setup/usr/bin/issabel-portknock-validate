@@ -47,11 +47,18 @@
  * base de datos iptables.db. Si alguna etiqueta no se reconoce o no está entre
  * las autorizaciones, se rechaza toda la petición. Luego de validar esto, se
  * agrega la lista de puertos a la base de datos y se recarga el firewall.
+ *
+ * Anti-replay: the timestamp must be within KNOCK_WINDOW seconds of the
+ * clock and newer than the last knock accepted for the same user and source
+ * address (kept in the root-only STATE_DIR), so a captured packet cannot be
+ * sent again.
  */
 
 define('ACL_DB', '/var/www/db/acl.db');
 define('IPTABLES_DB', '/var/www/db/iptables.db');
 define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
+define('STATE_DIR', '/run/issabel-portknock');
+define('KNOCK_WINDOW', 300);
 
 if (count($argv) != 5) {
     fputs(STDERR, "Usage: issabel-portknock-validate eth-in source-ip username base64payload\n");
@@ -95,10 +102,72 @@ $sPlaintext = my_decrypt($sEncoded, $md5_password);
 if (!is_string($sPlaintext)) exit(6);
 
 $params = explode(':', $sPlaintext);
-if (count($params) != 3 || !ctype_digit($params[0]) || $ipFuente !== $params[1]) exit(6);
+if (count($params) != 3 || !preg_match('/^\d{1,12}$/D', $params[0]) || $ipFuente !== $params[1]) exit(6);
 $ports = explode(',', $params[2]);
 
-exit(validar_acceso_puertos($id_user, $eth_in, $params[1], $ports) ? 0 : 1);
+$timestamp = (int)$params[0];
+if (abs(time() - $timestamp) > KNOCK_WINDOW) exit(6);
+$lock = knock_lock();
+if ($lock === FALSE) exit(4);
+$knockKey = "$sUserName $ipFuente";
+$lastKnocks = read_last_knocks();
+if (isset($lastKnocks[$knockKey]) && $timestamp <= $lastKnocks[$knockKey]) exit(6);
+
+$bAccepted = validar_acceso_puertos($id_user, $eth_in, $params[1], $ports);
+if ($bAccepted) {
+    $lastKnocks[$knockKey] = $timestamp;
+    write_last_knocks($lastKnocks);
+}
+fclose($lock);
+exit($bAccepted ? 0 : 1);
+
+/* Root-only state directory (created 0700 under the root-owned /run);
+ * returns the open lock file (exclusive flock) or FALSE when unusable. */
+function knock_lock()
+{
+    if (!is_dir(STATE_DIR) && !@mkdir(STATE_DIR, 0700)) {
+        fputs(STDERR, "FATAL: cannot create ".STATE_DIR."\n");
+        return FALSE;
+    }
+    $st = @lstat(STATE_DIR);
+    if ($st === FALSE || ($st['mode'] & 0170000) != 0040000 || $st['uid'] != posix_geteuid() || ($st['mode'] & 0077) != 0) {
+        fputs(STDERR, "FATAL: ".STATE_DIR." is not a private directory of this user\n");
+        return FALSE;
+    }
+    $fh = @fopen(STATE_DIR.'/.lock', 'c');
+    if ($fh === FALSE || !flock($fh, LOCK_EX)) {
+        fputs(STDERR, "FATAL: cannot lock ".STATE_DIR."\n");
+        return FALSE;
+    }
+    return $fh;
+}
+
+// "user address" => timestamp of the last accepted knock, recent ones only
+function read_last_knocks()
+{
+    $knocks = array();
+    $content = @file_get_contents(STATE_DIR.'/last-knock');
+    if ($content === FALSE) return $knocks;
+    foreach (explode("\n", $content) as $line) {
+        $regs = NULL;
+        if (!preg_match('/^(\S+ \S+) (\d{1,12})$/D', $line, $regs)) continue;
+        // Older entries cannot matter: their timestamps are outside the window
+        if ((int)$regs[2] >= time() - 2 * KNOCK_WINDOW) $knocks[$regs[1]] = (int)$regs[2];
+    }
+    return $knocks;
+}
+
+function write_last_knocks(array $knocks)
+{
+    $content = '';
+    foreach ($knocks as $key => $ts) $content .= "$key $ts\n";
+    $file = STATE_DIR.'/last-knock';
+    $tmp = "$file.tmp".getmypid();
+    if (@file_put_contents($tmp, $content) === FALSE || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        fputs(STDERR, "ERR: cannot record the accepted knock\n");
+    }
+}
 
 function my_decrypt($encrypted,$md5_password) {
     list ($key,$iv) = generateKeyAndIV($md5_password);

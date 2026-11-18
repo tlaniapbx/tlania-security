@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 3
+Release: 4
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -20,6 +20,7 @@ Requires(post): coreutils
 Requires(post): grep
 Requires(post): sed
 Requires(post): util-linux
+Requires(post): findutils
 Requires(post): php-cli
 Requires(post): php-pdo
 Requires(post): systemd
@@ -47,6 +48,8 @@ Requires: fail2ban-sendmail
 # PHP pages and the privileged helpers (#!/usr/bin/php, PDO SQLite/MySQL)
 Requires: php-cli
 Requires: php-pdo
+# posix_geteuid/posix_getpwuid: root-only state directories, ssl_certbot
+Requires: php-process
 # commands: sqlite3 (purgeattacks cron)
 Requires: sqlite
 # commands: runuser, setsid
@@ -163,6 +166,18 @@ fi
 chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
 chmod 0755 /etc/fail2ban/jail.d 2>/dev/null || :
 chmod 0644 /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
+# BEGIN jail.d audit
+# A jail.d entry planted while el8 left the directory writable by asterisk
+# would run commands as root (actions): move every entry that is not
+# root-owned, or is group/other-writable, out of fail2ban's *.conf/*.local
+# names, and say so.
+find /etc/fail2ban/jail.d -mindepth 1 -maxdepth 1 ! -name issabel.conf ! -name '*.quarantine' \
+    \( ! -user root -o \( ! -type l -perm /022 \) \) -print0 2>/dev/null |
+while IFS= read -r -d '' f ; do
+    mv -f -- "$f" "$f.quarantine" &&
+        echo "WARNING: $f was not root-owned or was writable by others: moved to $f.quarantine" >&2
+done
+# END jail.d audit
 if [ -f /etc/fail2ban/jail.local ] && grep -q '^#START issabel' /etc/fail2ban/jail.local ; then
     sed -i '/^#START issabel/,/^#END issabel/d' /etc/fail2ban/jail.local
 fi
@@ -230,6 +245,21 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-4
+- fail2ban: jails banning the same address share its nftables element
+  per jail (action passes <name>; root-only /run/issabel-f2b-nft): an
+  unban from one jail keeps the others' bans and the element lasts as
+  long as the longest ban. fb_client setjail replaces multi-line values
+  whole; migrate gives an upgraded [asterisk] jail a single action.
+- %%post quarantines jail.d entries that are not root-owned or are
+  writable by others (planted while el8 left jail.d group-writable).
+- Port knocking: knocks older/newer than 300 s or not newer than the last
+  accepted one (same user and address) are refused (no replay); the Go
+  sample client always pads PKCS7 and checks its errors.
+- ssl_certbot: asterisk.pem is written by the asterisk user (runuser),
+  never by root inside the asterisk-owned /etc/asterisk/keys.
+- Requires php-process; Requires(post) findutils.
+
 * Sun Nov 15 2026 Issabel modernization <noreply@localhost> - 5.0.0-3
 - Firewall: the whitelist and fail2ban sets come before the conntrack
   accept in the input chain, so a ban also cuts established flows;

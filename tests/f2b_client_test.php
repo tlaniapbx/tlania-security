@@ -164,7 +164,36 @@ file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel
 $sb->reset();
 list($rc) = runPhp($script, array('migrate'));
 ok($rc === 0 && file_get_contents($jailFile) ===
-    "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\n[issabel-gui]\nbanaction = nftables-issabel\nenabled = 1\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
-    'migrate switches every jail to nftables-issabel and drops port');
+    "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\naction = %(banaction)s\n[issabel-gui]\nbanaction = nftables-issabel\nenabled = 1\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
+    'migrate switches every jail to nftables-issabel, drops port, single action in [asterisk]');
+
+// migrate on an el8 [asterisk] jail with fail2ban's two-line tcp/udp action:
+// both lines replaced by a single action (one attacks.db row per ban)
+file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel\n".
+    "action = %(banaction)s[name=asterisk-tcp, protocol=\"tcp\"]\n         %(banaction)s[name=asterisk-udp, protocol=\"udp\"]\n".
+    "maxretry = 5\n[sshd]\nenabled = 1\n");
+list($rc) = runPhp($script, array('migrate'));
+ok($rc === 0 && file_get_contents($jailFile) ===
+    "[asterisk]\nbanaction = nftables-issabel\naction = %(banaction)s\nmaxretry = 5\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
+    'migrate: upgraded [asterisk] jail gets a single action = %(banaction)s (continuation line dropped)');
+file_put_contents($jailFile, "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\n");
+list($rc) = runPhp($script, array('migrate'));
+$c = parseF2bConf($jailFile);
+ok($rc === 0 && isset($c['asterisk']['action']) && $c['asterisk']['action'] === '%(banaction)s',
+    'migrate: [asterisk] without an action line gets action = %(banaction)s');
+
+// setjail on a hand-written multi-line ignoreip: every continuation line is
+// replaced; other multi-line values and the rest of the section are kept
+file_put_contents($jailFile, "[sshd]\nenabled = 1\nignoreip = 127.0.0.1\n           10.0.0.0/8\n\t192.168.0.0/16\n".
+    "logpath = /var/log/secure\n          /var/log/messages\nmaxretry = 5\n\n[asterisk]\nenabled = 1\nignoreip = 127.0.0.1\n");
+$sb->reset();
+$sb->stubExit('systemctl', 3);
+list($rc) = runPhp($script, array('setjail', 'sshd', '--ignoreip=203.0.113.9'));
+unlink("$sb->dir/bin/systemctl.rc");
+ok($rc === 0 && file_get_contents($jailFile) ===
+    "[sshd]\nenabled = 1\nignoreip = 203.0.113.9\nlogpath = /var/log/secure\n          /var/log/messages\nmaxretry = 5\n\n[asterisk]\nenabled = 1\nignoreip = 127.0.0.1\n",
+    'setjail: multi-line ignoreip fully replaced, multi-line logpath and other sections kept');
+$c = parseF2bConf($jailFile);
+ok($c['sshd']['ignoreip'] === '203.0.113.9' && $c['sshd']['maxretry'] === '5', 'setjail: fail2ban reads the new ignoreip only');
 
 finish();

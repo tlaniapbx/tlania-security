@@ -112,6 +112,7 @@ $script = $sb->helper($VALIDATE, array(
     '/var/www/db/acl.db'        => $acl,
     '/var/www/db/iptables.db'   => $ipt,
     '/usr/share/issabel/privileged/fwconfig' => $fw,
+    '/run/issabel-portknock' => "$sb->dir/run-pk",
 ));
 $a = new PDO("sqlite:$acl");
 $a->exec('CREATE TABLE acl_user (id integer primary key, name varchar(50), description varchar(180), md5_password varchar(50), extension varchar(20))');
@@ -137,6 +138,28 @@ $good = knock(time().':203.0.113.50:SSH', $md5);
 list($rc) = runPhp($script, array('eth0', '203.0.113.50', 'admin', $good));
 ok($rc === 0 && rules($p) == array(array('eth0', '203.0.113.50', 10)), 'valid knock opens the authorized port');
 ok($sb->calls() === array(array('fwconfig', '--load')), 'firewall reloaded with fwconfig --load (argv)');
+
+// Replay: the captured packet (same timestamp) is refused; timestamps more
+// than 300 s away from the clock are refused; a fresh knock opens again.
+$p->exec('DELETE FROM portknock_user_current_rule');
+foreach (array(
+    array($good, 'replayed knock packet'),
+    array(knock((time() - 400).':203.0.113.50:SSH', $md5), 'timestamp 400 s old'),
+    array(knock((time() + 400).':203.0.113.50:SSH', $md5), 'timestamp 400 s ahead'),
+    array(knock('0:203.0.113.50:SSH', $md5), 'timestamp 0'),
+    ) as $case) {
+    $sb->reset();
+    list($rc) = runPhp($script, array('eth0', '203.0.113.50', 'admin', $case[0]));
+    ok($rc === 6 && count(rules($p)) == 0 && count($sb->calls()) == 0, "rejected ($case[1]): exit 6, no rule, no reload");
+}
+$sb->reset();
+list($rc) = runPhp($script, array('eth0', '203.0.113.50', 'admin', knock((time() + 1).':203.0.113.50:SSH', $md5)));
+ok($rc === 0 && count(rules($p)) == 1 && $sb->calls() === array(array('fwconfig', '--load')), 'a fresh knock (newer timestamp) is accepted');
+$sb->reset();
+list($rc) = runPhp($script, array('eth0', '203.0.113.53', 'admin', knock(time().':203.0.113.53:SSH', $md5)));
+ok($rc === 0 && count(rules($p)) == 2, 'the same user knocking from another address in the same second is accepted');
+$p->exec("DELETE FROM portknock_user_current_rule WHERE ip_source = '203.0.113.53'");
+ok(is_dir("$sb->dir/run-pk") && (fileperms("$sb->dir/run-pk") & 0777) === 0700, 'knock replay state directory is 0700');
 
 foreach (array(
     array(array('eth0;id', '203.0.113.51', 'admin', $good), 2, 'hostile interface name'),

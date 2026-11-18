@@ -28,7 +28,7 @@ REQ='^Requires(\([a-z,]+\))?:[[:space:]]*'
 for pkg in iptables iptables-services ipset-service ipset xtables-addons net-tools; do
     refute "spec: no dependency on $pkg" grep -Eq "^(Requires|Recommends)(\([a-z,]+\))?:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
 done
-for pkg in nftables fail2ban-server fail2ban-sendmail issabel-reports util-linux php-cli php-pdo; do
+for pkg in nftables fail2ban-server fail2ban-sendmail issabel-reports util-linux php-cli php-pdo php-process; do
     check "spec: Requires $pkg" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
 done
 check "spec: Requires issabel-framework >= 5.0.0-6" grep -Eq "${REQ}issabel-framework >= 5\.0\.0-6" "$BODY"
@@ -61,8 +61,30 @@ check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POS
 check "spec: enables issabel-firewall.service" grep -q 'systemctl enable issabel-firewall.service' <<<"$POST"
 refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
 PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
-check "spec: Release 3" grep -Eq '^Release:[[:space:]]*3$' "$SPEC"
+check "spec: Release 4" grep -Eq '^Release:[[:space:]]*4$' "$SPEC"
+check "spec: changelog entry 5.0.0-4" grep -Eq '^\* .* - 5\.0\.0-4$' "$SPEC"
 check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
+check "spec: Requires(post) findutils (jail.d audit)" grep -Eq '^Requires\(post\):[[:space:]]*findutils$' "$BODY"
+
+# el8 made jail.d group-writable by asterisk: %post quarantines every jail.d
+# entry that is not root-owned or is group/other-writable (issabel.conf is
+# fixed above it). Run the scriptlet block on a scratch directory: as a
+# non-root user every file here counts as "not root-owned".
+AUDIT=$(sed -n '/^# BEGIN jail.d audit/,/^# END jail.d audit/p' <<<"$POST")
+check "spec: %post has the jail.d audit block" test -n "$AUDIT"
+JD=$(mktemp -d)
+trap 'rm -f "$BODY"; rm -rf "$JD"' EXIT
+mkdir "$JD/jail.d"
+echo '[sshd]' > "$JD/jail.d/issabel.conf"
+echo '[evil]' > "$JD/jail.d/planted.local"
+echo '[old]' > "$JD/jail.d/old.conf.quarantine"
+ln -s /etc/passwd "$JD/jail.d/link.conf"
+AUDIT_ERR=$(sed "s|/etc/fail2ban/jail.d|$JD/jail.d|g" <<<"$AUDIT" | bash 2>&1 >/dev/null)
+check "jail.d audit: planted file moved to .quarantine" test -f "$JD/jail.d/planted.local.quarantine" -a ! -e "$JD/jail.d/planted.local"
+check "jail.d audit: planted symlink moved to .quarantine" test -L "$JD/jail.d/link.conf.quarantine" -a ! -e "$JD/jail.d/link.conf"
+check "jail.d audit: issabel.conf left in place" test -f "$JD/jail.d/issabel.conf"
+check "jail.d audit: an already quarantined file is not renamed again" test -f "$JD/jail.d/old.conf.quarantine"
+check "jail.d audit: a warning names the quarantined file" grep -q "planted.local" <<<"$AUDIT_ERR"
 check "spec: %preun deletes table inet issabel on erase, after disabling the units" \
     awk '/^if \[ \$1 -eq 0 \]/{e=1} e && /disable issabel-firewall/{d=1} e && d && /nft delete table inet issabel/{ok=1} /^fi$/{e=0} END{exit !ok}' <<<"$PREUN"
 refute "spec: %preun never deletes the table on upgrade" \

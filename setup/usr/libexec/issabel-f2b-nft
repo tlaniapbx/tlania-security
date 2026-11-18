@@ -22,10 +22,18 @@
  *                      are created and nothing is flushed: the chains belong to
  *                      fwconfig (issabel-firewall.service), which keeps the
  *                      elements of these sets across reloads.
- *  ban IP BANTIME      Add IP to f2b_v4 or f2b_v6 with "timeout BANTIMEs"
+ *  ban IP BANTIME [JAIL]
+ *                      Add IP to f2b_v4 or f2b_v6 with "timeout BANTIMEs"
  *                      (BANTIME -1: permanent, no timeout), then record the
  *                      attack in attacks.db.
- *  unban IP            Remove IP from its set (no error when it is absent).
+ *  unban IP [JAIL]     Remove IP from its set (no error when it is absent).
+ *
+ * Every jail bans into the same set element of an address. With JAIL (the
+ * <name> tag of the action) the bans of each address are tracked per jail in
+ * the root-only STATE_DIR: the element lasts as long as the longest live ban,
+ * and unbanning it from one jail re-adds it with the remaining time of the
+ * other jails instead of lifting their bans. Without JAIL (an action file
+ * kept from an older package) unban removes the element.
  *  log IP              Internal: record IP in attacks.db. ban runs it through
  *                      runuser as the asterisk user, which owns attacks.db.
  */
@@ -36,6 +44,7 @@ define('GEOIPLOOKUP', '/usr/bin/geoiplookup');
 define('ATTACKS_DB', '/var/www/db/attacks.db');
 define('DB_USER', 'asterisk');
 define('NFT_TABLE', 'issabel');
+define('STATE_DIR', '/run/issabel-f2b-nft');
 
 exit(main(array_slice($argv, 1)));
 
@@ -48,19 +57,21 @@ function main(array $args)
         if (count($args) != 0) return usage();
         return ensureSets() ? 0 : 1;
     case 'ban':
-        if (count($args) != 2) return usage();
+        if (count($args) < 2 || count($args) > 3) return usage();
         $ip = validIp($args[0]);
         $timeout = banTimeout($args[1]);
-        if (is_null($ip) || $timeout === FALSE) return usage();
-        if (!banIp($ip, $timeout)) return 1;
+        $jail = isset($args[2]) ? validJail($args[2]) : NULL;
+        if (is_null($ip) || $timeout === FALSE || $jail === FALSE) return usage();
+        if (!(is_null($jail) ? banIp($ip, $timeout) : banIpForJail($ip, $timeout, $jail))) return 1;
         // The ban is in place; a failed attacks.db record does not undo it
         runCommand(array(RUNUSER, '-u', DB_USER, '--', PHP_BINARY, __FILE__, 'log', $ip));
         return 0;
     case 'unban':
-        if (count($args) != 1) return usage();
+        if (count($args) < 1 || count($args) > 2) return usage();
         $ip = validIp($args[0]);
-        if (is_null($ip)) return usage();
-        return unbanIp($ip) ? 0 : 1;
+        $jail = isset($args[1]) ? validJail($args[1]) : NULL;
+        if (is_null($ip) || $jail === FALSE) return usage();
+        return unbanIpForJail($ip, $jail) ? 0 : 1;
     case 'log':
         if (count($args) != 1) return usage();
         $ip = validIp($args[0]);
@@ -73,7 +84,7 @@ function main(array $args)
 
 function usage()
 {
-    fwrite(STDERR, "Usage: issabel-f2b-nft start|check|ban IP BANTIME|unban IP\n");
+    fwrite(STDERR, "Usage: issabel-f2b-nft start|check|ban IP BANTIME [JAIL]|unban IP [JAIL]\n");
     return 2;
 }
 
@@ -88,6 +99,12 @@ function validIp($s)
 }
 
 function isIpv6($ip) { return (strpos($ip, ':') !== FALSE); }
+
+// fail2ban jail name (the <name> tag), or FALSE
+function validJail($s)
+{
+    return (is_string($s) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$/D', $s)) ? $s : FALSE;
+}
 
 /* fail2ban <bantime>: seconds (an integer, or a float with bantime.increment),
  * -1 for a permanent ban. Returns the timeout in whole seconds, NULL for no
@@ -133,6 +150,114 @@ function unbanIp($ip)
     $set = isIpv6($ip) ? 'f2b_v6' : 'f2b_v4';
     // "destroy" does not fail when the element (or the set) is already gone
     return (runCommand(array(NFT, 'destroy', 'element', 'inet', NFT_TABLE, $set, "{ $ip }")) == 0);
+}
+
+/* Replace the element of $ip in one nft transaction (no moment without the
+ * ban) with the timeout of the longest live ban in $bans. */
+function rewriteElement($ip, array $bans)
+{
+    $set = isIpv6($ip) ? 'f2b_v6' : 'f2b_v4';
+    $t = NFT_TABLE;
+    $timeout = elementTimeout($bans);
+    $element = is_null($timeout) ? "{ $ip }" : "{ $ip timeout {$timeout}s }";
+    $rules = "destroy element inet $t $set { $ip }\nadd element inet $t $set $element\n";
+    if (runCommand(array(NFT, '-f', '-'), $rules) == 0) return TRUE;
+    return (ensureSets() && runCommand(array(NFT, '-f', '-'), $rules) == 0);
+}
+
+/* Bans of $bans (jail => expiry time, 0 = permanent): NULL when one of them
+ * is permanent, else the seconds left of the longest one (at least 1). */
+function elementTimeout(array $bans)
+{
+    $now = time();
+    $max = 0;
+    foreach ($bans as $expiry) {
+        if ($expiry == 0) return NULL;
+        $max = max($max, $expiry - $now);
+    }
+    return max(1, $max);
+}
+
+function banIpForJail($ip, $timeout, $jail)
+{
+    $lock = lockState();
+    if ($lock === FALSE) return banIp($ip, $timeout);   // untracked, as without JAIL
+    $bans = readBans($ip);
+    $others = $bans;
+    unset($others[$jail]);
+    $bans[$jail] = is_null($timeout) ? 0 : time() + $timeout;
+    $ok = (count($others) == 0) ? banIp($ip, $timeout) : rewriteElement($ip, $bans);
+    if ($ok) writeBans($ip, $bans);
+    fclose($lock);
+    return $ok;
+}
+
+function unbanIpForJail($ip, $jail)
+{
+    $lock = lockState();
+    if ($lock === FALSE) return unbanIp($ip);
+    $bans = is_null($jail) ? array() : readBans($ip);
+    unset($bans[$jail]);
+    $ok = (count($bans) == 0) ? unbanIp($ip) : rewriteElement($ip, $bans);
+    if ($ok) writeBans($ip, $bans);
+    fclose($lock);
+    return $ok;
+}
+
+/* Root-only state directory (created 0700 under the root-owned /run);
+ * returns the open lock file (exclusive flock) or FALSE when unusable. */
+function lockState()
+{
+    if (!is_dir(STATE_DIR) && !@mkdir(STATE_DIR, 0700)) {
+        fwrite(STDERR, "ERR: cannot create ".STATE_DIR."\n");
+        return FALSE;
+    }
+    $st = @lstat(STATE_DIR);
+    if ($st === FALSE || ($st['mode'] & 0170000) != 0040000 || $st['uid'] != posix_geteuid() || ($st['mode'] & 0077) != 0) {
+        fwrite(STDERR, "ERR: ".STATE_DIR." is not a private directory of this user\n");
+        return FALSE;
+    }
+    $fh = @fopen(STATE_DIR.'/.lock', 'c');
+    if ($fh === FALSE || !flock($fh, LOCK_EX)) {
+        fwrite(STDERR, "ERR: cannot lock ".STATE_DIR."\n");
+        return FALSE;
+    }
+    return $fh;
+}
+
+function stateFile($ip) { return STATE_DIR.'/'.$ip; }
+
+// Live bans of $ip: jail => expiry time (0 = permanent); expired ones dropped
+function readBans($ip)
+{
+    $bans = array();
+    $content = @file_get_contents(stateFile($ip));
+    if ($content === FALSE) return $bans;
+    $now = time();
+    foreach (explode("\n", $content) as $line) {
+        $regs = NULL;
+        if (!preg_match('/^(\S+) (\d{1,12})$/D', $line, $regs) || validJail($regs[1]) === FALSE) continue;
+        $expiry = (int)$regs[2];
+        if ($expiry == 0 || $expiry > $now) $bans[$regs[1]] = $expiry;
+    }
+    return $bans;
+}
+
+// Store the bans of $ip (temporary file + rename); no file when there is none
+function writeBans($ip, array $bans)
+{
+    $file = stateFile($ip);
+    if (count($bans) == 0) {
+        @unlink($file);
+        return;
+    }
+    $content = '';
+    foreach ($bans as $jail => $expiry) $content .= "$jail $expiry\n";
+    $tmp = "$file.tmp".getmypid();
+    if (@file_put_contents($tmp, $content) === FALSE || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        fwrite(STDERR, "ERR: cannot record the bans of $ip\n");
+    }
 }
 
 /* Country of the attack as stored by the old action (geoiplookup country code,

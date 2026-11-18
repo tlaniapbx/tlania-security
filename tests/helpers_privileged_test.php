@@ -285,6 +285,45 @@ file_put_contents("$fr/le/values", "domain=../../pki\nemail=a@b.co\n");
 list($rc) = $sc(array('writeasteriskcert'));
 check($rc == 0 && file_get_contents("$fr/keys/asterisk.pem") === $CERT_D.$KEY_D, 'writeasteriskcert: an invalid stored domain is ignored (no path traversal)');
 
+// Run as root, asterisk.pem is written by a child running as its owner
+// (runuser), so a keys directory swapped for a symlink between the checks
+// and the write gives nothing beyond the owner's own permissions.
+file_put_contents("$bin/runuser", "#!/bin/bash\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg("$tmp/runuser.log")."\n".
+    "while [ \$# -gt 0 ] && [ \"\$1\" != \"--\" ]; do shift; done; shift\nexec \"\$@\"\n");
+chmod("$bin/runuser", 0755);
+$SCR = array_merge($SC, array('pem_owner' => 'pemowner-test', 'runuser' => "$bin/runuser"));
+$scr = function (array $argv) use ($SCR) { return run_helper('ssl_certbot', 'sc_main', $argv, $SCR); };
+unlink("$fr/keys/asterisk.pem");
+@unlink("$tmp/runuser.log");
+file_put_contents("$fr/le/values", "domain=pbx.example.com\nemail=a@b.co\n");
+fixtures(array('asterisk -rx core show version' => "Asterisk 24.0.0\n"));
+list($rc, , $err) = $scr(array('renewcertificate'));
+$ru = (string)@file_get_contents("$tmp/runuser.log");
+check($rc == 0 && file_get_contents("$fr/keys/asterisk.pem") === $CERT_LE.$KEY_LE && (fileperms("$fr/keys/asterisk.pem") & 0777) == 0640,
+    'asterisk.pem written by the owner\'s child process (content, mode 0640)'.($rc ? " rc=$rc $err" : ''));
+check($ru === '-u pemowner-test -- '.PHP_BINARY." $PRIV/ssl_certbot writepem $fr/keys\n",
+    'the writer runs as runuser -u <owner> -- php ssl_certbot writepem <keys dir> (argv)');
+check(in_array(array('asterisk', '-rx', 'core reload'), call_argvs(), TRUE), 'Asterisk reloaded after the owner wrote a new asterisk.pem');
+fixtures(array('asterisk -rx core show version' => "Asterisk 24.0.0\n"));
+list($rc) = $scr(array('renewcertificate'));
+check($rc == 0 && !in_array(array('asterisk', '-rx', 'core reload'), call_argvs(), TRUE), 'owner writer: unchanged asterisk.pem, no reload');
+// keys directory replaced by a symlink: the writer refuses it
+rename("$fr/keys", "$fr/keys.real");
+mkdir("$fr/elsewhere", 0755);
+symlink("$fr/elsewhere", "$fr/keys");
+list($rc) = $scr(array('renewcertificate'));
+check($rc == 1 && count(glob("$fr/elsewhere/*")) == 0 && count(glob("$fr/elsewhere/.*.tmp*")) == 0, 'owner writer refuses a symlinked keys directory');
+unlink("$fr/keys");
+rename("$fr/keys.real", "$fr/keys");
+// writepem input validation (run directly, as the test user)
+foreach (array(array(array('writepem', 'relative/dir'), "$CERT_D$KEY_D", 'relative directory'),
+    array(array('writepem', "$fr/keys"), "not a pem\n", 'stdin without certificate and key'),
+    array(array('writepem'), "$CERT_D$KEY_D", 'missing directory')) as $case) {
+    $before = file_get_contents("$fr/keys/asterisk.pem");
+    list($rc) = run_helper('ssl_certbot', 'sc_main', $case[0], $SC, $case[1]);
+    check($rc == 1 && file_get_contents("$fr/keys/asterisk.pem") === $before, 'writepem rejects '.$case[2]);
+}
+
 // ================================================================ manage_geoip_key
 echo "--- manage_geoip_key\n";
 $gr = "$tmp/georoot";

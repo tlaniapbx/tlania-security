@@ -10,9 +10,11 @@ import (
   "encoding/hex"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 )
 
@@ -33,13 +35,23 @@ func main() {
 	flag.Parse()
 
 	tstamp := time.Now().Unix()
-	externalContent, _ := http.Get("http://checkip.dyndns.com/")
+	externalContent, err := http.Get("http://checkip.dyndns.com/")
+	if err != nil {
+		fmt.Println("Unable to find the external IP address:", err)
+		return
+	}
 	defer externalContent.Body.Close()
-	buf := make([]byte, 1024)
-	externalContent.Body.Read(buf)
-	content := string(buf)
+	body, err := io.ReadAll(io.LimitReader(externalContent.Body, 4096))
+	if err != nil {
+		fmt.Println("Unable to find the external IP address:", err)
+		return
+	}
 	re := regexp.MustCompile(`Current IP Address: \[?([:.0-9a-fA-F]+)\]?`)
-	matches := re.FindStringSubmatch(content)
+	matches := re.FindStringSubmatch(string(body))
+	if matches == nil {
+		fmt.Println("Unable to find the external IP address in the checkip answer")
+		return
+	}
 	externalIP := matches[1]
 
 	data := fmt.Sprintf("%d:%s:%s", tstamp, externalIP, servicios)
@@ -54,7 +66,7 @@ func main() {
 
 	message := fmt.Sprintf("%s:%s", user, payload)
 
-	conn, err := net.Dial("udp", fmt.Sprintf("%s:%d", serverIP, serverPort))
+	conn, err := net.Dial("udp", net.JoinHostPort(serverIP, strconv.Itoa(serverPort)))
 	if err != nil {
 		fmt.Println("Error:", err)
 		return
@@ -72,18 +84,9 @@ func GetAESEncrypted(plaintext string, mkey string) (string, error) {
   key := fmt.Sprintf("%x", key1)
   iv := fmt.Sprintf("%x", iv1)
 
-	var plainTextBlock []byte
-	length := len(plaintext)
-
-	if length%16 != 0 {
-		extendBlock := 16 - (length % 16)
-		plainTextBlock = make([]byte, length+extendBlock)
-		copy(plainTextBlock[length:], bytes.Repeat([]byte{uint8(extendBlock)}, extendBlock))
-	} else {
-		plainTextBlock = make([]byte, length)
-	}
-
-	copy(plainTextBlock, plaintext)
+	// PKCS7 always adds padding (a full block when the length is a multiple
+	// of 16), as openssl_decrypt on the server expects
+	plainTextBlock := padPKCS7([]byte(plaintext), aes.BlockSize)
 	block, err := aes.NewCipher([]byte(key))
 
 	if err != nil {

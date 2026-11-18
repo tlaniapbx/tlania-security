@@ -25,8 +25,8 @@ $def = is_array($ini) && isset($ini['Definition']) ? $ini['Definition'] : array(
 $expect = array(
     'actionstart'   => '/usr/libexec/issabel-f2b-nft start',
     'actioncheck'   => '/usr/libexec/issabel-f2b-nft check',
-    'actionban'     => '/usr/libexec/issabel-f2b-nft ban <ip> <bantime>',
-    'actionunban'   => '/usr/libexec/issabel-f2b-nft unban <ip>',
+    'actionban'     => '/usr/libexec/issabel-f2b-nft ban <ip> <bantime> <name>',
+    'actionunban'   => '/usr/libexec/issabel-f2b-nft unban <ip> <name>',
     'actionstop'    => '',
 );
 foreach ($expect as $k => $v) {
@@ -44,11 +44,13 @@ $db = "$sb->dir/attacks.db";
 $pdo = new PDO("sqlite:$db");
 $pdo->exec('CREATE TABLE attacks (source text not null, datetime datetime, done int default 0, ip text)');
 $pdo = NULL;
+$stateDir = "$sb->dir/run-f2b";
 $script = $sb->helper($BACKEND, array(
     '/usr/sbin/nft'         => $nft,
     '/usr/sbin/runuser'     => $runuser,
     '/usr/bin/geoiplookup'  => $geo,
     '/var/www/db/attacks.db'=> $db,
+    '/run/issabel-f2b-nft'  => $stateDir,
 ));
 ok(!is_null($script), 'backend /usr/libexec/issabel-f2b-nft exists');
 
@@ -89,7 +91,7 @@ ok(count($calls) == 2 && $sb->stdinOf($keys[0]) === $sb->stdinOf($keys[1])
 // ban IPv4 with timeout
 $sb->reset();
 $sb->stubOutput('geoiplookup', "GeoIP Country Edition: US, United States\n");
-list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '203.0.113.5', 'bantime' => '43200')));
+list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '203.0.113.5', 'bantime' => '43200', 'name' => 'sshd')));
 $calls = nftCalls($sb);
 ok($rc === 0 && array_values($calls) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v4', '{ 203.0.113.5 timeout 43200s }')),
     'ban IPv4: nft add element inet issabel f2b_v4 { 203.0.113.5 timeout 43200s }');
@@ -101,7 +103,7 @@ ok(count($ru) == 1 && array_slice($ru[0], 1, 3) === array('-u', 'asterisk', '--'
 
 // ban IPv6 permanent (bantime -1), uppercase input normalized
 $sb->reset();
-list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '2001:DB8:0::7', 'bantime' => '-1')));
+list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '2001:DB8:0::7', 'bantime' => '-1', 'name' => 'sshd')));
 ok($rc === 0 && array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v6', '{ 2001:db8::7 }')),
     'ban IPv6 with bantime -1: f2b_v6 element without timeout');
 
@@ -114,9 +116,59 @@ ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabe
 // unban
 foreach (array(array('203.0.113.5', 'f2b_v4', '203.0.113.5'), array('2001:db8::7', 'f2b_v6', '2001:db8::7')) as $u) {
     $sb->reset();
-    list($rc) = runPhp($script, actionArgs(isset($def['actionunban']) ? $def['actionunban'] : '', array('ip' => $u[0])));
+    list($rc) = runPhp($script, actionArgs(isset($def['actionunban']) ? $def['actionunban'] : '', array('ip' => $u[0], 'name' => 'sshd')));
     ok($rc === 0 && array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'issabel', $u[1], "{ {$u[2]} }")),
         "unban {$u[0]}: nft destroy element inet issabel {$u[1]}");
+}
+
+// Jails share one set element per address: unbanning it from one jail keeps
+// the ban of another jail, and the element lasts as long as the longest ban.
+function rewriteOf(Sandbox $sb)
+{
+    $calls = nftCalls($sb);
+    if (count($calls) != 1 || current($calls) !== array('-f', '-')) return NULL;
+    return $sb->stdinOf(key($calls));
+}
+$sb->reset();
+runPhp($script, array('ban', '198.51.100.20', '600', 'asterisk'));
+ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v4', '{ 198.51.100.20 timeout 600s }')),
+    'shared ban: first jail adds the element');
+$sb->reset();
+list($rc) = runPhp($script, array('ban', '198.51.100.20', '43200', 'sshd'));
+$t = rewriteOf($sb);
+ok($rc === 0 && preg_match('/^destroy element inet issabel f2b_v4 \{ 198\.51\.100\.20 \}\nadd element inet issabel f2b_v4 \{ 198\.51\.100\.20 timeout (4319[0-9]|43200)s \}\n\z/', (string)$t),
+    'shared ban: a longer ban of a second jail extends the element in one nft transaction');
+$sb->reset();
+list($rc) = runPhp($script, array('unban', '198.51.100.20', 'asterisk'));
+$t = rewriteOf($sb);
+ok($rc === 0 && preg_match('/^destroy element inet issabel f2b_v4 \{ 198\.51\.100\.20 \}\nadd element inet issabel f2b_v4 \{ 198\.51\.100\.20 timeout (4319[0-9]|43200)s \}\n\z/', (string)$t),
+    'shared ban: unban from asterisk keeps the sshd ban (element re-added with its remaining time)');
+$sb->reset();
+list($rc) = runPhp($script, array('unban', '198.51.100.20', 'sshd'));
+ok($rc === 0 && array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'issabel', 'f2b_v4', '{ 198.51.100.20 }')),
+    'shared ban: unban from the last jail removes the element');
+$sb->reset();
+runPhp($script, array('ban', '2001:db8::20', '-1', 'asterisk'));
+runPhp($script, array('ban', '2001:db8::20', '600', 'sshd'));
+$t = rewriteOf($sb);
+ok($t === NULL && count(nftCalls($sb)) == 2 && strpos((string)$sb->stdinOf(array_keys(nftCalls($sb))[1]), "add element inet issabel f2b_v6 { 2001:db8::20 }\n") !== FALSE,
+    'shared ban: a permanent ban stays permanent when another jail bans for less');
+$sb->reset();
+runPhp($script, array('unban', '2001:db8::20', 'asterisk'));
+$t = rewriteOf($sb);
+ok(preg_match('/add element inet issabel f2b_v6 \{ 2001:db8::20 timeout (59[0-9]|600)s \}\n\z/', (string)$t) === 1,
+    'shared ban: unban of the permanent jail leaves the other jail\'s timed ban');
+$sb->reset();
+runPhp($script, array('unban', '2001:db8::20'));
+ok(array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'issabel', 'f2b_v6', '{ 2001:db8::20 }')),
+    'unban without a jail name (old action file) removes the element');
+ok(is_dir($stateDir) && (fileperms($stateDir) & 0777) === 0700 && count(glob("$stateDir/*")) == 0,
+    'ban state directory is 0700 and empty once every ban is lifted');
+foreach (array(array('ban', '1.2.3.4', '60', 'x;id'), array('ban', '1.2.3.4', '60', '../../etc'), array('unban', '1.2.3.4', '-x'),
+    array('ban', '1.2.3.4', '60', 'sshd', 'extra')) as $args) {
+    $sb->reset();
+    list($rc) = runPhp($script, $args);
+    ok($rc === 2 && count($sb->calls()) == 0, 'rejected jail name without running anything: '.implode(' ', $args));
 }
 
 // missing table: ban creates the sets and retries once
@@ -153,7 +205,7 @@ ok(lastAttack($db) === array("X'); DROP TABLE attacks; --", '203.0.113.8'),
     'SQL in the geoiplookup output is stored as text, table intact');
 
 $row = (new PDO("sqlite:$db"))->query('SELECT COUNT(*) FROM attacks')->fetch(PDO::FETCH_NUM);
-ok($row[0] == 5, 'every ban produced one attacks row');
+ok($row[0] == 9, 'every ban produced one attacks row');
 
 // geoiplookup is optional
 $noGeo = $sb->helper($BACKEND, array(

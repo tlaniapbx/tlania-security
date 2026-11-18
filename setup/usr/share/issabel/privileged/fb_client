@@ -32,7 +32,8 @@
  *                            commas (may be empty).
  *  migrate                   Point every jail at the nftables-issabel action,
  *                            drop the obsolete port settings of the iptables
- *                            action and make the file root-owned 0644.
+ *                            action, give [asterisk] a single action instance
+ *                            and make the file root-owned 0644.
  */
 
 define('FAIL2BAN_CLIENT', '/usr/bin/fail2ban-client');
@@ -254,13 +255,18 @@ function migrate()
         setValue($ini, $jail, 'banaction', BANACTION);
         removeValue($ini, $jail, 'port');
     }
+    // fail2ban's stock [asterisk] jail runs its action twice (-tcp and -udp
+    // instances): two attacks.db rows per ban. Same line as the shipped file.
+    if (isset($ini['index']['asterisk'])) setValue($ini, 'asterisk', 'action', '%(banaction)s');
     return writeJailFile($ini) ? 0 : 1;
 }
 
 /* Line-preserving parser for the jail file: 'lines' keeps every line,
- * 'index' maps section => array(key => line number), 'end' is the last line
- * of each section and 'append' the new settings written after it. Keys are
- * case sensitive, as fail2ban reads them. */
+ * 'index' maps section => array(key => line number), 'cont' section =>
+ * array(key => line numbers of its indented continuation lines, as
+ * fail2ban's configparser joins them), 'end' is the last line of each
+ * section and 'append' the new settings written after it. Keys are case
+ * sensitive, as fail2ban reads them. */
 function readJailFile()
 {
     $content = @file_get_contents(JAIL_FILE);
@@ -268,18 +274,28 @@ function readJailFile()
         fwrite(STDERR, "ERR: unable to read ".JAIL_FILE."\n");
         return NULL;
     }
-    $ini = array('lines' => array(), 'index' => array(), 'end' => array(), 'append' => array());
+    $ini = array('lines' => array(), 'index' => array(), 'cont' => array(), 'end' => array(), 'append' => array());
     $section = NULL;
+    $key = NULL;
     foreach (preg_split('/\r?\n/', rtrim($content, "\r\n")) as $n => $line) {
         $ini['lines'][$n] = $line;
         $regs = NULL;
         if (preg_match('/^\[([^\]]+)\]\s*$/', $line, $regs)) {
             $section = $regs[1];
+            $key = NULL;
             if (!isset($ini['index'][$section])) $ini['index'][$section] = array();
             $ini['end'][$section] = $n;
         } elseif (!is_null($section) && preg_match('/^([A-Za-z0-9_.]+)\s*[=:]/', $line, $regs)) {
-            $ini['index'][$section][$regs[1]] = $n;
+            $key = $regs[1];
+            $ini['index'][$section][$key] = $n;
+            $ini['cont'][$section][$key] = array();
             $ini['end'][$section] = $n;
+        } elseif (!is_null($key) && preg_match('/^\s+\S/', $line)) {
+            // Indented line: continuation of the value of $key
+            $ini['cont'][$section][$key][] = $n;
+            $ini['end'][$section] = $n;
+        } elseif (!is_null($section) && preg_match('/^\S/', $line) && !preg_match('/^[#;]/', $line)) {
+            $key = NULL;    // unparsed setting: what follows does not continue $key
         }
     }
     return $ini;
@@ -290,6 +306,9 @@ function setValue(array &$ini, $section, $key, $value)
     $line = ($value === '') ? "$key =" : "$key = $value";
     if (isset($ini['index'][$section][$key])) {
         $ini['lines'][$ini['index'][$section][$key]] = $line;
+        // The new value is single-line: drop the continuation lines of the old one
+        foreach ($ini['cont'][$section][$key] as $n) unset($ini['lines'][$n]);
+        $ini['cont'][$section][$key] = array();
     } else {
         $ini['append'][$section][$key] = $line;
     }
@@ -299,7 +318,9 @@ function removeValue(array &$ini, $section, $key)
 {
     if (isset($ini['index'][$section][$key])) {
         unset($ini['lines'][$ini['index'][$section][$key]]);
+        foreach ($ini['cont'][$section][$key] as $n) unset($ini['lines'][$n]);
         unset($ini['index'][$section][$key]);
+        unset($ini['cont'][$section][$key]);
     }
     unset($ini['append'][$section][$key]);
 }
