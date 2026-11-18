@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 5
+Release: 6
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,10 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-6
+- jQuery 3: sec_rules toastr binds with .on() instead of .hover()/.click()
+  (no jquery-migrate warning).
+
 * Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-5
 - jQuery 3: jquery.ibutton replaced by an on/off switch; sec_rules Chosen
   and DataTables patched for jQuery 3; module JS ported to jQuery 3.

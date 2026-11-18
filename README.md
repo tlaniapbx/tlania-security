@@ -86,4 +86,4 @@ GPLv2 or Later
 
 ### jQuery 3 (noviembre 2026)
 
-Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Se reemplazó jquery.ibutton por un interruptor on/off propio compatible con jQuery 3 y se modernizó el código jQuery de los módulos (Chosen y DataTables de sec_rules parchados).
+Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Se reemplazó jquery.ibutton por un interruptor on/off propio compatible con jQuery 3 y se modernizó el código jQuery de los módulos (Chosen y DataTables de sec_rules parchados). La copia de toastr de sec_rules usa `.on()` en lugar de `.hover()`/`.click()`, sin avisos de jquery-migrate.
