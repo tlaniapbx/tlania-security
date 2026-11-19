@@ -95,7 +95,10 @@ try {
     fputs(STDERR, "FATAL: unable to query user - ".$e->getMessage()."\n");
     exit(4);
 }
-if (is_null($md5_password)) exit(5);
+/* Only portknock users keep md5_password (the client derives its AES key
+ * from md5(password)); everyone else has '' there. Refuse anything that is
+ * not an MD5 hex digest: an empty value would make sha256('') the key. */
+if (!is_string($md5_password) || !preg_match('/^[0-9a-fA-F]{32}$/D', $md5_password)) exit(5);
 
 // Desencriptación y validación de payload
 $sPlaintext = my_decrypt($sEncoded, $md5_password);

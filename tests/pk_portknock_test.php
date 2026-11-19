@@ -118,13 +118,16 @@ $a = new PDO("sqlite:$acl");
 $a->exec('CREATE TABLE acl_user (id integer primary key, name varchar(50), description varchar(180), md5_password varchar(50), extension varchar(20))');
 $md5 = md5('secret');
 $a->exec("INSERT INTO acl_user (id, name, md5_password) VALUES (1, 'admin', '$md5')");
+// Web users that are not portknock users keep md5_password = '' (salted
+// password_hash only): an empty or malformed value must never become a key.
+$a->exec("INSERT INTO acl_user (id, name, md5_password) VALUES (2, 'nomd5', ''), (3, 'nullmd5', NULL), (4, 'badmd5', 'zz".str_repeat('0', 30)."'), (5, 'shortmd5', '".substr($md5, 0, 31)."')");
 $a = NULL;
 $p = new PDO("sqlite:$ipt");
 $p->exec('CREATE TABLE port (id integer primary key, name varchar(15) not null, protocol varchar(7) not null, details varchar(50) not null, comment varchar(100))');
 $p->exec('CREATE TABLE portknock_user_auth (id integer PRIMARY KEY, id_user integer NOT NULL, id_port integer NOT NULL)');
 $p->exec('CREATE TABLE portknock_user_current_rule (id integer PRIMARY KEY, eth_in varchar(15) NOT NULL, ip_source varchar(50) NOT NULL, id_portknock_auth integer NOT NULL, rule_start datetime NOT NULL)');
 $p->exec("INSERT INTO port VALUES (1, 'SSH', 'TCP', '22', ''), (2, 'HTTPS', 'TCP', '443', '')");
-$p->exec("INSERT INTO portknock_user_auth VALUES (10, 1, 1)");
+$p->exec("INSERT INTO portknock_user_auth VALUES (10, 1, 1), (11, 2, 1), (12, 3, 1), (13, 4, 1), (14, 5, 1)");
 
 // Same encryption as the portknock client: AES-256-CBC, key/iv from sha256(md5)
 function knock($plaintext, $md5)
@@ -168,6 +171,10 @@ foreach (array(
     array(array('eth0', '203.0.113.51', 'admin', 'not base64!'), 2, 'invalid payload'),
     array(array('eth0', '203.0.113.51', 'admin'), 2, 'missing argument'),
     array(array('eth0', '203.0.113.51', 'nobody', $good), 5, 'unknown user'),
+    array(array('eth0', '203.0.113.51', 'nomd5', knock(time().':203.0.113.51:SSH', '')), 5, "md5_password '' (key from an empty string)"),
+    array(array('eth0', '203.0.113.51', 'nullmd5', knock(time().':203.0.113.51:SSH', '')), 5, 'md5_password NULL'),
+    array(array('eth0', '203.0.113.51', 'badmd5', knock(time().':203.0.113.51:SSH', 'zz'.str_repeat('0', 30))), 5, 'md5_password not hex'),
+    array(array('eth0', '203.0.113.51', 'shortmd5', knock(time().':203.0.113.51:SSH', substr($md5, 0, 31))), 5, 'md5_password of 31 hex chars'),
     array(array('eth0', '203.0.113.51', 'admin', $good), 6, 'payload address differs from the source'),
     array(array('eth0', '203.0.113.52', 'admin', knock(time().":203.0.113.52:SSH' OR 1=1 --", $md5)), 1, 'port label not authorized (SQL text)'),
     array(array('eth0', '203.0.113.52', 'admin', knock(time().':203.0.113.52:HTTPS', $md5)), 1, 'port not granted to the user'),

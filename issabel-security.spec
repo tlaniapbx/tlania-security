@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 6
+Release: 7
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,12 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-7
+- issabel-portknock-validate refuses a user whose md5_password is empty or
+  not 32 hex characters (exit 5, as an unknown user): the framework keeps
+  the MD5 only for portknock users, and an empty value would have made
+  sha256('') the AES key.
+
 * Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-6
 - jQuery 3: sec_rules toastr binds with .on() instead of .hover()/.click()
   (no jquery-migrate warning).

@@ -52,7 +52,9 @@ junto con los forks `framework`, `firstboot`, `config_helpers`, `issabelPBX`, `p
 - **Seguridad:** los ayudantes root aceptan solo argumentos validados, sin cadenas de shell y
   con SQL preparado; el usuario `asterisk` ya no puede hacer que fail2ban, certbot, `ssl.conf`
   o `jail.d` ejecuten comandos o lean archivos de root, y las entradas web no llegan sin
-  escapar a un shell.
+  escapar a un shell. `issabel-portknock-validate` rechaza a un usuario cuyo `md5_password`
+  está vacío o no es un MD5 hexadecimal (el framework lo guarda solo para usuarios de port
+  knocking; los demás usan `password_hash` con sal).
 - **CSRF:** toda acción que cambia estado en los módulos `sec_*` (reglas, activar/desactivar
   el cortafuegos, puertos, lista blanca, bloqueo por país, fail2ban, claves, port knocking,
   ajustes avanzados y Let's Encrypt) exige un POST con el token de la sesión, en el campo
