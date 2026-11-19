@@ -171,7 +171,7 @@ class paloSantoWeakKeys {
             return FALSE;
         }
         $arrParam = array((string)$arrValues['new_key'], (string)$arrValues['id']);
-        $result = $this->_DB->genQuery("UPDATE $table SET data = ? WHERE id = ? AND keyword = 'secret'", $arrParam);
+        $result = $this->_DB->genQuery("UPDATE $table SET data = ? WHERE id = CAST(? AS CHAR) AND keyword = 'secret'", $arrParam);
         if ($result == FALSE) {
             $this->errMsg = $this->_DB->errMsg;
             return FALSE;

@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 7
+Release: 8
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,11 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-8
+- Weak keys: the secret UPDATE compares the device id as text; with a PJSIP
+  trunk in the sip table MariaDB (strict mode) refused it ("Truncated
+  incorrect DECIMAL value: 'pjsip-1'").
+
 * Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-7
 - issabel-portknock-validate refuses a user whose md5_password is empty or
   not 32 hex characters (exit 5, as an unknown user): the framework keeps

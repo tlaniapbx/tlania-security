@@ -59,4 +59,10 @@ $ctx = $db->getFirstRowQuery("SELECT data FROM sip WHERE id = '100' AND keyword 
 check($ctx[0] === 'from-internal', 'other pjsip keywords untouched');
 check($wk->saveNewKey(array('id' => '400', 'new_key' => 'NewSecret99'), 'dahdi') === FALSE, 'saveNewKey refuses other technologies');
 
+/* MariaDB (strict mode) refused the UPDATE when id was bound as a number and
+ * the sip table held PJSIP trunk rows ("Truncated incorrect DECIMAL value:
+ * 'pjsip-1'", found on a real server): the id is compared as text. */
+$src = file_get_contents(dirname(__DIR__).'/modules/sec_weak_keys/libs/paloSantoWeakKeys.class.php');
+check(strpos($src, "WHERE id = CAST(? AS CHAR) AND keyword = 'secret'") !== FALSE, 'saveNewKey compares the device id as text');
+
 finish();
