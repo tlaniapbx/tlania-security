@@ -53,15 +53,46 @@ class paloSantoAdvancedSecuritySettings{
     function changeIssabelPBXPassword($ipbx_password, $arrConf)
     {
       // No transaction: ALTER USER commits implicitly in MariaDB (a PDO
-      // commit()/rollBack() afterwards throws), and neither it nor the
-      // configuration files could be rolled back anyway. Each step stops
-      // the sequence when it fails.
+      // commit()/rollBack() afterwards throws). When a step fails, the
+      // earlier ones are undone with the values read before starting, so
+      // MariaDB and the configuration files never disagree.
+      $row = $this->_DB->getFirstRowQuery("SELECT password_sha1 FROM ampusers WHERE username = 'admin'", TRUE);
+      $oldHash = (is_array($row) && isset($row['password_sha1'])) ? (string)$row['password_sha1'] : NULL;
+      $oldDbPassword = $this->currentDatabasePassword();
+
       //Paso #1: Actualizar la clave del usuario Admin.
       if (!$this->updateIssabelPBXPasswordAdmin($ipbx_password)) return false;
       //Paso #2: Asignar el password ingresado al usuario asteriskuser.
-      if (!$this->createAsteriskUser($ipbx_password)) return false;
+      if (!$this->createAsteriskUser($ipbx_password)) {
+          $this->restoreAdminHash($oldHash);
+          return false;
+      }
       //Paso #3: Actualizar los archivos de configuración.
-      return $this->updateConfFiles($ipbx_password,$arrConf);
+      $result = $this->updateConfFiles($ipbx_password,$arrConf);
+      if (!$result['result']) {
+          $sErr = $this->errMsg;
+          if (!is_null($oldDbPassword)) $this->createAsteriskUser($oldDbPassword);
+          $this->restoreAdminHash($oldHash);
+          $this->errMsg = $sErr;
+      }
+      return $result;
+    }
+
+    /* Password of asteriskuser in the issabelPBX configuration, or NULL. */
+    private function currentDatabasePassword()
+    {
+        $sFile = isset($this->arrConf['ipbx_conf']) ? $this->arrConf['ipbx_conf'] : '/etc/issabelpbx.conf';
+        $s = is_readable($sFile) ? (string)file_get_contents($sFile) : '';
+        $regs = NULL;
+        if (preg_match("/^\\\$amp_conf\\['AMPDBPASS'\\]\\s*=\\s*'((?:[^'\\\\]|\\\\.)*)'\\s*;/m", $s, $regs))
+            return stripcslashes($regs[1]);
+        return NULL;
+    }
+
+    private function restoreAdminHash($oldHash)
+    {
+        if (is_null($oldHash)) return;
+        $this->_DB->genQuery("UPDATE ampusers SET password_sha1 = ? WHERE username = 'admin'", array($oldHash));
     }
 
     private function updateIssabelPBXPasswordAdmin($ipbx_password)
@@ -91,7 +122,7 @@ class paloSantoAdvancedSecuritySettings{
    private function updateConfFiles($ipbx_password,$arrConf){
         // The password goes to the helper on stdin, not on its command line
         // (visible to every local user in the process list).
-        list($retval, $output) = self::runHelper(
+        list($retval, $output) = static::runHelper(
             array('/usr/bin/issabel-helper', 'setadminpwd', '--stdin'), $ipbx_password."\n");
         $arrResult = array(
             'result'            => ($retval == 0),

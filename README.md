@@ -94,3 +94,4 @@ Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Se re
 - Firewall: una regla nueva queda antes del rechazo general de su cadena; antes quedaba después y no tenía efecto hasta reordenarla.
 - portknock: `issabel-portknock-validate` y `-cleanup` (root) ya no abren `acl.db` ni `iptables.db` (son de `asterisk`): las consultas corren en un proceso hijo como `asterisk`.
 - Firewall: al actualizar se agregan los puertos SIP-TCP 5060 y SIP-TLS 5061 con sus reglas de aceptación (antes solo los tenían las instalaciones nuevas).
+- Ajustes avanzados: si falla un paso del cambio de contraseña de la base de issabelPBX, se deshacen los anteriores (antes MariaDB y los archivos de configuración podían quedar con contraseñas distintas).
