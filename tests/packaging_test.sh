@@ -61,7 +61,7 @@ check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POS
 check "spec: enables issabel-firewall.service" grep -q 'systemctl enable issabel-firewall.service' <<<"$POST"
 refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
 PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
-check "spec: Release 16" grep -Eq '^Release:[[:space:]]*16$' "$SPEC"
+check "spec: Release 17" grep -Eq '^Release:[[:space:]]*17$' "$SPEC"
 check "spec: changelog entry 5.0.0-7" grep -Eq '^\* .* - 5\.0\.0-7$' "$SPEC"
 check "spec: changelog entry 5.0.0-4" grep -Eq '^\* .* - 5\.0\.0-4$' "$SPEC"
 check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
@@ -128,4 +128,11 @@ check "renewssl: uses the ssl_certbot helper" grep -q '/usr/share/issabel/privil
 
 echo
 if [ $fails -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
+
+# Every .lang file compiles: a parse error in one is a fatal error for every
+# page of its module in that language (PHP 8 throws ParseError from include)
+for f in $(find "$REPO/modules" -name '*.lang'); do
+    check "lang compiles: ${f#$REPO/}" php -l "$f"
+done
+
 echo "all checks passed"

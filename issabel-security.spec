@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 16
+Release: 17
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,10 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-17
+- Portuguese (br) sec_advanced_settings br.lang had a PHP syntax error: every page of the
+  module failed in that language on PHP 8.
+
 * Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-16
 - Firewall: SUBMISSION (TCP 587) port and ACCEPT rule before the catch-all, for
   the authenticated mail submission of issabel-email (fail2ban postfix-sasl
