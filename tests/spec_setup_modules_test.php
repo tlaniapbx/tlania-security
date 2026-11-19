@@ -153,6 +153,7 @@ class TxFakeDB
         $this->log[] = strtok(ltrim($q), ' ');
         return TRUE;
     }
+    function getFirstRowQuery($q, $assoc = FALSE, $p = array()) { return array(); }
 }
 attempt('password change without a transaction around ALTER USER', function () {
     $db = new TxFakeDB();
