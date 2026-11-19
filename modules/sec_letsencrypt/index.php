@@ -62,7 +62,7 @@ function _moduleContent(&$smarty, $module_name)
     $smarty->assign("STEP1",      _tr("1.- Create a Valid Domain by purchasing it with you preferred Vendor or get one from free DDNS service like No-Ip.org"));
     $smarty->assign("STEP2",      _tr("2.- Be sure that you domain is redirected to your PBX Service."));
     $smarty->assign("STEP3",      _tr("3.- Open the 443 and 80 ports in your firewall and redirect to your PBX."));
-    $smarty->assign("STEP4",      _tr("4.- In the field DOMAIN enter your domain to obtain a valid certificate. You can add many domains comma separated"));
+    $smarty->assign("STEP4",      _tr("4.- In the field DOMAIN enter the domain to obtain a valid certificate for (one domain)."));
     $smarty->assign("STEP5",      _tr("5.- In the field EMAIL enter your email to register your account."));
     $smarty->assign("STEP6",      _tr("6.- To renew your certificate press the Renew button."));
     $smarty->assign("STEP7",      _tr("7.- For test certificates enable the Staging checkbox."));

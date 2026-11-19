@@ -185,10 +185,9 @@ function addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $
         		}
         	}
         }
-        if (!$bExito) { return $bExito; }
-        
-        // Ingresar la autorización de los puertos nuevos
-        foreach ($listaNuevosPuertos as $id_port) {
+        // Ingresar la autorización de los puertos nuevos (on a failed deletion
+        // the form is shown again with the error, like a failed insertion)
+        if ($bExito) foreach ($listaNuevosPuertos as $id_port) {
         	if (in_array($id_port, $listaIdPuertos) && !isset($portauths[$id_port])) {
         		$id_nueva_auth = $pk->insertAuthorization($id_user, $id_port);
                 if (is_null($id_nueva_auth)) {

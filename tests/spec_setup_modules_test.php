@@ -183,5 +183,14 @@ foreach (array('en', 'es') as $l) {
 foreach (array("$tmp/db/iptables.db", "$tmp/db/attacks.db", "$tmp/values") as $f) @unlink($f);
 @rmdir("$tmp/db");
 @rmdir($tmp);
+// Port knocking users: a failed deletion shows the form with the error
+// (it returned FALSE as the page content: blank page)
+$pkSrc = file_get_contents("$ROOT/modules/sec_portknock_users/index.php");
+check(strpos($pkSrc, 'if (!$bExito) { return $bExito; }') === FALSE, 'portknock users: failed deletion does not return FALSE as the page');
+// Let's Encrypt: the help matches the validator (one domain)
+$leSrc = file_get_contents("$ROOT/modules/sec_letsencrypt/index.php");
+check(strpos($leSrc, 'many domains comma separated') === FALSE && strpos($leSrc, '(one domain)') !== FALSE,
+    'letsencrypt help: one domain, like the validator');
+
 echo "\n$passes passed, $failures failed\n";
 exit($failures ? 1 : 0);
