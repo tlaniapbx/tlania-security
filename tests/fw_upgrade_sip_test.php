@@ -17,7 +17,7 @@ function check($name, $ok, $detail = '')
 $repo = dirname(__DIR__);
 $schema = file_get_contents("$repo/setup/db/install/iptables/1_schema.sql");
 // the update that runs when upgrading from the releases before it
-$updates = glob("$repo/setup/db/update/iptables/version_sql/6_*.sql");
+$updates = array_merge(glob("$repo/setup/db/update/iptables/version_sql/6_*.sql"), glob("$repo/setup/db/update/iptables/version_sql/7_*.sql"));
 
 function db_from($sql)
 {
@@ -46,7 +46,7 @@ function reject_order(PDO $db)
 $old = preg_replace("/^INSERT INTO port[^\n]*'SIP-T(CP|LS)'[^\n]*\n/m", '', $schema);
 $old = preg_replace("/^INSERT INTO filter[^\n]*'TCP','ANY','1[89]',[^\n]*\n/m", '', $old);
 $db = db_from($old);
-check('update script 6_* exists', count($updates) == 1);
+check('update scripts 6_* and 7_* exist', count($updates) == 2);
 check('fixture: old installation has neither port', $db->query("SELECT COUNT(*) FROM port WHERE details IN ('5060','5061') AND protocol='TCP'")->fetchColumn() == 0);
 $db->exec("INSERT INTO port(name,protocol,details,comment) VALUES ('CUSTOM','TCP','8443','admin port')");
 apply_updates($db, $updates);
@@ -65,7 +65,16 @@ $db = db_from($schema);
 $before = $db->query('SELECT COUNT(*) FROM filter')->fetchColumn();
 apply_updates($db, $updates);
 check('fresh install: no duplicate port or rule', count(sip_rules($db)) == 2
-    && $db->query('SELECT COUNT(*) FROM filter')->fetchColumn() == $before);
+    && $db->query('SELECT COUNT(*) FROM filter')->fetchColumn() == $before + 1);   // + SUBMISSION 587 only
+
+// Mail submission (TCP 587): added once, before the catch-all, on old and fresh installs
+foreach (array('old' => $old, 'fresh' => $schema) as $kind => $sql) {
+    $db = db_from($sql);
+    apply_updates($db, $updates); apply_updates($db, $updates);
+    $r = $db->query("SELECT f.rule_order FROM filter f JOIN port p ON CAST(p.id AS TEXT) = f.dport
+        WHERE f.traffic = 'INPUT' AND f.target = 'ACCEPT' AND f.protocol = 'TCP' AND p.protocol = 'TCP' AND p.details = '587'")->fetchAll(PDO::FETCH_COLUMN);
+    check("$kind install: one SUBMISSION 587 ACCEPT rule before the catch-all REJECT", count($r) == 1 && $r[0] < reject_order($db), json_encode($r));
+}
 
 echo $fails ? "$fails FAILED\n" : "ALL PASS\n";
 exit($fails ? 1 : 0);

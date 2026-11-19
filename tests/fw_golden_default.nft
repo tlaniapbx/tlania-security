@@ -59,5 +59,6 @@ add rule inet issabel issabel_input tcp dport 9090 accept
 add rule inet issabel issabel_input tcp dport 5060 accept
 add rule inet issabel issabel_input tcp dport 5061 accept
 add rule inet issabel issabel_input ct state { established, related } accept
+add rule inet issabel issabel_input tcp dport 587 accept
 add rule inet issabel issabel_input reject
 add rule inet issabel issabel_forward reject
