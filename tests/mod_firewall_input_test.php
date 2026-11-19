@@ -182,6 +182,16 @@ $p2->validateRule($v); $p2->saveRule($v);
 $last = $db2->getFirstRowQuery("SELECT traffic, rule_order FROM filter ORDER BY rule_order DESC LIMIT 1", TRUE);
 check($last['traffic'] === 'OUTPUT' && (int)$last['rule_order'] === 5, 'a chain without a catch-all still appends at the end', json_encode($last));
 
+// A REJECT limited to one interface is not the chain's catch-all: rules added
+// after it must stay after it (review finding)
+$db3 = rules_db(); $p3 = new paloSantoRules($db3); $p3->updateStructure();
+$db3->exec("INSERT INTO filter(traffic,eth_in,eth_out,ip_source,ip_destiny,protocol,target,rule_order,activated,state) VALUES
+    ('INPUT','eth1','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',1,1,''), ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',2,1,'')");
+$v = base_rule(array('interface_in' => 'ANY')); $p3->validateRule($v); $p3->saveRule($v);
+$o3 = $db3->fetchTable("SELECT eth_in, protocol, rule_order FROM filter ORDER BY rule_order", TRUE);
+check(array_column($o3, 'eth_in') === array('eth1', 'ANY', 'ANY') && $o3[1]['protocol'] === 'TCP',
+    'interface-scoped REJECT is not taken as the catch-all', json_encode($o3));
+
 // resort() no longer touches an undefined file handle (fatal on PHP 8)
 $threw = FALSE;
 try { $pRules->resort(array(array('newPosition' => 0, 'oldPosition' => 0))); } catch (Throwable $e) { $threw = $e->getMessage(); }

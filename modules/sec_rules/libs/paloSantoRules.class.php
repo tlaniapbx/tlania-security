@@ -433,7 +433,9 @@ class paloSantoRules {
                 "AND target IN ('REJECT','DROP') AND activated = 1 ".
                 "AND (ip_source IS NULL OR ip_source IN ('', '0.0.0.0/0')) ".
                 "AND (ip_destiny IS NULL OR ip_destiny IN ('', '0.0.0.0/0')) ".
-                "AND (state IS NULL OR state = '')", TRUE, array($traffic));
+                "AND (state IS NULL OR state = '') ".
+                "AND (eth_in IS NULL OR eth_in IN ('', 'ANY')) AND (eth_out IS NULL OR eth_out IN ('', 'ANY'))",
+                TRUE, array($traffic));
             if (is_array($catchall) && isset($catchall['o']) && $catchall['o'] !== NULL && (int)$catchall['o'] > 0) {
                 $order = (int)$catchall['o'];
                 if ($this->_DB->genQuery("UPDATE filter SET rule_order = rule_order + 1 WHERE protocol <> 'GEOIP' AND rule_order >= ?",
