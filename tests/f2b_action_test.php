@@ -1,4 +1,14 @@
 <?php
+
+/* Under SELinux the helper runs confined in fail2ban_t; with Remi PHP the CLI
+ * opcache (opcache.enable_cli=1) needs shared memory that fail2ban_t may not
+ * lock/map, so PHP died ("Cannot create lock - Permission denied") and no ban
+ * ever reached nft (found on a real AlmaLinux 10 server). */
+$__helper = file(dirname(__DIR__).'/setup/usr/libexec/issabel-f2b-nft');
+if (trim($__helper[0]) !== '#!/usr/bin/php -dopcache.enable_cli=0') {
+    echo "FAIL: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n"; exit(1);
+}
+echo "PASS: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n";
 /*
  * fail2ban action nftables-issabel (action.d/nftables-issabel.conf) and its
  * root backend /usr/libexec/issabel-f2b-nft: the nft commands produced for
