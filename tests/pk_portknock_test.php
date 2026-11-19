@@ -184,6 +184,27 @@ foreach (array(
     ok($rc === $case[1] && count(rules($p)) == 1 && count($sb->calls()) == 0, "rejected ($case[2]): exit $case[1], no rule, no reload");
 }
 
+/* --- the SQLite databases (asterisk-owned, in an asterisk-writable
+ * directory) are never opened by root: validate and cleanup run as root, so
+ * their database work runs in a "--db" child as asterisk (runuser); the child
+ * refuses to run as root. Root keeps the replay state and fwconfig --load. */
+foreach (array('validate' => $VALIDATE, 'cleanup' => $CLEANUP) as $name => $file) {
+    $src = file_get_contents($file);
+    $toks = token_get_all($src); $body = ''; $depth = 0; $in = FALSE;
+    for ($i = 0; $i < count($toks); $i++) {
+        $t = $toks[$i];
+        if (!$in && is_array($t) && $t[0] == T_FUNCTION && is_array($toks[$i + 2]) && $toks[$i + 2][1] === 'db_worker') $in = TRUE;
+        if (!$in) continue;
+        $body .= is_array($t) ? $t[1] : $t;
+        if ($t === '{') $depth++;
+        if ($t === '}' && --$depth == 0) break;
+    }
+    ok($body !== '' && substr_count($src, 'new PDO(') === substr_count($body, 'new PDO('),
+        "$name: every SQLite access is inside db_worker()");
+    ok(strpos($body, 'posix_geteuid() === 0') !== FALSE, "$name: db_worker refuses to run as root");
+    ok(strpos($src, "array('/usr/sbin/runuser', '-u', 'asterisk', '--'") !== FALSE, "$name: as root, the database child runs as asterisk");
+}
+
 /* --- cleanup ---------------------------------------------------------- */
 $sb = new Sandbox('cleanup');
 $fw = $sb->stub('fwconfig');

@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 11
+Release: 12
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,10 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-12
+- issabel-portknock-validate/-cleanup (root) no longer open acl.db or
+  iptables.db, which asterisk owns: the queries run in a child as asterisk.
+
 * Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-11
 - Firewall: a REJECT/DROP limited to one interface is not the catch-all.
 

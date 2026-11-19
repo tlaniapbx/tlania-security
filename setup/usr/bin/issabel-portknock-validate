@@ -60,6 +60,11 @@ define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
 define('STATE_DIR', '/run/issabel-portknock');
 define('KNOCK_WINDOW', 300);
 
+/* acl.db and iptables.db belong to asterisk, in a directory asterisk can
+ * write: root never opens them. Their queries run in a child of this same
+ * script as asterisk (db_call), which answers in JSON. */
+if (isset($argv[1]) && $argv[1] === '--db') exit(db_worker(array_slice($argv, 2)));
+
 if (count($argv) != 5) {
     fputs(STDERR, "Usage: issabel-portknock-validate eth-in source-ip username base64payload\n");
     exit(2);
@@ -77,23 +82,17 @@ if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $eth_in) ||
 $sPayload = base64_decode($sEncoded, TRUE);
 if ($sPayload === FALSE) exit(3);
 
-// Lectura del password y el ID de usuario
+// Lectura del password y el ID de usuario (as asterisk, see db_call)
 $md5_password = NULL;
 $id_user = NULL;
-try {
-    $db = new PDO('sqlite:'.ACL_DB);
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $sth = $db->prepare('SELECT id, md5_password FROM acl_user WHERE name = ?');
-    $sth->execute(array($sUserName));
-    $hashlist = $sth->fetchAll(PDO::FETCH_NUM);
-    if (count($hashlist) > 0) {
-    	list($id_user, $md5_password) = $hashlist[0];
-    }
-    $sth->closeCursor();
-    $sth = NULL; $db = NULL;
-} catch (PDOException $e) {
-    fputs(STDERR, "FATAL: unable to query user - ".$e->getMessage()."\n");
+$r = db_call(array('user', $sUserName));
+if (!is_array($r)) {
+    fputs(STDERR, "FATAL: unable to query user\n");
     exit(4);
+}
+if (isset($r['id'])) {
+    $id_user = $r['id'];
+    $md5_password = $r['md5'];
 }
 /* Only portknock users keep md5_password (the client derives its AES key
  * from md5(password)); everyone else has '' there. Refuse anything that is
@@ -199,6 +198,21 @@ function load_default_timezone()
 
 function validar_acceso_puertos($id_user, $eth_in, $sourceip, $portlist)
 {
+    $r = db_call(array('ports', (string)$id_user, $eth_in, $sourceip, implode(',', $portlist)));
+    if (!is_array($r) || empty($r['accepted'])) return FALSE;
+
+    // Mandar a actualizar las reglas de firewall (root)
+    $retval = runCommand(array(FWCONFIG, '--load'));
+    if ($retval) {
+        fputs(STDERR, "FATAL: fwconfig --load failed! (retval=$retval)\n");
+    }
+    return ($retval == 0);
+}
+
+/* Authorized ports of the user (iptables.db, as asterisk): records the
+ * requested rules and returns TRUE, or FALSE when a port is not authorized. */
+function db_ports(PDO $db, $id_user, $eth_in, $sourceip, $portlist)
+{
     load_default_timezone();
 
 	try {
@@ -214,8 +228,6 @@ LEFT JOIN portknock_user_current_rule
 WHERE   portknock_user_auth.id_user = ?
     AND portknock_user_auth.id_port = port.id
 SQL_PUERTOS;
-        $db = new PDO('sqlite:'.IPTABLES_DB);
-        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $sth = $db->prepare($sqlPuertos);
         $sth->execute(array($eth_in, $sourceip, $id_user));
         $ruleGroups = array();
@@ -262,16 +274,60 @@ SQL_PUERTOS;
         	}
         }
 
-        // Mandar a actualizar las reglas de firewall. Se asume usuario root
-        $retval = runCommand(array(FWCONFIG, '--load'));
-        if ($retval) {
-            fputs(STDERR, "FATAL: fwconfig --load failed! (retval=$retval)\n");
-        }
-        return ($retval == 0);
+        return TRUE;
 	} catch (PDOException $e) {
         fputs(STDERR, "FATAL: unable to query port authorizations - ".$e->getMessage()."\n");
 		return FALSE;
 	}
+}
+
+
+/* Database child: "user NAME" -> {"id":..,"md5":..} or {}; "ports ID ETH IP
+ * PORT[,PORT...]" -> {"accepted":bool}. Never as root. */
+function db_worker(array $a)
+{
+    if (posix_geteuid() === 0) {
+        fputs(STDERR, "FATAL: the database child must not run as root\n");
+        return 4;
+    }
+    try {
+        if (count($a) == 2 && $a[0] === 'user') {
+            $db = new PDO('sqlite:'.ACL_DB);
+            $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $sth = $db->prepare('SELECT id, md5_password FROM acl_user WHERE name = ?');
+            $sth->execute(array($a[1]));
+            $row = $sth->fetch(PDO::FETCH_NUM);
+            print json_encode(is_array($row) ? array('id' => $row[0], 'md5' => $row[1]) : new stdClass());
+            return 0;
+        }
+        if (count($a) == 5 && $a[0] === 'ports' && ctype_digit($a[1])) {
+            $db = new PDO('sqlite:'.IPTABLES_DB);
+            $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $ports = ($a[4] === '') ? array() : explode(',', $a[4]);
+            print json_encode(array('accepted' => db_ports($db, (int)$a[1], $a[2], $a[3], $ports)));
+            return 0;
+        }
+    } catch (PDOException $e) {
+        fputs(STDERR, "FATAL: database query failed - ".$e->getMessage()."\n");
+        return 4;
+    }
+    return 2;
+}
+
+/* Run db_worker in a child of this script, as asterisk when we are root;
+ * returns the decoded answer or NULL. */
+function db_call(array $args)
+{
+    $cmd = array_merge(array(PHP_BINARY, '-dopcache.enable_cli=0', __FILE__, '--db'), $args);
+    if (posix_geteuid() === 0) $cmd = array_merge(array('/usr/sbin/runuser', '-u', 'asterisk', '--'), $cmd);
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => STDERR),
+        $pipes, '/', array('PATH' => '/usr/bin:/bin'));
+    if (!is_resource($p)) return NULL;
+    $out = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if (proc_close($p) !== 0) return NULL;
+    $r = json_decode($out, TRUE);
+    return is_array($r) ? $r : NULL;
 }
 
 // Run a command (argv array, no shell); its output goes to our stderr

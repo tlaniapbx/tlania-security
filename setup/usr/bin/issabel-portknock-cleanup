@@ -36,26 +36,60 @@ define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
 
 load_default_timezone();
 
-try {
-    if (!is_file(IPTABLES_DB)) exit(0);
-    $db = new PDO('sqlite:'.IPTABLES_DB);
-    $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $sDateYesterday = date('Y-m-d H:i:s', strtotime('-1 day'));
-    $sth = $db->prepare('DELETE FROM portknock_user_current_rule WHERE rule_start < ?');
-    $sth->execute(array($sDateYesterday));
-    if ($sth->rowCount() > 0) {
-    	// Al menos una regla fue eliminada
-        $sth = NULL; $db = NULL;
-        $retval = runCommand(array(FWCONFIG, '--load'));
-        if ($retval) {
-            fputs(STDERR, "FATAL: fwconfig --load failed! (retval=$retval)\n");
-        }
-        exit($retval);
-    }
-    exit(0);
-} catch (PDOException $e) {
-    fputs(STDERR, "FATAL: unable to query rules - ".$e->getMessage()."\n");
+/* iptables.db belongs to asterisk, in a directory asterisk can write: root
+ * never opens it. The DELETE runs in a child of this script as asterisk. */
+if (isset($argv[1]) && $argv[1] === '--db') exit(db_worker());
+
+if (!is_file(IPTABLES_DB)) exit(0);
+$r = db_call();
+if (!is_array($r) || !isset($r['deleted'])) {
+    fputs(STDERR, "FATAL: unable to expire rules\n");
     exit(1);
+}
+if ($r['deleted'] > 0) {
+    // Al menos una regla fue eliminada
+    $retval = runCommand(array(FWCONFIG, '--load'));
+    if ($retval) {
+        fputs(STDERR, "FATAL: fwconfig --load failed! (retval=$retval)\n");
+    }
+    exit($retval);
+}
+exit(0);
+
+// Database child: deletes the rules older than one day, prints {"deleted":n}
+function db_worker()
+{
+    if (posix_geteuid() === 0) {
+        fputs(STDERR, "FATAL: the database child must not run as root\n");
+        return 4;
+    }
+    try {
+        $db = new PDO('sqlite:'.IPTABLES_DB);
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $sDateYesterday = date('Y-m-d H:i:s', strtotime('-1 day'));
+        $sth = $db->prepare('DELETE FROM portknock_user_current_rule WHERE rule_start < ?');
+        $sth->execute(array($sDateYesterday));
+        print json_encode(array('deleted' => $sth->rowCount()));
+        return 0;
+    } catch (PDOException $e) {
+        fputs(STDERR, "FATAL: unable to query rules - ".$e->getMessage()."\n");
+        return 1;
+    }
+}
+
+// Run db_worker in a child of this script, as asterisk when we are root
+function db_call()
+{
+    $cmd = array(PHP_BINARY, '-dopcache.enable_cli=0', __FILE__, '--db');
+    if (posix_geteuid() === 0) $cmd = array_merge(array('/usr/sbin/runuser', '-u', 'asterisk', '--'), $cmd);
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => STDERR),
+        $pipes, '/', array('PATH' => '/usr/bin:/bin'));
+    if (!is_resource($p)) return NULL;
+    $out = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if (proc_close($p) !== 0) return NULL;
+    $r = json_decode($out, TRUE);
+    return is_array($r) ? $r : NULL;
 }
 
 // PHP CLI defaults to UTC; use the system timezone (systemd: /etc/localtime link)
