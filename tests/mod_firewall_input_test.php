@@ -160,6 +160,28 @@ check($pRules->validateRule($v) === '' && $pRules->saveRule($v) == TRUE, 'saveRu
 $row = $db->getFirstRowQuery("SELECT * FROM filter ORDER BY id DESC LIMIT 1", TRUE);
 check($row['ip_source'] === '2001:db8::/64' && $row['ip_destiny'] === '0.0.0.0/0' && $row['dport'] === '1' && $row['target'] === 'ACCEPT', 'stored IPv6 row has canonical source and any destination');
 
+// A new rule goes before the final catch-all REJECT/DROP of its own chain, not
+// after it: appended at the end (upstream behaviour) an ACCEPT rule never matched
+// until the user reordered it (found on a real server).
+$db2 = rules_db();
+$p2 = new paloSantoRules($db2);
+$p2->updateStructure();
+$db2->exec("INSERT INTO filter(traffic,eth_in,eth_out,ip_source,ip_destiny,protocol,target,rule_order,activated,state) VALUES
+    ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','STATE','ACCEPT',1,1,'Established,Related'),
+    ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',2,1,''),
+    ('FORWARD','ANY','ANY','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',3,1,'')");
+$v = base_rule(array('ip_source' => '192.0.2.0', 'mask_source' => '24'));
+check($p2->validateRule($v) === '' && $p2->saveRule($v) == TRUE, 'saveRule with a catch-all REJECT present');
+$ord = array();
+foreach ($db2->fetchTable("SELECT traffic, protocol, ip_source, rule_order FROM filter ORDER BY rule_order", TRUE) as $r)
+    $ord[] = $r['traffic'].':'.$r['protocol'].':'.$r['ip_source'].':'.$r['rule_order'];
+check($ord === array('INPUT:STATE:0.0.0.0/0:1', 'INPUT:TCP:192.0.2.0/24:2', 'INPUT:ALL:0.0.0.0/0:3', 'FORWARD:ALL:0.0.0.0/0:4'),
+    'new INPUT rule placed before the INPUT catch-all REJECT; later rules shifted', implode(' ', $ord));
+$v = base_rule(array('traffic' => 'OUTPUT', 'interface_in' => NULL, 'interface_out' => 'eth0', 'ip_source' => '198.51.100.0', 'mask_source' => '24'));
+$p2->validateRule($v); $p2->saveRule($v);
+$last = $db2->getFirstRowQuery("SELECT traffic, rule_order FROM filter ORDER BY rule_order DESC LIMIT 1", TRUE);
+check($last['traffic'] === 'OUTPUT' && (int)$last['rule_order'] === 5, 'a chain without a catch-all still appends at the end', json_encode($last));
+
 // resort() no longer touches an undefined file handle (fatal on PHP 8)
 $threw = FALSE;
 try { $pRules->resort(array(array('newPosition' => 0, 'oldPosition' => 0))); } catch (Throwable $e) { $threw = $e->getMessage(); }

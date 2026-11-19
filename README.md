@@ -91,3 +91,4 @@ GPLv2 or Later
 Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Se reemplazó jquery.ibutton por un interruptor on/off propio compatible con jQuery 3 y se modernizó el código jQuery de los módulos (Chosen y DataTables de sec_rules parchados). La copia de toastr de sec_rules usa `.on()` en lugar de `.hover()`/`.click()`, sin avisos de jquery-migrate.
 - Claves débiles: guardar una clave ya no falla cuando hay troncales PJSIP (el id se compara como texto en MariaDB).
 - fail2ban: el helper `issabel-f2b-nft` corre sin el opcache de CLI; con SELinux, PHP moría y ningún baneo llegaba a nftables.
+- Firewall: una regla nueva queda antes del rechazo general de su cadena; antes quedaba después y no tenía efecto hasta reordenarla.

@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 9
+Release: 10
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,10 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-10
+- Firewall: a new rule is placed before the final catch-all REJECT/DROP of
+  its chain (appended after it, it never matched until reordered).
+
 * Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-9
 - issabel-f2b-nft runs PHP with the CLI opcache off: confined in fail2ban_t
   under SELinux, the opcache shared memory was denied, PHP died and no

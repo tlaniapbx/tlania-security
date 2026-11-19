@@ -424,6 +424,26 @@ class paloSantoRules {
 
         $order = 1 + (int)(isset($max['lastRule']) ? $max['lastRule'] : 0);
 
+        /* A new rule goes before the final catch-all REJECT/DROP of its own
+         * chain: appended after it (the upstream behaviour) it never matched
+         * until the user reordered the rules. Later rules move down one. */
+        if ($protocol != 'GEOIP') {
+            $catchall = $this->_DB->getFirstRowQuery(
+                "SELECT MIN(rule_order) AS o FROM filter WHERE protocol = 'ALL' AND traffic = ? ".
+                "AND target IN ('REJECT','DROP') AND activated = 1 ".
+                "AND (ip_source IS NULL OR ip_source IN ('', '0.0.0.0/0')) ".
+                "AND (ip_destiny IS NULL OR ip_destiny IN ('', '0.0.0.0/0')) ".
+                "AND (state IS NULL OR state = '')", TRUE, array($traffic));
+            if (is_array($catchall) && isset($catchall['o']) && $catchall['o'] !== NULL && (int)$catchall['o'] > 0) {
+                $order = (int)$catchall['o'];
+                if ($this->_DB->genQuery("UPDATE filter SET rule_order = rule_order + 1 WHERE protocol <> 'GEOIP' AND rule_order >= ?",
+                        array($order)) == FALSE) {
+                    $this->errMsg = $this->_DB->errMsg;
+                    return false;
+                }
+            }
+        }
+
         $query = "INSERT INTO filter(traffic, eth_in, eth_out, ip_source, ip_destiny, protocol, ".
                                     "sport, dport, icmp_type, number_ip, target, rule_order, activated, state, countries, continents) ".
                  "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)";
