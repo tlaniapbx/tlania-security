@@ -93,3 +93,4 @@ Requiere `issabel-framework >= 5.0.0-11` (jQuery 3.7.1, jQuery UI 1.14.2). Se re
 - fail2ban: el helper `issabel-f2b-nft` corre sin el opcache de CLI; con SELinux, PHP moría y ningún baneo llegaba a nftables.
 - Firewall: una regla nueva queda antes del rechazo general de su cadena; antes quedaba después y no tenía efecto hasta reordenarla.
 - portknock: `issabel-portknock-validate` y `-cleanup` (root) ya no abren `acl.db` ni `iptables.db` (son de `asterisk`): las consultas corren en un proceso hijo como `asterisk`.
+- Firewall: al actualizar se agregan los puertos SIP-TCP 5060 y SIP-TLS 5061 con sus reglas de aceptación (antes solo los tenían las instalaciones nuevas).
