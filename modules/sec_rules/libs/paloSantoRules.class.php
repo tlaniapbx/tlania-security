@@ -28,13 +28,13 @@ require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
 require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
 
 class paloSantoRules {
-    var $_DB;       // Reference to the active DB
-    var $errMsg;    // Variable where the errors are stored
+    var $_DB;       // Referencia a la BD activa
+    var $errMsg;    // Variable donde se almacenan los errores
 
      /**
-     * Constructor of the class, receives as a parameter the database, which is stored in the class variable $_DB
+     * Constructor de la clase, recibe como parámetro la base de datos, que se guarda en la variable de clase $_DB
      *  .
-     * @param string    $pDB     object of the class paloDB    
+     * @param string    $pDB     objeto de la clase paloDB    
      */
     function __construct(&$pDB)
     {
@@ -85,9 +85,9 @@ class paloSantoRules {
          }
      }
      /**
-     * Function that returns the number of rules (data) in the database
+     * Función que devuelve el número de reglas (datos) en la base de datos
      *  .
-     * @return integer  0 in case of an error or the number of rules in the database
+     * @return integer  0 en caso de error o el número de reglas en la base de datos
      */
     function ObtainNumRules()
     {
@@ -117,9 +117,9 @@ class paloSantoRules {
 
 
      /**
-     * Function that returns all the rules in the database that are set as activated (1) order by the field rule_order
+     * Función que devuelve todas las reglas de la base de datos marcadas como activadas (1) ordenadas por el campo rule_order
      *
-     * @return array  empty if an error occurs or the data with the rules
+     * @return array  vacío si ocurre un error o los datos de las reglas
      */
     function getActivatedRules()
     {
@@ -134,11 +134,11 @@ class paloSantoRules {
     }
 
     /**
-     * Function that returns an especific rule
+     * Función que devuelve una regla específica
      *
-     * @param string     $id          id of the port to be searched
+     * @param string     $id          id de la regla a buscar
      *
-     * @return array     empty if an error occurs or the data of the especific rule
+     * @return array     vacío si ocurre un error o los datos de la regla específica
      */
     function getRule($id)
     {
@@ -154,13 +154,13 @@ class paloSantoRules {
     }
 
     /**
-     * Function that returns all the rules in the database order by the field rule_order
-     * excluding GeoIP rules
+     * Función que devuelve todas las reglas de la base de datos ordenadas por el campo rule_order
+     * excluyendo las reglas GeoIP
      *
-     * @param integer    $limit         Value to limit the result of the query
-     * @param integer    $offset        Value for the offset of the query
+     * @param integer    $limit         Valor para limitar el resultado de la consulta
+     * @param integer    $offset        Valor del desplazamiento de la consulta
      *
-     * @return array     empty if an error occurs or an array with all the rules
+     * @return array     vacío si ocurre un error o un array con todas las reglas
      */
     function ObtainRules($limit,$offset)
     {
@@ -176,7 +176,7 @@ class paloSantoRules {
     }
 
     /**
-     * Same as above, but listing only GEOIP rules
+     * Igual que lo anterior, pero listando solo las reglas GEOIP
      */
     function ObtainRulesGEOIP($limit,$offset)
     {
@@ -194,9 +194,9 @@ class paloSantoRules {
     }
 
     /**
-     * Auxiliario function to migrate previous versions system with no distintciton on GEOIP rule order
-     * to update to the new scheme, where GEOIP rules start at position 100001 so we can show distinct
-     * GEOIP and normal RULES table, as the firewall evaluates GeoIP rules first 
+     * Función auxiliar para migrar sistemas de versiones anteriores sin distinción en el orden de las reglas GEOIP
+     * y actualizarlos al nuevo esquema, donde las reglas GEOIP empiezan en la posición 100001 para poder mostrar tablas
+     * distintas de reglas GEOIP y normales, ya que el firewall evalúa primero las reglas GeoIP 
      */
     function fixGEOIPOrder() {
         $query = "SELECT * FROM  filter WHERE protocol='GEOIP' AND rule_order > 0 AND rule_order<100000 ORDER BY rule_order";
@@ -224,8 +224,8 @@ class paloSantoRules {
     }
 
     /**
-     * Comma separated list of country/continent codes from a multi-select
-     * value (array) or an already joined string.
+     * Lista de códigos de país/continente separados por coma a partir de un valor
+     * multi-select (array) o una cadena ya unida.
      */
     private function _codeList($arrValues, $key)
     {
@@ -242,8 +242,8 @@ class paloSantoRules {
     }
 
     /**
-     * Port reference (filter.sport/dport/icmp_type/number_ip) must be ANY or
-     * the id of a row of the port table with the expected protocol.
+     * La referencia de puerto (filter.sport/dport/icmp_type/number_ip) debe ser ANY o
+     * el id de una fila de la tabla port con el protocolo esperado.
      */
     private function _validPortRef($ref, array $protocols, $allowAny = TRUE)
     {
@@ -255,13 +255,13 @@ class paloSantoRules {
     }
 
     /**
-     * Validates (allowlists) every field of a rule as collected by the GUI
-     * and normalizes the addresses to their network address. Keys:
+     * Valida (listas de permitidos) cada campo de una regla tal como lo recoge la GUI
+     * y normaliza las direcciones a su dirección de red. Claves:
      * traffic, interface_in, interface_out, ip_source, mask_source,
      * ip_destin, mask_destin, protocol, port_in, port_out, type_icmp, id_ip,
      * state, geoipcountries, geoipcontinents, target, orden.
      *
-     * @return string   '' when valid, otherwise the error message
+     * @return string   '' cuando es válida, en otro caso el mensaje de error
      */
     function validateRule(array &$v)
     {
@@ -272,7 +272,7 @@ class paloSantoRules {
         if (!$V::isProtocol($get('protocol'))) return _tr('Invalid protocol');
         if (!$V::isTarget($get('target'))) return _tr('Invalid target');
 
-        // Interfaces required by the traffic direction
+        // Interfaces requeridas según la dirección del tráfico
         $traffic = $v['traffic'];
         foreach (array('interface_in' => ($traffic != 'OUTPUT'), 'interface_out' => ($traffic != 'INPUT')) as $k => $needed) {
             if ($needed) {
@@ -282,7 +282,7 @@ class paloSantoRules {
             }
         }
 
-        // Addresses: empty means any; source and destination share a family
+        // Direcciones: vacío significa cualquiera; origen y destino comparten familia
         $families = array();
         foreach (array('source', 'destin') as $side) {
             $ip = trim($get("ip_$side"));
@@ -366,11 +366,11 @@ class paloSantoRules {
     }
 
     /**
-     * Function that saves a new rule into the database
+     * Función que guarda una regla nueva en la base de datos
      *
-     * @param array     $arrValues        Array with all the data of the rule to be saved
+     * @param array     $arrValues        Array con todos los datos de la regla a guardar
      *
-     * @return bool     false if an error occurs or true if the port is correctly saved
+     * @return bool     false si ocurre un error o true si la regla se guarda correctamente
      */
     function saveRule( $arrValues )
     {
@@ -424,9 +424,9 @@ class paloSantoRules {
 
         $order = 1 + (int)(isset($max['lastRule']) ? $max['lastRule'] : 0);
 
-        /* A new rule goes before the final catch-all REJECT/DROP of its own
-         * chain: appended after it (the upstream behaviour) it never matched
-         * until the user reordered the rules. Later rules move down one. */
+        /* Una regla nueva va antes del REJECT/DROP final catch-all de su propia
+         * cadena: agregada después de él (el comportamiento upstream) nunca coincidía
+         * hasta que el usuario reordenaba las reglas. Las reglas posteriores bajan una posición. */
         if ($protocol != 'GEOIP') {
             $catchall = $this->_DB->getFirstRowQuery(
                 "SELECT MIN(rule_order) AS o FROM filter WHERE protocol = 'ALL' AND traffic = ? ".
@@ -469,12 +469,12 @@ class paloSantoRules {
     }
 
     /**
-     * Function that updates the data of an existing port
+     * Función que actualiza los datos de una regla existente
      *
-     * @param array      $arrValues         Array with all the new data of the rule
-     * @param string     $id                id of the rule to be updated
+     * @param array      $arrValues         Array con todos los datos nuevos de la regla
+     * @param string     $id                id de la regla a actualizar
      *
-     * @return bool      false if an error occurs or true if the rule is correctly updated
+     * @return bool      false si ocurre un error o true si la regla se actualiza correctamente
      */
     function updateRule($arrValues,$id)
     {
@@ -530,9 +530,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that returns the maximum number of order of all non GeoIP rules in the database
+     * Función que devuelve el número máximo de orden de todas las reglas no GeoIP en la base de datos
      *  .
-     * @return array     empty in case of an error or an array that contains the maximum order of all rules
+     * @return array     vacío en caso de error o un array que contiene el orden máximo de todas las reglas
      */
     private function getMaxOrder()
     {
@@ -547,9 +547,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that returns the maximum number of order of all GeoIP rules in the database
+     * Función que devuelve el número máximo de orden de todas las reglas GeoIP en la base de datos
      *  .
-     * @return array     empty in case of an error or an array that contains the maximum order of all rules
+     * @return array     vacío en caso de error o un array que contiene el orden máximo de todas las reglas
      */
     private function getMaxOrderGEOIP()
     {
@@ -565,11 +565,11 @@ class paloSantoRules {
 
 
     /**
-     * Function that deletes a rule of the database
+     * Función que elimina una regla de la base de datos
      *
-     * @param string     $id         id of the rule to be deleted
+     * @param string     $id         id de la regla a eliminar
      *
-     * @return bool      false if an error occurs or true if the rule is correctly deleted
+     * @return bool      false si ocurre un error o true si la regla se elimina correctamente
      */ 
     function deleteRule($id)
     {
@@ -584,9 +584,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that reorder all the rules, if there is a jump between the order of one rule to the next one it eliminates that jump setting the * correct order 
+     * Función que reordena todas las reglas; si hay un salto entre el orden de una regla y la siguiente lo elimina estableciendo el orden correcto 
      *
-     * @return bool      false if an error occurs or true if the rules have been correctly reordered
+     * @return bool      false si ocurre un error o true si las reglas se reordenan correctamente
      */
     private function reorder()
     {
@@ -610,9 +610,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that returns the name of all the network interfaces available in the system
+     * Función que devuelve el nombre de todas las interfaces de red disponibles en el sistema
      *
-     * @return array      Array with the name of the interfaces
+     * @return array      Array con el nombre de las interfaces
      */
     function obtener_nombres_interfases_red() 
     {
@@ -642,11 +642,11 @@ class paloSantoRules {
     }
 
     /**
-     * Function that sets an especific rule as activated (1) 
+     * Función que marca una regla específica como activada (1) 
      *
-     * @param string     $id         id of the rule to be activated
+     * @param string     $id         id de la regla a activar
      *
-     * @return bool      false if an error occurs or true if the rule is correctly activated
+     * @return bool      false si ocurre un error o true si la regla se activa correctamente
      */ 
     function setActivated($id)
     {
@@ -664,11 +664,11 @@ class paloSantoRules {
     }
 
     /**
-     * Function that sets an especific rule as desactivated (0) 
+     * Función que marca una regla específica como desactivada (0) 
      *
-     * @param string     $id         id of the rule to be desactivated
+     * @param string     $id         id de la regla a desactivar
      *
-     * @return bool      false if an error occurs or true if the rule is correctly desactivated
+     * @return bool      false si ocurre un error o true si la regla se desactiva correctamente
      */ 
     function setDesactivated($id)
     {
@@ -686,9 +686,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function to check if firewall rules are set
+     * Función para comprobar si las reglas del firewall están definidas
      *
-     * @return bool     false if no firewall chains are loaded
+     * @return bool     false si no hay cadenas de firewall cargadas
      */
     function isActive()
     {
@@ -702,9 +702,9 @@ class paloSantoRules {
     }
 
     /**
-     *  Function that resorts all rules after dragging a rule on the table
+     * Función que reordena todas las reglas tras arrastrar una regla en la tabla
      *
-     * @return bool     false if no firewall chains are loaded
+     * @return bool     false si no hay cadenas de firewall cargadas
      */
     function resort($rules,$sum=0)
     {
@@ -724,12 +724,12 @@ class paloSantoRules {
     }
 
     /**
-     * Function that sets a new order for an especific rule, called from method reorder
+     * Función que establece un nuevo orden para una regla específica, llamada desde el método reorder
      *
-     * @param string     $id         id of the rule
-     * @param string     $order      New order to be set    
+     * @param string     $id         id de la regla
+     * @param string     $order      Nuevo orden a establecer    
      *
-     * @return bool      false if an error occurs or true if new order is set
+     * @return bool      false si ocurre un error o true si se establece el nuevo orden
      */ 
     function updateOrder($id,$order)
     {
@@ -745,9 +745,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that deletes all the rules of the system
+     * Función que elimina todas las reglas del sistema
      *
-     * @return bool    false if an error occurs or true if the rules are deleted of the system
+     * @return bool    false si ocurre un error o true si las reglas se eliminan del sistema
      */ 
     function flushRules()
     {
@@ -762,9 +762,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that activates the rules in the system 
+     * Función que activa las reglas en el sistema 
      *
-     * @return bool      false if an error occurs or true if the rules are correctly activated in the system
+     * @return bool      false si ocurre un error o true si las reglas se activan correctamente en el sistema
      */
     function activateRules()
     {
@@ -779,9 +779,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that updates the database to indicate that something has not been executed on systen 
+     * Función que actualiza la base de datos para indicar que algo no se ha ejecutado en el sistema 
      *
-     * @return bool      false if an error occurs or true if the update is successful
+     * @return bool      false si ocurre un error o true si la actualización es exitosa
      */ 
     private function updateNotExecutedInSystem()
     {
@@ -796,9 +796,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that updates the database to indicate that all has been executed on systen 
+     * Función que actualiza la base de datos para indicar que todo se ha ejecutado en el sistema 
      *
-     * @return bool      false if an error occurs or true if the update is successful
+     * @return bool      false si ocurre un error o true si la actualización es exitosa
      */ 
     function updateExecutedInSystem()
     {
@@ -813,9 +813,9 @@ class paloSantoRules {
     }
 
     /**
-     * Function that indicates if everything has been executed on system or not 
+     * Función que indica si todo se ha ejecutado en el sistema o no 
      *
-     * @return bool      false if something has not been executed on system or true if everything has
+     * @return bool      false si algo no se ha ejecutado en el sistema o true si todo se ha ejecutado
      */ 
     function isExecutedInSystem()
     {
@@ -860,7 +860,7 @@ class paloSantoRules {
         }
 
         if(!$this->isActive()) {
-            // if main ISSABEL chain is not present, warn user
+            // si la cadena principal ISSABEL no está presente, advertir al usuario
             $ret = true;
         }
         return $ret;

@@ -21,18 +21,18 @@
   +----------------------------------------------------------------------+
   $Id: index.php, Thu 13 May 2021 06:21:48 PM EDT, German Venturino german@issabel.com
 */
-//include issabel framework
+//incluir el framework de issabel
 include_once "libs/paloSantoForm.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/issabelGeoIP_KEY.class.php";
 
-    //include file language agree to issabel configuration
-    //if file language not exists, then include language by default (en)
+    //incluir el archivo de idioma según la configuración de issabel
+    //si el archivo de idioma no existe, incluir el idioma por defecto (en)
     $lang=get_language();
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $lang_file="modules/$module_name/lang/$lang.lang";
@@ -47,7 +47,7 @@ function _moduleContent(&$smarty, $module_name)
     $arrConf = array_merge($arrConf,$arrConfModule);
     $arrLang = array_merge($arrLang,$arrLangModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
@@ -57,7 +57,7 @@ function _moduleContent(&$smarty, $module_name)
     $action = getAction();
     $content = "";
 
-    // Saving the GeoIP license key must be a POST with the session token
+    // Guardar la clave de licencia de GeoIP debe ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($action, array('save_new'), TRUE));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("Error"));
@@ -104,7 +104,7 @@ function saveNewGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $a
     $oForm = new paloForm($smarty,$arrFormGeoIP_KEY);
 
     if(!$oForm->validateForm($_POST)){
-        // Validation basic, not empty and VALIDATION_TYPE 
+        // Validación básica: no vacío y VALIDATION_TYPE 
         $smarty->assign("mb_title", _tr("Validation Error"));
         $arrErrores = $oForm->arrErroresValidacion;
         $strErrorMsg = "<b>"._tr("The following fields contain errors").":</b><br/>";

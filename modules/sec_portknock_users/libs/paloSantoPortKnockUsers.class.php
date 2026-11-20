@@ -25,8 +25,8 @@
 
 class paloSantoPortKnockUsers
 {
-    private $_DB;       // Reference to the active DB
-    var $errMsg;    // Variable where the errors are stored
+    private $_DB;       // Referencia a la BD activa
+    var $errMsg;    // Variable donde se almacenan los errores
 
     function __construct(&$pDB)
     {

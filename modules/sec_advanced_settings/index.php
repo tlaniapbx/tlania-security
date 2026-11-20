@@ -20,7 +20,7 @@
   | The Initial Developer of the Original Code is PaloSanto Solutions    |
   +----------------------------------------------------------------------+
   $Id: index.php,v 1.1 2011-05-13 11:05:31 Estefanía Morán Meza emoran@palosanto.com Exp $ */
-//include issabel framework
+//incluir el framework de issabel
 include_once "libs/paloSantoGrid.class.php";
 include_once "libs/paloSantoForm.class.php";
 include_once "libs/paloSantoJSON.class.php";
@@ -28,7 +28,7 @@ require_once("libs/misc.lib.php");
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/paloSantoChangePassword.class.php";
@@ -40,7 +40,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -52,7 +52,7 @@ function _moduleContent(&$smarty, $module_name)
     $action = getAction();
     $content = "";
 
-    // Every settings change must be a POST with the session token
+    // Todo cambio de configuración debe ser un POST con el token de sesión
     $csrfError = secCsrfGuard($action != 'view_form');
     if (!is_null($csrfError)) {
         if ($action == 'update_advanced_security_settings') {
@@ -87,7 +87,7 @@ function _moduleContent(&$smarty, $module_name)
             $content = viewFormAdvancedSecuritySettings($smarty, $module_name, $local_templates_dir, $arrConf);
             break;
     }
-    // The update_status_* actions answer JSON; the rest is the settings page
+    // Las acciones update_status_* responden JSON; el resto es la página de configuración
     return (strpos($action, 'update_status_') === 0) ? $content : secCsrfDecorate($content);
 }
 
@@ -104,7 +104,7 @@ function viewFormAdvancedSecuritySettings($smarty, $module_name, $local_template
     $smarty->assign("subtittle2", _tr("Change Password"));
     $smarty->assign("value_ipbx_frontend", $value_ipbx_frontend);
     $smarty->assign("value_anonymous_sip", $value_anonymous_sip);
-    // chan_sip allowguest: not applicable on PJSIP-only systems (Asterisk 21+)
+    // chan_sip allowguest: no aplica en sistemas solo PJSIP (Asterisk 21+)
     $smarty->assign("anonymous_sip_applicable", paloSantoAdvancedSecuritySettings::isAnonymousSIPApplicable());
     $smarty->assign("anonymous_sip_na", _tr("Not applicable (PJSIP only, chan_sip is not installed)"));
     $smarty->assign("icon", "modules/".$module_name."/images/security_advanced_settings.png");
@@ -177,22 +177,22 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
     if(isset($_POST["ipbx_password"]))        $ipbx_password         = getParameter("ipbx_password");
     if(isset($_POST["ipbx_confirm_passwrod"])) $ipbx_confirm_passwrod  = getParameter("ipbx_confirm_passwrod");
 
-    //VALIDATIONS OF PASSWORD
+    //VALIDACIONES DE LA CONTRASEÑA
     $msgValidationEmptyFields = "";
     $msgValidationPassword = "";
     $msgValidationConfirPassword = "";
 
-    //VALIDATION OF EMPTY FIELDS
+    //VALIDACIÓN DE CAMPOS VACÍOS
     if($ipbx_password == '')
       $msgValidationEmptyFields .= _tr("Database and Web Administration IssabelPBX Password")."<br/>";
     if($ipbx_confirm_passwrod == '')
       $msgValidationEmptyFields .= _tr("Password Confirmation")."<br/>";
 
-    //VALIDATION OF PASSWORD
+    //VALIDACIÓN DE LA CONTRASEÑA
     if(!validatePassword($ipbx_password))
       $msgValidationPassword = _tr("Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>.");
 
-    //VALIDATION OF CONFIRMATION PASSWORD
+    //VALIDACIÓN DE LA CONFIRMACIÓN DE LA CONTRASEÑA
     if(!validateConfirmationPassword($ipbx_password, $ipbx_confirm_passwrod))
       $msgValidationConfirPassword = _tr("Password and confirmation do not match!");
 
@@ -217,7 +217,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
     else{
         //SAVE CONFIGURATIONS
 	$pAdvancedSecuritySettings = new paloSantoAdvancedSecuritySettings($arrConf,$pDB);
-        //Save configurations ChangePassword
+        //Guardar la configuración ChangePassword
 	$resultChangePass = $pAdvancedSecuritySettings->changeIssabelPBXPassword($ipbx_password, $arrConf);
 	if(is_array($resultChangePass) && isset($resultChangePass['result']) && $resultChangePass['result']){
 	    $smarty->assign("mb_title", _tr("Information").":");

@@ -1,12 +1,12 @@
 <?php
 /*
- * Security -> Advanced settings: changing the database password of
- * issabelPBX touches ampusers, the MariaDB user asteriskuser (ALTER USER
- * commits implicitly: no transaction) and the configuration files (helper).
- * When a later step failed, the earlier ones stayed changed: MariaDB and the
- * configuration files disagreed and issabelPBX / CDR over ODBC could no longer
- * connect. The earlier steps are now undone with the values read before.
- * Run: php tests/mod_change_password_test.php   (exit 1 on any failure)
+ * Seguridad -> Configuración avanzada: cambiar la contraseña de base de datos de
+ * issabelPBX toca ampusers, el usuario MariaDB asteriskuser (ALTER USER
+ * confirma implícitamente: sin transacción) y los archivos de configuración (helper).
+ * Cuando un paso posterior fallaba, los anteriores quedaban cambiados: MariaDB y los
+ * archivos de configuración quedaban en desacuerdo e issabelPBX / CDR sobre ODBC ya no podían
+ * conectarse. Los pasos anteriores ahora se deshacen con los valores leídos antes.
+ * Ejecutar: php tests/mod_change_password_test.php   (salida 1 ante cualquier fallo)
  */
 $fails = 0;
 function check($name, $ok, $detail = '')
@@ -26,7 +26,7 @@ class paloDB
     public $errMsg = '';
     public $connStatus = TRUE;
     public $queries = array();
-    public $failOn = NULL;      // regex: genQuery fails when the SQL matches
+    public $failOn = NULL;      // regex: genQuery falla cuando el SQL coincide
     function __construct($dsn = NULL) {}
     function genQuery($sql, $params = array())
     {
@@ -78,14 +78,14 @@ check('admin hash and asteriskuser set to the new password',
     q_has($q, '/UPDATE ampusers SET password_sha1=sha1\(\?\)/', 'N3w.Pw') && q_has($q, "/ALTER USER 'asteriskuser'/", 'N3w.Pw'));
 check('nothing undone on success', !q_has($q, "/ALTER USER 'asteriskuser'/", "Old'Pw") && !q_has($q, '/password_sha1 = \?/', 'oldsha1'));
 
-// 2. configuration files fail after MariaDB changed: both earlier steps undone
+// 2. los archivos de configuración fallan tras cambiar MariaDB: ambos pasos anteriores se deshacen
 list($r, $q) = run_change(NULL, 1);
 check('files step fails: result false', (is_array($r) ? $r['result'] : $r) === FALSE);
 check('asteriskuser gets its previous password back (read from issabelpbx.conf)',
     q_has($q, "/ALTER USER 'asteriskuser'/", "Old'Pw"), json_encode($q));
 check('admin keeps its previous hash', q_has($q, '/UPDATE ampusers SET password_sha1 = \? WHERE/', 'oldsha1'), json_encode($q));
 
-// 3. ALTER USER fails: admin hash undone, files untouched
+// 3. ALTER USER falla: hash de admin deshecho, archivos intactos
 list($r, $q) = run_change('/ALTER USER/', 0);
 check('ALTER USER fails: result false', (is_array($r) ? $r['result'] : $r) === FALSE);
 check('admin keeps its previous hash', q_has($q, '/UPDATE ampusers SET password_sha1 = \? WHERE/', 'oldsha1'));

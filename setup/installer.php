@@ -22,21 +22,21 @@
 */
 
 /*
- * issabel-security module installer. The RPM %post runs it as the asterisk
- * user (setsid -w runuser -u asterisk -- /usr/bin/php installer.php), after
- * issabel-dbprocess created or updated iptables.db and countries.db. It runs
- * no shell commands; SQLite is accessed through PDO. Every step is
- * idempotent, so install and upgrade run the same steps:
+ * Instalador del módulo issabel-security. El %post del RPM lo ejecuta como el usuario
+ * asterisk (setsid -w runuser -u asterisk -- /usr/bin/php installer.php), después de que
+ * issabel-dbprocess creó o actualizó iptables.db y countries.db. No ejecuta
+ * comandos de shell; SQLite se accede mediante PDO. Cada paso es
+ * idempotente, de modo que instalar y actualizar ejecutan los mismos pasos:
  *
- *  - iptables.db: legacy columns filter.state and tmp_execute.first_time
- *    (old checkFields) and the fail2ban "jails" table with its default rows
- *    (old reloadIssabelconf). /etc/fail2ban/jail.d/issabel.conf is root's
- *    (written by the fb_client helper), never touched here.
- *  - attacks.db: the fail2ban attack log read by the GeoIP map. Owned by
- *    asterisk (this user), mode 0640; the fail2ban action writes it as
- *    asterisk too (runuser), root never opens it.
+ *   - iptables.db: columnas heredadas filter.state y tmp_execute.first_time
+ *     (antiguo checkFields) y la tabla "jails" de fail2ban con sus filas por defecto
+ *     (antiguo reloadIssabelconf). /etc/fail2ban/jail.d/issabel.conf es de root
+ *     (lo escribe el helper fb_client), aquí nunca se toca.
+ *   - attacks.db: el registro de ataques de fail2ban que lee el mapa GeoIP. Pertenece a
+ *     asterisk (este usuario), modo 0640; la acción de fail2ban también lo escribe como
+ *     asterisk (runuser), root nunca lo abre.
  *
- * Exit status: 0 when every step succeeded, 1 otherwise (each step still runs).
+ * Estado de salida: 0 cuando todos los pasos tuvieron éxito, 1 en caso contrario (cada paso se ejecuta igualmente).
  */
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
@@ -86,7 +86,7 @@ function tableExists(PDO $db, $table)
 
 function columnExists(PDO $db, $table, $column)
 {
-    // PRAGMA takes no bound parameters: $table comes from this file only.
+    // PRAGMA no admite parámetros enlazados: $table proviene solo de este archivo.
     foreach ($db->query('PRAGMA table_info('.$table.')') as $col) {
         if ($col['name'] === $column) return TRUE;
     }
@@ -98,7 +98,7 @@ function setupIptablesDB($path)
     if (!file_exists($path)) throw new RuntimeException("$path does not exist (issabel-dbprocess did not run?)");
     $db = openSqlite($path);
 
-    // Columns added in 2.2.0-1 (databases restored from very old backups).
+    // Columnas agregadas en 2.2.0-1 (bases de datos restauradas desde respaldos muy antiguos).
     $legacy = array(
         array('filter', 'state', 'varchar(50)'),
         array('tmp_execute', 'first_time', 'integer'),
@@ -109,14 +109,14 @@ function setupIptablesDB($path)
             $db->exec("ALTER TABLE $table ADD COLUMN $column $type");
     }
 
-    // fail2ban jails edited from Security >> Fail2Ban
+    // jails de fail2ban editados desde Seguridad >> Fail2Ban
     if (!tableExists($db, 'jails')) {
         $db->beginTransaction();
         $db->exec('CREATE TABLE jails (id integer primary key, name varchar(30) not null, '.
             'maxretry integer, bantime integer, ignoreip text, enabled integer)');
         $st = $db->prepare('INSERT INTO jails (name, maxretry, bantime, ignoreip, enabled) VALUES (?, ?, ?, ?, ?)');
         foreach (array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus') as $jail) {
-            $st->execute(array($jail, 5, 12, '127.0.0.1 ::1', 1));   // as in jail.d/issabel.conf
+            $st->execute(array($jail, 5, 12, '127.0.0.1 ::1', 1));   // igual que en jail.d/issabel.conf
         }
         $db->commit();
     }

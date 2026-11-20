@@ -1,7 +1,7 @@
-/* SIP over TCP (5060) and TLS (5061) were added to the default rules of new
- * installations only: upgraded firewalls rejected PJSIP over TCP/TLS. Add the
- * ports and ACCEPT rules before the INPUT catch-all REJECT (appended when
- * there is none); nothing changes when they already exist. */
+/* SIP sobre TCP (5060) y TLS (5061) se agregaron solo a las reglas por defecto de las nuevas
+ * instalaciones: los firewalls actualizados rechazaban PJSIP sobre TCP/TLS. Agrega los
+ * puertos y reglas ACCEPT antes del REJECT final de INPUT (se agrega al final cuando
+ * no hay ninguno); no cambia nada cuando ya existen. */
 CREATE TEMP TABLE IF NOT EXISTS fw_sip_pos (o integer);
 -- SIP-TCP (TCP 5060)
 INSERT INTO port (name, protocol, details, comment)

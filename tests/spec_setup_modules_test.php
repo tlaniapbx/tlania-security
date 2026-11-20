@@ -1,9 +1,9 @@
 <?php
 /*
- * Tests for setup/installer.php (run as asterisk by %post) and the input
- * handling of the Let's Encrypt and Advanced Settings modules.
- * Run: php tests/spec_setup_modules_test.php   (exit 1 on any failure)
- * SEC_TEST_ROOT=/path/to/tree runs the same checks against another tree.
+ * Pruebas de setup/installer.php (ejecutado como asterisk por %post) y del manejo
+ * de entradas de los módulos Let's Encrypt y Advanced Settings.
+ * Ejecutar: php tests/spec_setup_modules_test.php   (salida 1 ante cualquier fallo)
+ * SEC_TEST_ROOT=/path/to/tree ejecuta las mismas comprobaciones contra otro árbol.
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -44,7 +44,7 @@ attempt('installer', function () use ($ROOT, $tmp) {
     check(function_exists('securityInstall'), 'installer.php defines securityInstall() and runs nothing when included');
     $db = "$tmp/db";
     mkdir($db, 0700);
-    // iptables.db as issabel-dbprocess leaves it, minus the legacy columns
+    // iptables.db tal como la deja issabel-dbprocess, sin las columnas heredadas
     $pdo = new PDO("sqlite:$db/iptables.db");
     $pdo->exec('CREATE TABLE filter (id integer primary key, rule_order integer)');
     $pdo->exec('CREATE TABLE tmp_execute (id integer primary key, exec_in_sys integer not null)');
@@ -100,7 +100,7 @@ attempt('letsencrypt lib', function () use ($ROOT, $tmp) {
     check(strpos(le_output_html(array('<script>x</script>')), '<script>') === FALSE, 'helper output escaped as HTML');
     list($rc, $lines) = le_run(array('/bin/echo', 'a;b $(id)'));
     check($rc == 0 && $lines == array('a;b $(id)'), 'le_run passes arguments without a shell');
-    // certbot is only Recommends (not installable on AlmaLinux 10.2 today)
+    // certbot es solo Recommends (hoy no instalable en AlmaLinux 10.2)
     check(function_exists('le_certbot_installed') && le_certbot_installed('/bin/sh') === TRUE
         && le_certbot_installed("$tmp/no-certbot") === FALSE, 'le_certbot_installed() checks the certbot executable');
     check(defined('LE_CERTBOT') && LE_CERTBOT === '/usr/bin/certbot' && defined('LE_NO_CERTBOT') && LE_NO_CERTBOT === 'certbot is not installed',
@@ -123,7 +123,7 @@ foreach (array('en', 'es') as $l) {
     check(isset($arrLangModule['certbot is not installed']), "sec_letsencrypt $l.lang has the certbot text");
 }
 
-// ============================================================= sec_advanced_settings
+// sec_advanced_settings
 echo "--- sec_advanced_settings\n";
 $lib = file_get_contents("$ROOT/modules/sec_advanced_settings/libs/paloSantoChangePassword.class.php");
 check(!preg_match('/\bexec\s*\(/', $lib), 'paloSantoChangePassword: no exec (argv helper calls)');
@@ -137,8 +137,8 @@ attempt('advanced settings class', function () use ($ROOT) {
     list($rc, $lines) = paloSantoAdvancedSecuritySettings::runHelper(array('/bin/cat'), "pw from stdin\n");
     check($rc == 0 && $lines == array('pw from stdin'), 'runHelper writes stdin and reads the output');
 });
-// paloDB over MariaDB stand-in: ALTER USER commits implicitly, after which
-// PDO commit()/rollBack() throw "There is no active transaction".
+// paloDB sobre un sustituto de MariaDB: ALTER USER confirma implícitamente, después de lo cual
+// PDO commit()/rollBack() lanzan "There is no active transaction".
 class TxFakeDB
 {
     public $errMsg = '';
@@ -149,7 +149,7 @@ class TxFakeDB
     function rollBack() { if (!$this->inTx) throw new PDOException('There is no active transaction'); $this->inTx = FALSE; $this->log[] = 'ROLLBACK'; }
     function genQuery($q, $p = array())
     {
-        if (stripos(ltrim($q), 'ALTER') === 0) $this->inTx = FALSE;   // implicit commit
+        if (stripos(ltrim($q), 'ALTER') === 0) $this->inTx = FALSE;   // commit implícito
         $this->log[] = strtok(ltrim($q), ' ');
         return TRUE;
     }
@@ -158,7 +158,7 @@ class TxFakeDB
 attempt('password change without a transaction around ALTER USER', function () {
     $db = new TxFakeDB();
     $p = new paloSantoAdvancedSecuritySettings(array(), $db);
-    $r = $p->changeIssabelPBXPassword('Secret-123', array());   // issabel-helper absent here: step 3 fails
+    $r = $p->changeIssabelPBXPassword('Secret-123', array());   // helper issabel-helper ausente aquí: el paso 3 falla
     check(is_array($r) && in_array('ALTER', $db->log, TRUE) && !in_array('COMMIT', $db->log, TRUE) && !in_array('ROLLBACK', $db->log, TRUE),
         'changeIssabelPBXPassword runs UPDATE + ALTER USER without commit()/rollBack() (no PDOException after the implicit commit)');
 });
@@ -183,11 +183,11 @@ foreach (array('en', 'es') as $l) {
 foreach (array("$tmp/db/iptables.db", "$tmp/db/attacks.db", "$tmp/values") as $f) @unlink($f);
 @rmdir("$tmp/db");
 @rmdir($tmp);
-// Port knocking users: a failed deletion shows the form with the error
-// (it returned FALSE as the page content: blank page)
+// Usuarios de port knocking: un borrado fallido muestra el formulario con el error
+// (devolvía FALSE como contenido de la página: página en blanco)
 $pkSrc = file_get_contents("$ROOT/modules/sec_portknock_users/index.php");
 check(strpos($pkSrc, 'if (!$bExito) { return $bExito; }') === FALSE, 'portknock users: failed deletion does not return FALSE as the page');
-// Let's Encrypt: the help matches the validator (one domain)
+// Let's Encrypt: la ayuda coincide con el validador (un solo dominio)
 $leSrc = file_get_contents("$ROOT/modules/sec_letsencrypt/index.php");
 check(strpos($leSrc, 'many domains comma separated') === FALSE && strpos($leSrc, '(one domain)') !== FALSE,
     'letsencrypt help: one domain, like the validator');

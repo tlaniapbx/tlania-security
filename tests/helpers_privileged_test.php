@@ -1,19 +1,19 @@
 <?php
 /*
- * Tests for the root helpers of issabel-security owned by the packaging /
- * certificate work (no root, network or Asterisk needed):
+ * Pruebas de los helpers root de issabel-security a cargo del trabajo de
+ * empaquetado / certificados (no necesitan root, red ni Asterisk):
  *   setup/usr/share/issabel/privileged/ssl_certbot
  *   setup/usr/share/issabel/privileged/manage_geoip_key
  *   setup/usr/share/issabel/privileged/anonymoussip
  *   setup/usr/share/issabel/privileged/setadminpwd
  *
- * Each helper runs in a child PHP process through a small runner that sets
- * $GLOBALS['ISSABEL_PRIV_PATHS'] (files under a fake root directory, stubbed
- * programs) and calls the helper's main function. Stubbed programs log their
- * argv and stdin (JSON, one call per line) and answer from a fixture map.
+ * Cada helper se ejecuta en un proceso PHP hijo mediante un pequeño runner que establece
+ * $GLOBALS['ISSABEL_PRIV_PATHS'] (archivos bajo un directorio raíz falso, programas
+ * simulados) y llama a la función main del helper. Los programas simulados registran su
+ * argv y stdin (JSON, una llamada por línea) y responden desde un mapa de fixtures.
  *
- * Run: php tests/helpers_privileged_test.php   (exit 1 on any failure)
- * SEC_TEST_ROOT=/path/to/tree runs the same checks against another tree.
+ * Ejecutar: php tests/helpers_privileged_test.php   (salida 1 ante cualquier fallo)
+ * SEC_TEST_ROOT=/path/to/tree ejecuta las mismas comprobaciones contra otro árbol.
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -79,8 +79,8 @@ foreach (array('certbot', 'asterisk', 'curl') as $c) {
 putenv("STUB_LOG=$tmp/calls.log");
 putenv("STUB_FIXTURES=$tmp/fixtures.json");
 
-// Runner: set the path overrides, include the helper (its main is guarded),
-// call its main function with the given argv.
+// Runner: establece las anulaciones de rutas, incluye el helper (su main está protegido),
+// llama a su función main con el argv dado.
 $runner = <<<'RUNNER'
 <?php
 error_reporting(E_ALL);
@@ -125,7 +125,7 @@ function call_argvs()
     return array_map(function ($c) { return $c['argv']; }, calls());
 }
 
-/** Run helper $name with $argv; returns array(rc, stdout, stderr). */
+/** Ejecuta el helper $name con $argv; devuelve array(rc, stdout, stderr). */
 function run_helper($name, $main, array $argv, array $paths, $stdin = '')
 {
     global $tmp, $PRIV;
@@ -240,26 +240,26 @@ foreach (array(array('admin@example.com', "pbx.example.com\nemail=x@y.z"), array
         'writevars rejects '.json_encode($bad).' (values unchanged)');
 }
 
-// renewcertificate: unchanged certificate -> no rewrite, no reload
+// renewcertificate: certificado sin cambios -> sin reescritura, sin reload
 fixtures(array('asterisk -rx core show version' => "Asterisk 24.0.0\n"));
 $mtime = filemtime("$fr/keys/asterisk.pem");
 list($rc) = $sc(array('renewcertificate'));
 $argvs = call_argvs();
 check($rc == 0 && isset($argvs[0]) && $argvs[0] == array('certbot', 'renew', '-n'), 'renewcertificate: certbot renew -n');
 check(!in_array(array('asterisk', '-rx', 'core reload'), $argvs, TRUE), 'renewcertificate: no Asterisk reload when the certificate did not change');
-// renewed certificate -> rewritten, reload
+// certificado renovado -> reescrito, reload
 file_put_contents("$fr/le/live/pbx.example.com/fullchain.pem", str_replace('LECERT', 'LECERT2', $CERT_LE));
 fixtures(array('asterisk -rx core show version' => "Asterisk 24.0.0\n"));
 list($rc) = $sc(array('renewcertificate'));
 check($rc == 0 && strpos(file_get_contents("$fr/keys/asterisk.pem"), 'LECERT2') !== FALSE &&
     in_array(array('asterisk', '-rx', 'core reload'), call_argvs(), TRUE), 'renewcertificate: renewed certificate copied and Asterisk reloaded');
-// Asterisk not running -> no reload
+// Asterisk no está en ejecución -> sin reload
 file_put_contents("$fr/le/live/pbx.example.com/fullchain.pem", str_replace('LECERT', 'LECERT3', $CERT_LE));
 fixtures(array('asterisk -rx core show version' => array('rc' => 1)));
 $sc(array('renewcertificate'));
 check(!in_array(array('asterisk', '-rx', 'core reload'), call_argvs(), TRUE), 'renewcertificate: no reload when Asterisk is not running');
 
-// symlink planted in the asterisk-owned keys directory is replaced, not followed
+// un enlace simbólico plantado en el directorio de claves propiedad de asterisk se reemplaza, no se sigue
 file_put_contents("$fr/victim", "ROOT FILE\n");
 unlink("$fr/keys/asterisk.pem");
 symlink("$fr/victim", "$fr/keys/asterisk.pem");
@@ -279,15 +279,15 @@ list($rc) = $sc(array('writeasteriskcert'));
 check($rc == 0 && file_get_contents("$fr/keys/asterisk.pem") === "CUSTOM\n", 'writeasteriskcert: an existing asterisk.pem is kept');
 list($rc) = $sc(array('bogusverb'));
 check($rc == 1, 'unknown verb: exit 1');
-// tampered values file: domain re-validated before building a path
+// archivo de valores manipulado: el dominio se vuelve a validar antes de construir una ruta
 unlink("$fr/keys/asterisk.pem");
 file_put_contents("$fr/le/values", "domain=../../pki\nemail=a@b.co\n");
 list($rc) = $sc(array('writeasteriskcert'));
 check($rc == 0 && file_get_contents("$fr/keys/asterisk.pem") === $CERT_D.$KEY_D, 'writeasteriskcert: an invalid stored domain is ignored (no path traversal)');
 
-// Run as root, asterisk.pem is written by a child running as its owner
-// (runuser), so a keys directory swapped for a symlink between the checks
-// and the write gives nothing beyond the owner's own permissions.
+// Ejecutado como root, asterisk.pem lo escribe un hijo que corre como su dueño
+// (runuser), de modo que un directorio de claves cambiado por un enlace simbólico entre las comprobaciones
+// y la escritura no da nada más allá de los permisos propios del dueño.
 file_put_contents("$bin/runuser", "#!/bin/bash\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg("$tmp/runuser.log")."\n".
     "while [ \$# -gt 0 ] && [ \"\$1\" != \"--\" ]; do shift; done; shift\nexec \"\$@\"\n");
 chmod("$bin/runuser", 0755);
@@ -307,7 +307,7 @@ check(in_array(array('asterisk', '-rx', 'core reload'), call_argvs(), TRUE), 'As
 fixtures(array('asterisk -rx core show version' => "Asterisk 24.0.0\n"));
 list($rc) = $scr(array('renewcertificate'));
 check($rc == 0 && !in_array(array('asterisk', '-rx', 'core reload'), call_argvs(), TRUE), 'owner writer: unchanged asterisk.pem, no reload');
-// keys directory replaced by a symlink: the writer refuses it
+// directorio de claves reemplazado por un enlace simbólico: el escritor lo rechaza
 rename("$fr/keys", "$fr/keys.real");
 mkdir("$fr/elsewhere", 0755);
 symlink("$fr/elsewhere", "$fr/keys");
@@ -315,7 +315,7 @@ list($rc) = $scr(array('renewcertificate'));
 check($rc == 1 && count(glob("$fr/elsewhere/*")) == 0 && count(glob("$fr/elsewhere/.*.tmp*")) == 0, 'owner writer refuses a symlinked keys directory');
 unlink("$fr/keys");
 rename("$fr/keys.real", "$fr/keys");
-// writepem input validation (run directly, as the test user)
+// validación de entrada de writepem (ejecutado directamente, como el usuario de prueba)
 foreach (array(array(array('writepem', 'relative/dir'), "$CERT_D$KEY_D", 'relative directory'),
     array(array('writepem', "$fr/keys"), "not a pem\n", 'stdin without certificate and key'),
     array(array('writepem'), "$CERT_D$KEY_D", 'missing directory')) as $case) {

@@ -25,8 +25,8 @@
 
 class paloSantoPortKnockInterfaces
 {
-    private $_DB;       // Reference to the active DB
-    var $errMsg;    // Variable where the errors are stored
+    private $_DB;       // Referencia a la BD activa
+    var $errMsg;    // Variable donde se almacenan los errores
 
     function __construct(&$pDB)
     {
@@ -110,15 +110,15 @@ class paloSantoPortKnockInterfaces
         return TRUE;
     }
     
-    // Linux interface name (same rule as issabel-portknock-launcher)
+    // Nombre de interfaz Linux (misma regla que issabel-portknock-launcher)
     static function validInterface($eth_in)
     {
         return is_string($eth_in) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $eth_in);
     }
 
-    /* Restart issabel-portknock.service so the listeners follow portknock_eth.
-     * generic-cloexec (framework, allowed by sudoers) runs
-     * systemctl restart issabel-portknock.service; argv array, no shell. */
+    /* Reinicia issabel-portknock.service para que los listeners sigan a portknock_eth.
+     * generic-cloexec (framework, permitido por sudoers) ejecuta
+     * systemctl restart issabel-portknock.service; array argv, sin shell. */
     static function restartService()
     {
         $p = proc_open(array('sudo', '-n', '-u', 'root', '/sbin/service', 'generic-cloexec',

@@ -13,24 +13,24 @@
 */
 
 /**
- * Runs /usr/bin/issabel-helper with an argv array (no shell involved), so
- * web input is never interpreted by /bin/sh. Callers validate every value
- * before building the argv. Tests replace the runner through $runner.
+ * Ejecuta /usr/bin/issabel-helper con un array argv (sin shell), de modo que la
+ * entrada web nunca la interprete /bin/sh. Los llamadores validan cada valor
+ * antes de construir el argv. Las pruebas reemplazan el runner mediante $runner.
  */
 class paloSantoSecurityHelper
 {
     const HELPER = '/usr/bin/issabel-helper';
 
     /**
-     * Optional replacement: callable(array $argv) returning
+     * Reemplazo opcional: callable(array $argv) que devuelve
      * array(int $exitcode, array $outputLines).
      */
     public static $runner = NULL;
 
     /**
-     * Run issabel-helper with the given arguments (helper name first).
-     * $output receives stdout+stderr split in lines without line endings.
-     * Returns the exit code (-1 when the helper could not be started).
+     * Ejecuta issabel-helper con los argumentos dados (primero el nombre del helper).
+     * $output recibe stdout+stderr dividido en líneas sin fin de línea.
+     * Devuelve el código de salida (-1 si el helper no pudo iniciarse).
      */
     static function run(array $args, &$output = NULL)
     {

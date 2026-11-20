@@ -1,22 +1,22 @@
 <?php
 
-/* Under SELinux the helper runs confined in fail2ban_t; with Remi PHP the CLI
- * opcache (opcache.enable_cli=1) needs shared memory that fail2ban_t may not
- * lock/map, so PHP died ("Cannot create lock - Permission denied") and no ban
- * ever reached nft (found on a real AlmaLinux 10 server). */
+/* Bajo SELinux el helper se ejecuta confinado en fail2ban_t; con el PHP de Remi, el opcache
+ * de la CLI (opcache.enable_cli=1) necesita memoria compartida que fail2ban_t puede no
+ * poder bloquear/mapear, por lo que PHP moría ("Cannot create lock - Permission denied") y ningún bloqueo
+ * llegaba a nft (detectado en un servidor AlmaLinux 10 real). */
 $__helper = file(dirname(__DIR__).'/setup/usr/libexec/issabel-f2b-nft');
 if (trim($__helper[0]) !== '#!/usr/bin/php -dopcache.enable_cli=0') {
     echo "FAIL: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n"; exit(1);
 }
 echo "PASS: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n";
 /*
- * fail2ban action nftables-issabel (action.d/nftables-issabel.conf) and its
- * root backend /usr/libexec/issabel-f2b-nft: the nft commands produced for
- * IPv4/IPv6 bans and unbans, the idempotent table/set definitions of the
- * shared firewall contract (D2), argument validation and the SQL-safe
- * attacks.db record.
+ * Acción de fail2ban nftables-issabel (action.d/nftables-issabel.conf) y su
+ * backend root /usr/libexec/issabel-f2b-nft: los comandos nft generados para
+ * bloqueos y desbloqueos IPv4/IPv6, las definiciones idempotentes de tabla/sets del
+ * contrato de firewall compartido (D2), la validación de argumentos y el registro
+ * attacks.db seguro frente a SQL.
  *
- * Usage: php tests/f2b_action_test.php   (exit status 1 on any FAIL)
+ * Uso: php tests/f2b_action_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
@@ -64,12 +64,12 @@ $script = $sb->helper($BACKEND, array(
 ));
 ok(!is_null($script), 'backend /usr/libexec/issabel-f2b-nft exists');
 
-// fail2ban substitutes the tags of the action command line
+// fail2ban sustituye las etiquetas de la línea de comandos de la acción
 function actionArgs($line, array $tags)
 {
     foreach ($tags as $k => $v) $line = str_replace("<$k>", $v, $line);
     $argv = preg_split('/\s+/', trim($line));
-    array_shift($argv);   // the backend path
+    array_shift($argv);   // la ruta del backend
     return $argv;
 }
 
@@ -80,7 +80,7 @@ function nftCalls(Sandbox $sb)
     return $r;
 }
 
-// start / check: one nft -f - with exactly the D2 definitions, twice the same
+// start / check: un nft -f - con exactamente las definiciones D2, dos veces lo mismo
 foreach (array('actionstart', 'actioncheck') as $k) {
     $sb->reset();
     list($rc) = runPhp($script, actionArgs(isset($def[$k]) ? $def[$k] : 'x start', array()));
@@ -98,7 +98,7 @@ ok(count($calls) == 2 && $sb->stdinOf($keys[0]) === $sb->stdinOf($keys[1])
     && !preg_match('/\b(flush|delete|chain)\b/', (string)$sb->stdinOf($keys[0])),
     'start is idempotent: only "add" statements, no flush/delete/chain');
 
-// ban IPv4 with timeout
+// ban IPv4 con timeout
 $sb->reset();
 $sb->stubOutput('geoiplookup', "GeoIP Country Edition: US, United States\n");
 list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '203.0.113.5', 'bantime' => '43200', 'name' => 'sshd')));
@@ -111,13 +111,13 @@ ok(count($ru) == 1 && array_slice($ru[0], 1, 3) === array('-u', 'asterisk', '--'
     && end($ru[0]) === '203.0.113.5' && $ru[0][count($ru[0]) - 2] === 'log',
     'attack is recorded through runuser -u asterisk -- ... log IP');
 
-// ban IPv6 permanent (bantime -1), uppercase input normalized
+// ban IPv6 permanente (bantime -1), entrada en mayúsculas normalizada
 $sb->reset();
 list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '2001:DB8:0::7', 'bantime' => '-1', 'name' => 'sshd')));
 ok($rc === 0 && array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v6', '{ 2001:db8::7 }')),
     'ban IPv6 with bantime -1: f2b_v6 element without timeout');
 
-// bantime.increment may hand a float
+// bantime.increment puede entregar un float
 $sb->reset();
 runPhp($script, array('ban', '198.51.100.1', '600.5'));
 ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v4', '{ 198.51.100.1 timeout 601s }')),
@@ -131,8 +131,8 @@ foreach (array(array('203.0.113.5', 'f2b_v4', '203.0.113.5'), array('2001:db8::7
         "unban {$u[0]}: nft destroy element inet issabel {$u[1]}");
 }
 
-// Jails share one set element per address: unbanning it from one jail keeps
-// the ban of another jail, and the element lasts as long as the longest ban.
+// Los jails comparten un elemento de set por dirección: desbloquearla desde un jail conserva
+// el bloqueo de otro jail, y el elemento dura lo que el bloqueo más largo.
 function rewriteOf(Sandbox $sb)
 {
     $calls = nftCalls($sb);
@@ -181,14 +181,14 @@ foreach (array(array('ban', '1.2.3.4', '60', 'x;id'), array('ban', '1.2.3.4', '6
     ok($rc === 2 && count($sb->calls()) == 0, 'rejected jail name without running anything: '.implode(' ', $args));
 }
 
-// missing table: ban creates the sets and retries once
+// tabla inexistente: ban crea los sets y reintenta una vez
 $sb->reset();
 $sb->stubExit('nft', 1);
 list($rc) = runPhp($script, array('ban', '203.0.113.6', '60'));
 ok($rc === 1 && count(nftCalls($sb)) == 2, 'ban fails (exit 1) when nft keeps failing after creating the sets');
 unlink("$sb->dir/bin/nft.rc");
 
-// hostile arguments never reach nft
+// los argumentos hostiles nunca llegan a nft
 foreach (array(
     array('ban', '1.2.3.4;id', '60'), array('ban', '1.2.3.4', '60;id'), array('ban', '1.2.3.4', '0'),
     array('ban', '1.2.3.4', 'abc'), array('ban', '1.2.3.4/24', '60'), array('unban', '$(id)'),
@@ -198,7 +198,7 @@ foreach (array(
     ok($rc === 2 && count($sb->calls()) == 0, 'rejected without running anything: '.implode(' ', $args));
 }
 
-/* --- attacks.db: country text is stored through a prepared statement --- */
+/* attacks.db: el texto del país se guarda mediante una sentencia preparada */
 function lastAttack($db)
 {
     $pdo = new PDO("sqlite:$db");
@@ -217,7 +217,7 @@ ok(lastAttack($db) === array("X'); DROP TABLE attacks; --", '203.0.113.8'),
 $row = (new PDO("sqlite:$db"))->query('SELECT COUNT(*) FROM attacks')->fetch(PDO::FETCH_NUM);
 ok($row[0] == 9, 'every ban produced one attacks row');
 
-// geoiplookup is optional
+// geoiplookup es opcional
 $noGeo = $sb->helper($BACKEND, array(
     '/usr/sbin/nft'         => $nft,
     '/usr/sbin/runuser'     => $runuser,
@@ -228,7 +228,7 @@ list($rc) = runPhp($noGeo, array('ban', '203.0.113.9', '60'));
 ok($rc === 0 && lastAttack($db) === array('IP Address not found', '203.0.113.9'),
     'without geoiplookup the attack is stored as "IP Address not found"');
 
-// no attacks.db: the ban still succeeds
+// sin attacks.db: el bloqueo igualmente tiene éxito
 unlink($db);
 $sb->reset();
 list($rc) = runPhp($script, array('ban', '203.0.113.10', '60'));

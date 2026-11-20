@@ -1,11 +1,11 @@
 <?php
 /*
- * Port knocking: issabel-portknock.service and its launcher (one
- * udp-portknock per validated interface, argv only), issabel-portknock-validate
- * and issabel-portknock-cleanup (validated input, prepared SQL, fwconfig
- * through argv), the cron file and the removed SysV script.
+ * Port knocking: issabel-portknock.service y su launcher (un
+ * udp-portknock por interfaz validada, solo argv), issabel-portknock-validate
+ * e issabel-portknock-cleanup (entrada validada, SQL preparado, fwconfig
+ * mediante argv), el archivo cron y el script SysV eliminado.
  *
- * Usage: php tests/pk_portknock_test.php   (exit status 1 on any FAIL)
+ * Uso: php tests/pk_portknock_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
@@ -85,7 +85,7 @@ list($rc) = runPhp($script, array());
 ok($rc === 1, 'listener failing to start: exit 1');
 $pdo = NULL;
 
-// udp-portknock not installed (issabel-portknock is only Recommends): warning, exit 0
+// udp-portknock no instalado (issabel-portknock es solo Recommends): advertencia, salida 0
 $sb2 = new Sandbox('launcher-nobin');
 mkdir("$sb2->dir/net");
 mkdir("$sb2->dir/net/eth0");
@@ -118,8 +118,8 @@ $a = new PDO("sqlite:$acl");
 $a->exec('CREATE TABLE acl_user (id integer primary key, name varchar(50), description varchar(180), md5_password varchar(50), extension varchar(20))');
 $md5 = md5('secret');
 $a->exec("INSERT INTO acl_user (id, name, md5_password) VALUES (1, 'admin', '$md5')");
-// Web users that are not portknock users keep md5_password = '' (salted
-// password_hash only): an empty or malformed value must never become a key.
+// Los usuarios web que no son usuarios portknock conservan md5_password = '' (solo
+// password_hash con sal): un valor vacío o malformado nunca debe convertirse en clave.
 $a->exec("INSERT INTO acl_user (id, name, md5_password) VALUES (2, 'nomd5', ''), (3, 'nullmd5', NULL), (4, 'badmd5', 'zz".str_repeat('0', 30)."'), (5, 'shortmd5', '".substr($md5, 0, 31)."')");
 $a = NULL;
 $p = new PDO("sqlite:$ipt");
@@ -129,7 +129,7 @@ $p->exec('CREATE TABLE portknock_user_current_rule (id integer PRIMARY KEY, eth_
 $p->exec("INSERT INTO port VALUES (1, 'SSH', 'TCP', '22', ''), (2, 'HTTPS', 'TCP', '443', '')");
 $p->exec("INSERT INTO portknock_user_auth VALUES (10, 1, 1), (11, 2, 1), (12, 3, 1), (13, 4, 1), (14, 5, 1)");
 
-// Same encryption as the portknock client: AES-256-CBC, key/iv from sha256(md5)
+// Misma cifrada que el cliente portknock: AES-256-CBC, key/iv de sha256(md5)
 function knock($plaintext, $md5)
 {
     $hash = hash('sha256', $md5, false);
@@ -142,8 +142,8 @@ list($rc) = runPhp($script, array('eth0', '203.0.113.50', 'admin', $good));
 ok($rc === 0 && rules($p) == array(array('eth0', '203.0.113.50', 10)), 'valid knock opens the authorized port');
 ok($sb->calls() === array(array('fwconfig', '--load')), 'firewall reloaded with fwconfig --load (argv)');
 
-// Replay: the captured packet (same timestamp) is refused; timestamps more
-// than 300 s away from the clock are refused; a fresh knock opens again.
+// Replay: el paquete capturado (misma marca de tiempo) se rechaza; las marcas de tiempo a más
+// de 300 s del reloj se rechazan; un knock nuevo vuelve a abrir.
 $p->exec('DELETE FROM portknock_user_current_rule');
 foreach (array(
     array($good, 'replayed knock packet'),
@@ -184,10 +184,10 @@ foreach (array(
     ok($rc === $case[1] && count(rules($p)) == 1 && count($sb->calls()) == 0, "rejected ($case[2]): exit $case[1], no rule, no reload");
 }
 
-/* --- the SQLite databases (asterisk-owned, in an asterisk-writable
- * directory) are never opened by root: validate and cleanup run as root, so
- * their database work runs in a "--db" child as asterisk (runuser); the child
- * refuses to run as root. Root keeps the replay state and fwconfig --load. */
+/* Las bases de datos SQLite (propiedad de asterisk, en un directorio escribible por asterisk)
+ * nunca las abre root: validate y cleanup se ejecutan como root, así que
+ * su trabajo con la base de datos corre en un hijo "--db" como asterisk (runuser); el hijo
+ * se niega a ejecutarse como root. Root conserva el estado de replay y fwconfig --load. */
 foreach (array('validate' => $VALIDATE, 'cleanup' => $CLEANUP) as $name => $file) {
     $src = file_get_contents($file);
     $toks = token_get_all($src); $body = ''; $depth = 0; $in = FALSE;

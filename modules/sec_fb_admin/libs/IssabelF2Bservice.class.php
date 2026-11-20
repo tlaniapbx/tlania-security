@@ -18,19 +18,19 @@
   +----------------------------------------------------------------------+
 */
 class IssabelF2BService {
-    var $_DB;       // Reference to the active DB
-    var $errMsg;    // Variable where the errors are stored
+    var $_DB;       // Referencia a la BD activa
+    var $errMsg;    // Variable donde se almacenan los errores
 
-    // Jail groups of the jails table; fb_client maps them to fail2ban jails
+    // Grupos de jails de la tabla jails; fb_client los asigna a jails de fail2ban
     static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus');
 
-    // Default whitelist of every jail, as in /etc/fail2ban/jail.d/issabel.conf
+    // Whitelist por defecto de cada jail, como en /etc/fail2ban/jail.d/issabel.conf
     const DEFAULT_IGNOREIP = '127.0.0.1 ::1';
 
     /**
-     * Constructor of the class, receives as a parameter the database, which is stored in the class variable $_DB
+     * Constructor de la clase, recibe como parámetro la base de datos, que se guarda en la variable de clase $_DB
      *  .
-     * @param string    $pDB     object of the class paloDB    
+     * @param string    $pDB     objeto de la clase paloDB    
      */
     function __construct(&$pDB)
     {
@@ -73,9 +73,9 @@ class IssabelF2BService {
     }
 
     /**
-     * Function that returns the number of jails (data) in the database
+     * Función que devuelve el número de jails (datos) en la base de datos
      *  .
-     * @return integer  0 in case of an error or the number of jails in the database
+     * @return integer  0 en caso de error o el número de jails en la base de datos
      */
     function obtainNumJails()
     {
@@ -93,12 +93,12 @@ class IssabelF2BService {
 
 
      /**
-     * Function that returns an array with all the jails available in the database
+     * Función que devuelve un array con todos los jails disponibles en la base de datos
      *
-     * @param integer    $limit             Value to limit the result of the query
-     * @param integer    $offset            Value for the offset of the query
+     * @param integer    $limit             Valor para limitar el resultado de la consulta
+     * @param integer    $offset            Valor del desplazamiento de la consulta
      *
-     * @return array empty if an error occurs or the data with the jails
+     * @return array vacío si ocurre un error o los datos de los jails
      */
     function obtainJails($limit=null, $offset=null)
     {
@@ -121,15 +121,15 @@ class IssabelF2BService {
     }
 
     /**
-     * Function that updates the data of an existing jail
+     * Función que actualiza los datos de un jail existente
      *
-     * @param string     $id                id of the jain to be updated
-     * @param string     $maxretry          max retries for the jail
-     * @param string     $bantime           ban time for the jail
-     * @param string     $ignoreip         list of ignoreiped ip address
-     * @param string     $enabled           enabled or not
+     * @param string     $id                id del jail a actualizar
+     * @param string     $maxretry          máximo de reintentos del jail
+     * @param string     $bantime           tiempo de bloqueo del jail
+     * @param string     $ignoreip         lista de direcciones IP ignoradas
+     * @param string     $enabled           habilitado o no
      *
-     * @return bool      false if an error occurs or true if the port is correctly updated
+     * @return bool      false si ocurre un error o true si el jail se actualiza correctamente
      */
     function updateJail($id, $maxretry, $bantime, $ignoreip, $enabled)
     {
@@ -149,11 +149,11 @@ class IssabelF2BService {
     }
 
     /**
-     * Function that searches in the database an existing jail
+     * Función que busca en la base de datos un jail existente
      *
-     * @param string     $id                id of the jail to be searched
+     * @param string     $id                id del jail a buscar
      *
-     * @return mixed     false if an error occurs or an array with all the data of the jail
+     * @return mixed     false si ocurre un error o un array con todos los datos del jail
      */
     function loadJail($id)
     {
@@ -169,14 +169,14 @@ class IssabelF2BService {
         return $result[0];
     }
 
-    // TRUE when the fail2ban service is running
+    // TRUE cuando el servicio fail2ban está en ejecución
     function isActive() {
         return (self::runHelper(array('isactive')) == 0);
     }
 
-    /* Validation shared with fb_client (which validates again as root):
-     * IPv4/IPv6 addresses or CIDRs separated by spaces or commas. Returns the
-     * space separated list, or NULL when an entry is invalid. */
+    /* Validación compartida con fb_client (que valida otra vez como root):
+     * direcciones IPv4/IPv6 o CIDRs separados por espacios o comas. Devuelve la
+     * lista separada por espacios, o NULL si alguna entrada es inválida. */
     static function normalizeIgnoreIp($s)
     {
         $s = trim((string)$s);
@@ -193,9 +193,9 @@ class IssabelF2BService {
         return (count($list) <= 100) ? implode(' ', $list) : NULL;
     }
 
-    /* Write the jails of the database into /etc/fail2ban/jail.d/issabel.conf
-     * through fb_client (root), which reloads fail2ban when it is running.
-     * Ban times are stored in hours. With $id only that jail is written. */
+    /* Escribe los jails de la base de datos en /etc/fail2ban/jail.d/issabel.conf
+     * mediante fb_client (root), que recarga fail2ban cuando está en ejecución.
+     * Los tiempos de bloqueo se guardan en horas. Con $id solo se escribe ese jail. */
     function F2BUpdateJails(&$pDB, $id = NULL) {
         $bExito = TRUE;
         foreach ($this->obtainJails() as $datos) {
@@ -216,7 +216,7 @@ class IssabelF2BService {
         return $bExito;
     }
 
-    // Run fb_client through issabel-helper (argv array, no shell)
+    // Ejecuta fb_client mediante issabel-helper (array argv, sin shell)
     static function runHelper(array $args)
     {
         $cmd = array_merge(array('/usr/bin/issabel-helper', 'fb_client'), $args);

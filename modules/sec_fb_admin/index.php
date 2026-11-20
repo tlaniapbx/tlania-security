@@ -23,7 +23,7 @@ include_once "libs/paloSantoDB.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/$module_name/libs/IssabelF2Bservice.class.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
@@ -34,7 +34,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -46,7 +46,7 @@ function _moduleContent(&$smarty, $module_name)
     $accion = getAction();
     $content = "";
 
-    // Jail edits and fail2ban start/stop must be a POST with the session token
+    // La edición de jails y el inicio/parada de fail2ban deben ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($accion, array('save', 'start', 'stop'), TRUE));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("Error"));
@@ -282,7 +282,7 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
     $id_except  = getParameter('idtemp');
     $isError    = false;
 
-    // Whitelist: IPv4/IPv6 addresses or CIDRs, stored separated by one space
+    // Whitelist: direcciones IPv4/IPv6 o CIDRs, guardadas separadas por un espacio
     $ignoreip = IssabelF2BService::normalizeIgnoreIp($ignoreip);
 
     $iJails = new IssabelF2BService($pDB);
@@ -320,7 +320,7 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
         $isError = true;
     }
 
-    if($isError){ // validation errors
+    if($isError){ // errores de validación
         $smarty->assign("mb_title", _tr("Validation Error"));
         $smarty->assign("mb_message", $strErrorMsg);
         return NewViewZone($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $mode);

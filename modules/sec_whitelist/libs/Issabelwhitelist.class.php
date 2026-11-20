@@ -85,9 +85,9 @@ class Issabelwhitelist{
     }
 
     /**
-     * Removes the address from the database and from the running firewall.
-     * A stored value that is not a valid address (legacy data) is only
-     * removed from the database: it never reaches the helper.
+     * Elimina la dirección de la base de datos y del firewall en ejecución.
+     * Un valor almacenado que no es una dirección válida (datos antiguos) solo se
+     * elimina de la base de datos: nunca llega al helper.
      */
     function deletewhitelist($ip_address)
     {
@@ -114,8 +114,8 @@ class Issabelwhitelist{
     }
 
     /**
-     * Stores a validated address or network (IPv4/IPv6, optional prefix,
-     * saved as its network address) and adds it to the running firewall.
+     * Guarda una dirección o red validada (IPv4/IPv6, prefijo opcional,
+     * guardada como su dirección de red) y la agrega al firewall en ejecución.
      */
     function savewhitelist($ip_address,$note)
     {
@@ -143,14 +143,14 @@ class Issabelwhitelist{
         return TRUE;
     }
 
-    /** Returns '' when the value is an IPv4/IPv6 address or network, otherwise the error. */
+    /** Devuelve '' cuando el valor es una dirección o red IPv4/IPv6, en otro caso el error. */
     function validateIpOrMask($variable) {
         if (paloSantoFirewallInput::isCidr(trim((string)$variable)) && strpos((string)$variable, "\n") === FALSE)
             return '';
         return _tr("Invalid Format");
     }
 
-    /** Canonical form used to store and compare addresses, NULL when invalid. */
+    /** Forma canónica usada para guardar y comparar direcciones, NULL si es inválida. */
     function normalize($variable) {
         return paloSantoFirewallInput::normalizeCidr(trim((string)$variable));
     }

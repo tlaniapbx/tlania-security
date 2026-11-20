@@ -23,7 +23,7 @@
   */
 
 function _moduleContent(&$smarty, $module_name) {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/$module_name/libs/issabelAttacks.class.php";
     include_once "modules/$module_name/libs/issabelGeoIPMap.class.php";
@@ -43,7 +43,7 @@ function _moduleContent(&$smarty, $module_name) {
     $arrConf = array_merge($arrConf,$arrConfModule);
     $arrLang = array_merge($arrLang,$arrLangModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
@@ -53,7 +53,7 @@ function _moduleContent(&$smarty, $module_name) {
         return $content;
     }
 
-    // Country block/unblock/delist must be a POST with the session token
+    // Bloquear/desbloquear/quitar un país debe ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($action, array('block', 'unblock', 'noneblock'), TRUE));
     if (!is_null($csrfError)) {
         header('Content-type: text/plain; charset=utf-8');

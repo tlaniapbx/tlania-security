@@ -1,18 +1,18 @@
 <?php
 /*
- * Child process of tests/mod_csrf_test.php: runs ONE request through the
- * real _moduleContent() of ONE sec_* module (every module defines its own
- * getAction(), so each request needs its own process).
+ * Proceso hijo de tests/mod_csrf_test.php: ejecuta UNA solicitud a través del
+ * _moduleContent() real de UN módulo sec_* (cada módulo define su propio
+ * getAction(), así que cada solicitud necesita su propio proceso).
  *
- * Every backend class (framework libs and the module libs) is replaced by a
- * recording null object, so nothing touches the system; the real module
- * index.php, its config and the shared sec_ports libs (input validation, CSRF
- * helper) are used as installed.
+ * Cada clase backend (libs del framework y libs del módulo) se reemplaza por un
+ * objeto nulo que registra, de modo que nada toca el sistema; se usan el index.php
+ * real del módulo, su configuración y las libs compartidas de sec_ports (validación de entrada, helper
+ * CSRF) tal como están instalados.
  *
- * Input (argv[1], JSON): module, method, get, post, header (X-CSRF-Token),
- * token ("valid" puts the session token in post[sec_csrf]/header), returns
- * (Class::method => value). Output on stdout (JSON, printed even after a
- * fatal error): calls, assigns, code (HTTP status), out (module output).
+ * Entrada (argv[1], JSON): module, method, get, post, header (X-CSRF-Token),
+ * token ("valid" pone el token de sesión en post[sec_csrf]/header), returns
+ * (Class::method => valor). Salida en stdout (JSON, impresa incluso tras un
+ * error fatal): calls, assigns, code (estado HTTP), out (salida del módulo).
  */
 error_reporting(E_ALL & ~E_DEPRECATED);
 ini_set('display_errors', 'stderr');
@@ -72,7 +72,7 @@ foreach (array(
     'libs/paloSantoConfig.class.php'  => array('paloConfig'),
     'libs/misc.lib.php'               => array(),
 ) as $rel => $classes) stubFile($STUBDIR, $rel, $classes);
-// The module libs and the shared backend libs become null objects too
+// Las libs del módulo y las libs backend compartidas también se vuelven objetos nulos
 $libs = glob("$ROOT/modules/*/libs/*.php");
 foreach ($libs as $f) {
     $rel = substr($f, strlen($ROOT) + 1);
@@ -87,7 +87,7 @@ register_shutdown_function(function () use ($STUBDIR) {
 
 set_include_path($STUBDIR.PATH_SEPARATOR.$ROOT.PATH_SEPARATOR.get_include_path());
 require_once 'modules/sec_ports/libs/paloSantoFirewallInput.class.php';
-// The framework loads its libs before any module runs
+// El framework carga sus libs antes de ejecutar cualquier módulo
 foreach (glob("$STUBDIR/libs/*.php") as $f) require_once $f;
 
 function _tr($s) { return $s; }
@@ -109,7 +109,7 @@ $arrConf = array(
 );
 $arrLang = array();
 
-// ------------------------------------------------------------ the request
+// la solicitud
 SecStub::$returns = isset($case['returns']) ? $case['returns'] : array();
 $TOKEN = str_repeat('ab', 32);
 $_SESSION = array('sec_csrf' => $TOKEN);

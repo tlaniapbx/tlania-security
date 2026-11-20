@@ -1,10 +1,10 @@
 <?php
 /*
- * sec_ports: deleting a port that no firewall rule uses reports success and
- * raises no warning; a port used by a rule is kept and named in the error.
- * Found by the functional GUI run (the else branch had no braces, so every
- * deletion also ran the "port in use" message with an undefined $portRow).
- * Run: php tests/mod_ports_delete_test.php   (exit 1 on any failure)
+ * sec_ports: eliminar un puerto que ninguna regla del firewall usa informa éxito y
+ * no genera ninguna advertencia; un puerto usado por una regla se conserva y se nombra en el error.
+ * Detectado por la ejecución funcional de la GUI (la rama else no tenía llaves, así que cada
+ * eliminación también ejecutaba el mensaje "port in use" con un $portRow indefinido).
+ * Ejecutar: php tests/mod_ports_delete_test.php   (salida 1 ante cualquier fallo)
  */
 require __DIR__.'/mod_bootstrap.inc.php';
 require_once 'modules/sec_ports/libs/paloSantoFirewallInput.class.php';
@@ -16,7 +16,7 @@ class R4Smarty {
 }
 function r4_reportPuertos() { return 'REPORT'; }
 
-// Only deletePuertos() is needed: take it from the module source
+// Solo se necesita deletePuertos(): tomarlo del código fuente del módulo
 $src = file_get_contents($ROOT.'/modules/sec_ports/index.php');
 check(preg_match('/\nfunction deletePuertos\(.*?\n}\n/s', $src, $m) === 1, 'deletePuertos found in sec_ports/index.php');
 eval(str_replace('reportPuertos(', 'r4_reportPuertos(', $m[0]));
@@ -26,7 +26,7 @@ $db->exec("CREATE TABLE port (id INTEGER PRIMARY KEY, name TEXT, protocol TEXT, 
 $db->exec("CREATE TABLE filter (id INTEGER PRIMARY KEY, sport TEXT, dport TEXT, icmp_type TEXT, number_ip TEXT)");
 $db->exec("INSERT INTO port VALUES (7, 'FREE', 'TCP', '4000', ''), (8, 'USED', 'TCP', '4001', '')");
 $db->exec("CREATE TABLE portknock_user_auth (id INTEGER PRIMARY KEY, id_port INTEGER)");
-// isPortInService(): in use = referenced by a rule that port knocking authorizes
+// isPortInService(): en uso = referenciado por una regla que port knocking autoriza
 $db->exec("INSERT INTO filter VALUES (1, '', '8', '', '')");
 $db->exec("INSERT INTO portknock_user_auth VALUES (1, 8)");
 

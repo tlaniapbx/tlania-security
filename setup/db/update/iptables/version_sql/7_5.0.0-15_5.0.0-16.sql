@@ -1,7 +1,7 @@
-/* Authenticated mail submission (TCP 587, STARTTLS required; issabel-email
- * enables the postfix submission service): add the port and its ACCEPT rule
- * before the INPUT catch-all REJECT (appended when there is none); nothing
- * changes when they already exist. */
+/* Envío de correo autenticado (TCP 587, STARTTLS obligatorio; issabel-email
+ * habilita el servicio submission de postfix): agrega el puerto y su regla ACCEPT
+ * antes del REJECT final de INPUT (se agrega al final cuando no hay ninguno); no
+ * cambia nada cuando ya existen. */
 CREATE TEMP TABLE IF NOT EXISTS fw_sip_pos (o integer);
 -- SUBMISSION (TCP 587)
 INSERT INTO port (name, protocol, details, comment)

@@ -1,26 +1,26 @@
 <?php
 /*
- * Tests for the nftables backend of setup/usr/share/issabel/privileged/fwconfig
- * (table inet issabel, see the header of fwconfig for the layout).
+ * Pruebas del backend nftables de setup/usr/share/issabel/privileged/fwconfig
+ * (tabla inet issabel, ver el encabezado de fwconfig para la estructura).
  *
- * External commands (nft, systemctl) are replaced by a stub that logs its
- * argv (JSON, one call per line; for `nft -f FILE` also the file content and
- * permissions) and answers from a fixture map keyed by the joined argv.
- * SQLite fixtures are built from setup/db/install + setup/db/update.
- * When `unshare -rn` works for the current user, the generated rulesets
- * are also loaded by the real nft inside a private user+network namespace.
+ * Los comandos externos (nft, systemctl) se reemplazan por un stub que registra su
+ * argv (JSON, una llamada por línea; para `nft -f FILE` también el contenido del archivo y
+ * los permisos) y responde desde un mapa de fixtures indexado por el argv unido.
+ * Los fixtures SQLite se construyen desde setup/db/install + setup/db/update.
+ * Cuando `unshare -rn` funciona para el usuario actual, los rulesets generados
+ * también se cargan con el nft real dentro de un espacio de nombres privado de usuario+red.
  *
- * Run: php tests/fw_nft_test.php   (exit 1 on any failure)
+ * Ejecutar: php tests/fw_nft_test.php   (salida 1 ante cualquier fallo)
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 set_error_handler(function ($no, $str, $file, $line) {
-    if (!(error_reporting() & $no)) return FALSE;   // @-suppressed
+    if (!(error_reporting() & $no)) return FALSE;   // suprimido con @
     throw new ErrorException($str, 0, $no, $file, $line);
 });
 
 $ROOT = dirname(__DIR__);
-$FWCONFIG = getenv('FW_TEST_FWCONFIG') ?: "$ROOT/setup/usr/share/issabel/privileged/fwconfig";   // override: RED run against another copy
+$FWCONFIG = getenv('FW_TEST_FWCONFIG') ?: "$ROOT/setup/usr/share/issabel/privileged/fwconfig";   // anulación: ejecución RED contra otra copia
 $failures = 0;
 $passes = 0;
 
@@ -99,7 +99,7 @@ function calls()
     foreach (file("$tmp/calls.log") as $l) $r[] = json_decode($l, TRUE);
     return $r;
 }
-// Rulesets passed to `nft -f` in the last run
+// Rulesets pasados a `nft -f` en la última ejecución
 function loaded()
 {
     $r = array();
@@ -122,7 +122,7 @@ $GLOBALS['ISSABEL_PRIV_PATHS'] = array(
     'iptables_db' => "$tmp/iptables.db", 'geoip_dir' => "$tmp/nogeoip", 'run_dir' => "$tmp/run",
 );
 
-// Run fw_main(); returns array(rc, stdout, stderr)
+// Ejecuta fw_main(); devuelve array(rc, stdout, stderr)
 function run(array $args)
 {
     $err = fopen('php://memory', 'w+');
@@ -146,7 +146,7 @@ function make_db($path, $old = FALSE)
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $schema = file_get_contents("$ROOT/setup/db/install/iptables/1_schema.sql");
     if ($old) {
-        // filter table as shipped before 5.0 (no countries/continents/state)
+        // tabla filter como se distribuía antes de 5.0 (sin countries/continents/state)
         $schema = preg_replace('/CREATE TABLE filter\(.*?\);/s', 'CREATE TABLE filter(
     id integer primary key, traffic varchar(15) not null, eth_in varchar(15) not null,
     eth_out varchar(15) not null, ip_source varchar(50), ip_destiny varchar(50),
@@ -171,7 +171,7 @@ function db_set_active(PDO $pdo, $active)
     $pdo->exec('UPDATE tmp_execute SET first_time = '.($active ? 0 : 1));
 }
 
-// ----------------------------------------------------------- nft -j fixtures
+// fixtures de nft -j
 function nft_json(array $items)
 {
     return json_encode(array('nftables' => array_merge(
@@ -246,7 +246,7 @@ check(fw_iface_field('eth0" accept') === FALSE && fw_iface_field('averyveryveryl
 check(fw_parse_state('Established,Related') === array('established', 'related') && is_null(fw_parse_state('NEW;drop'))
     && is_null(fw_parse_state('')), 'states');
 
-// ======================================================= golden: default install
+// golden: instalación por defecto
 echo "--- --load (default install, active)\n";
 $pdo = make_db("$tmp/iptables.db");
 db_set_active($pdo, TRUE);
@@ -266,8 +266,8 @@ check(count($l) == 1 && strpos($l[0]['file'], 'bad') === FALSE, 'invalid whiteli
 $c = calls();
 check(isset($c[0]['argv']) && $c[0]['argv'] === array('systemctl', 'is-active', '--quiet', 'firewalld.service'), 'firewalld state checked first');
 
-// Input base chain order (D2 amended, L4): bans cut established flows, so the
-// whitelist and fail2ban sets come before the conntrack accept.
+// Orden de la cadena base input (D2 enmendado, L4): los bloqueos cortan los flujos establecidos, así que la
+// whitelist y los sets de fail2ban van antes del accept de conntrack.
 function input_chain($text)
 {
     $r = array();
@@ -292,7 +292,7 @@ if (count($l) == 1 && input_chain($l[0]['file']) !== $INPUT_ORDER) echo implode(
 check(count($l) == 1 && strpos($l[0]['file'], "add rule inet issabel input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept\n") !== FALSE,
     'DHCPv6 replies (fe80::/10 udp 547 -> 546) accepted in the base input chain');
 
-// ========================================================= f2b sets never touched
+// los sets f2b nunca se tocan
 echo "--- fail2ban sets survive every ruleset\n";
 function f2b_safe($text)
 {
@@ -355,7 +355,7 @@ add rule inet issabel input ip6 saddr @f2b_v6 drop
 ";
 check($rc === 0 && count($l) == 1 && $l[0]['file'] === $expect, '--flush keeps only the f2b drop path (and removes live GeoIP sets)');
 
-// --load with the firewall marked inactive -> same f2b-only table
+// --load con el firewall marcado como inactivo -> misma tabla solo-f2b
 db_set_active($pdo, FALSE);
 fixtures(array());
 list($rc) = run(array('--load'));
@@ -370,7 +370,7 @@ list($rc) = run(array('--boot'));
 $l = loaded();
 check($rc === 0 && count($l) == 1 && $l[0]['file'] === $golden, '--boot with the firewall active loads the full ruleset');
 
-// --boot without a usable database: f2b-only table, non-zero exit
+// --boot sin una base de datos utilizable: tabla solo-f2b, salida distinta de cero
 $GLOBALS['ISSABEL_PRIV_PATHS']['iptables_db'] = "$tmp/missing-dir/iptables.db";
 fixtures(array());
 list($rc, $out, $err) = run(array('--boot'));
@@ -383,9 +383,9 @@ $GLOBALS['ISSABEL_PRIV_PATHS']['iptables_db'] = "$tmp/iptables.db";
 
 // ================================================================ firewalld
 echo "--- firewalld refusal\n";
-// firewalld running: the Issabel rules are not loaded, but the f2b-only table
-// (own table inet issabel, works alongside firewalld) is, so fail2ban bans
-// still apply. --load exits 1 (rules not loaded), --boot exits 0 (warning).
+// firewalld en ejecución: las reglas de Issabel no se cargan, pero sí la tabla solo-f2b
+// (tabla propia inet issabel, funciona junto a firewalld), de modo que los bloqueos de
+// fail2ban siguen aplicándose. --load sale con 1 (reglas no cargadas), --boot sale con 0 (advertencia).
 fixtures(array('systemctl is-active --quiet firewalld.service' => array('rc' => 0)));
 list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
@@ -403,14 +403,14 @@ fixtures(array('systemctl is-active --quiet firewalld.service' => array('rc' => 
 list($rc, $out, $err) = run(array('--boot'));
 check($rc === 1, '--boot with firewalld active fails when even the f2b-only table cannot be loaded');
 
-// ======================================================= IPv6 rows / invalid rows
+// filas IPv6 / filas inválidas
 echo "--- rule translation\n";
 $pdo->exec('DELETE FROM filter');
 $ins = $pdo->prepare('INSERT INTO filter (traffic, eth_in, eth_out, ip_source, ip_destiny, protocol, sport, dport, target, rule_order, activated, state) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)');
 $pdo->exec("INSERT INTO port (id, name, protocol, details, comment) VALUES (900, 'BAD', 'TCP', '22;flush ruleset', ''), (901, 'SSHALT', 'TCP', '2222', '')");
 $rows = array(
     // traffic, eth_in, eth_out, src, dst, proto, sport, dport, target, state
-    array('INPUT', 'eth0', '', '2001:db8::/32', '0.0.0.0/0', 'TCP', 'ANY', '5', 'ACCEPT', ''),     // ssh from v6 net
+    array('INPUT', 'eth0', '', '2001:db8::/32', '0.0.0.0/0', 'TCP', 'ANY', '5', 'ACCEPT', ''),     // ssh desde una red v6
     array('INPUT', 'ANY', '', '192.168.1.77/24', '', 'TCP', '', '901', 'ACCEPT', ''),
     array('INPUT', 'ANY', '', '10.0.0.1/255.255.255.0', '', 'UDP', 'ANY', '11', 'DROP', ''),
     array('INPUT', 'ANY', '', '2001:db8::5', '', 'ICMP', '', '', 'ACCEPT', ''),
@@ -430,8 +430,8 @@ $rows = array(
     array('INPUT', 'ANY', '', '10.0.0.1', '2001:db8::1', 'ALL', '', '', 'ACCEPT', ''),
     array('OUTPUT', 'eth0', '', '', '', 'ALL', '', '', 'ACCEPT', ''),
     array('INPUT', 'ANY', '', '1.2.3.4', '', 'ICMPV6', '', '', 'ACCEPT', ''),
-    array('INPUT', 'ANY', '', '::/0', '10.0.0.1', 'ALL', '', '', 'ACCEPT', ''),           // IPv6-any with an IPv4 address
-    // valid again: family rules (0.0.0.0/0 neutral = GUI "any", ::/0 IPv6 only)
+    array('INPUT', 'ANY', '', '::/0', '10.0.0.1', 'ALL', '', '', 'ACCEPT', ''),           // IPv6-any con una dirección IPv4
+    // válido otra vez: reglas de familia (0.0.0.0/0 neutro = "cualquiera" de la GUI, ::/0 solo IPv6)
     array('INPUT', 'ANY', '', '::/0', '0.0.0.0/0', 'ALL', '', '', 'DROP', ''),
     array('INPUT', 'ANY', '', '::/0', '', 'ICMP', '', '', 'ACCEPT', ''),
     array('INPUT', 'ANY', '', '0.0.0.0/0', '0.0.0.0/0', 'UDP', '', '11', 'ACCEPT', ''),
@@ -490,7 +490,7 @@ check($rc === 0 && strpos($text, 'geoip_') === FALSE && strpos($text, 'add rule 
 check(strpos($err, 'GeoIP country data not found') !== FALSE && strpos($err, '5 GeoIP rule(s) skipped') !== FALSE, 'missing GeoIP data warned');
 list($rc, $out) = run(array('--isactivegeoip'));
 check($rc === 1 && strpos($out, 'not installed') !== FALSE, '--isactivegeoip fails without data');
-// with the CSV fixture (files in a dated subdirectory, as in the MaxMind zip)
+// con el fixture CSV (archivos en un subdirectorio con fecha, como en el zip de MaxMind)
 mkdir("$tmp/geozip");
 rename($GEO, "$tmp/geozip/GeoLite2-Country-CSV_20261110");
 $GLOBALS['ISSABEL_PRIV_PATHS']['geoip_dir'] = "$tmp/geozip";
@@ -679,7 +679,7 @@ foreach ($new->query('PRAGMA table_info(filter)') as $c) $cols[] = $c['name'];
 check(in_array('countries', $cols) && in_array('continents', $cols), 'install schema has filter.countries/continents');
 unset($new, $old);
 
-// ============================================================ CLI entry point
+// punto de entrada de la CLI
 echo "--- CLI\n";
 $cli = escapeshellarg(PHP_BINARY).' '.escapeshellarg($FWCONFIG);
 $o = array(); $rc = NULL;
@@ -688,8 +688,8 @@ check($rc === 0 && implode('', $o) === 'ZZ', 'script runs from the command line'
 $o = array();
 exec("$cli --nope 2>&1", $o, $rc);
 check($rc === 1 && implode('', $o) === 'ERR: unknown option', 'command line rejects unknown options');
-// --flush from the command line builds a ruleset (needs FW_T) and then fails
-// as non-root (no /run access, no CAP_NET_ADMIN). Never run as root here.
+// --flush desde la línea de comandos construye un ruleset (necesita FW_T) y luego falla
+// como no root (sin acceso a /run, sin CAP_NET_ADMIN). Nunca ejecutar como root aquí.
 if (function_exists('posix_geteuid') && posix_geteuid() != 0) {
     $o = array();
     exec("$cli --flush 2>&1", $o, $rc);
@@ -710,7 +710,7 @@ foreach (array('Type=oneshot', 'RemainAfterExit=yes', 'ExecStart=/usr/share/issa
 check(preg_match('/^Before=.*\bnetwork-pre\.target\b.*\bfail2ban\.service\b/m', $unit) === 1, 'unit runs before network-pre.target and fail2ban.service');
 check(preg_match('/^(Exec|After|Before|Wants|Requires).*iptables/m', $unit) === 0 && strpos($unit, 'ExecStop') === FALSE, 'unit has no iptables dependency and no ExecStop');
 
-// ============================================== real nft in a private netns
+// nft real en un netns privado
 echo "--- real nft (user+network namespace)\n";
 $nftReal = trim((string)shell_exec('command -v nft 2>/dev/null'));
 $unshare = trim((string)shell_exec('command -v unshare 2>/dev/null'));

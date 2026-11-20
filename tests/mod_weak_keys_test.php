@@ -1,11 +1,11 @@
 <?php
 /*
- * sec_weak_keys on PJSIP (S6): the audit lists sip, pjsip and iax2 devices
- * with their secret (issabelPBX keeps pjsip secrets in the sip table,
- * keyword 'secret'), counts match the listed rows, the filter works, and a
- * new secret for a pjsip device is written where issabelPBX writes it.
- * Uses a SQLite fixture behind the paloDB interface.
- * Run: php tests/mod_weak_keys_test.php   (exit 1 on any failure)
+ * sec_weak_keys sobre PJSIP (S6): la auditoría lista dispositivos sip, pjsip e iax2
+ * con su secret (issabelPBX guarda los secrets de pjsip en la tabla sip,
+ * palabra clave 'secret'), los conteos coinciden con las filas listadas, el filtro funciona, y un
+ * secret nuevo para un dispositivo pjsip se escribe donde lo escribe issabelPBX.
+ * Usa un fixture SQLite detrás de la interfaz paloDB.
+ * Ejecutar: php tests/mod_weak_keys_test.php   (salida 1 ante cualquier fallo)
  */
 require __DIR__.'/mod_bootstrap.inc.php';
 require_once 'modules/sec_weak_keys/libs/paloSantoWeakKeys.class.php';
@@ -59,9 +59,9 @@ $ctx = $db->getFirstRowQuery("SELECT data FROM sip WHERE id = '100' AND keyword 
 check($ctx[0] === 'from-internal', 'other pjsip keywords untouched');
 check($wk->saveNewKey(array('id' => '400', 'new_key' => 'NewSecret99'), 'dahdi') === FALSE, 'saveNewKey refuses other technologies');
 
-/* MariaDB (strict mode) refused the UPDATE when id was bound as a number and
- * the sip table held PJSIP trunk rows ("Truncated incorrect DECIMAL value:
- * 'pjsip-1'", found on a real server): the id is compared as text. */
+/* MariaDB (modo estricto) rechazaba el UPDATE cuando el id se enlazaba como número y
+ * la tabla sip contenía filas de troncales PJSIP ("Truncated incorrect DECIMAL value:
+ * 'pjsip-1'", detectado en un servidor real): el id se compara como texto. */
 $src = file_get_contents(dirname(__DIR__).'/modules/sec_weak_keys/libs/paloSantoWeakKeys.class.php');
 check(strpos($src, "WHERE id = CAST(? AS CHAR) AND keyword = 'secret'") !== FALSE, 'saveNewKey compares the device id as text');
 

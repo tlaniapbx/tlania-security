@@ -22,26 +22,26 @@
 */
 
 /*
- * Privileged helper: MaxMind license key and GeoLite2 country data.
+ * Helper privilegiado: clave de licencia de MaxMind y datos de países de GeoLite2.
  *
- *  save KEY     validate KEY and store it in /etc/geoip_key.conf (root 0600)
- *  get          print the stored key (nothing when there is none)
- *  download     download GeoLite2-Country-CSV with the stored key and install
- *               the Locations-en and Blocks-IPv4/IPv6 CSV files in
- *               /usr/share/GeoIP/GeoLite2-Country-CSV (read by fwconfig)
+ *  save KEY     valida KEY y la guarda en /etc/geoip_key.conf (root 0600)
+ *  get          imprime la clave guardada (nada cuando no hay ninguna)
+ *  download     descarga GeoLite2-Country-CSV con la clave guardada e instala
+ *               los archivos CSV Locations-en y Blocks-IPv4/IPv6 en
+ *               /usr/share/GeoIP/GeoLite2-Country-CSV (los lee fwconfig)
  *
- * No shell: curl and unzip run with argv arrays. The key reaches curl through
- * its configuration on stdin, not its command line. The archive is only read
- * through "unzip -Z1" (member list) and "unzip -p" (member content), so no
- * member path is ever created on disk.
+ * Sin shell: curl y unzip se ejecutan con arrays argv. La clave llega a curl mediante
+ * su configuración por stdin, no por su línea de comandos. El archivo solo se lee
+ * mediante "unzip -Z1" (lista de miembros) y "unzip -p" (contenido de un miembro), de modo que
+ * nunca se crea en disco la ruta de ningún miembro.
  */
 
 define('GEOIP_KEY_RE', '/^[A-Za-z0-9_]{16,64}$/D');
 define('GEOIP_MAX_ZIP', 64 * 1024 * 1024);
 define('GEOIP_MAX_CSV', 128 * 1024 * 1024);
 
-// Paths of external programs and files. Overridable only by code that
-// includes this file (the test suite); never from the command line.
+// Rutas de programas y archivos externos. Solo puede sobrescribirlas el código que
+// incluye este archivo (la suite de pruebas); nunca desde la línea de comandos.
 function gk_path($key)
 {
     static $defaults = array(
@@ -87,7 +87,7 @@ function gk_save($key)
     return gk_replace_file(gk_path('key_conf'), "LICENSE_KEY=$key\n", 0600) ? 0 : 1;
 }
 
-/** The stored key, validated again; NULL when absent or invalid. */
+/** La clave guardada, validada otra vez; NULL si no existe o es inválida. */
 function gk_read_key()
 {
     $content = @file_get_contents(gk_path('key_conf'));
@@ -104,8 +104,8 @@ function gk_get()
 }
 
 /**
- * Exclusive temporary file in the same directory created with the final
- * mode, renamed over the target (a symlink there is replaced, not followed).
+ * Archivo temporal exclusivo en el mismo directorio creado con el modo
+ * final, renombrado sobre el destino (un enlace simbólico allí se reemplaza, no se sigue).
  */
 function gk_replace_file($path, $content, $mode)
 {
@@ -132,7 +132,7 @@ function gk_replace_file($path, $content, $mode)
     return $ok;
 }
 
-/** Run argv (no shell) with $stdin; returns array(rc, stdout, stderr). */
+/** Ejecuta argv (sin shell) con $stdin; devuelve array(rc, stdout, stderr). */
 function gk_run(array $argv, $stdin = '')
 {
     $pipes = NULL;
@@ -193,7 +193,7 @@ function gk_download()
         fwrite(STDERR, "ERR: cannot create $parent\n");
         return 1;
     }
-    // Private (0700) work directory next to the target, never in /tmp.
+    // Directorio de trabajo privado (0700) junto al destino, nunca en /tmp.
     $work = $parent.'/.geolite2-'.bin2hex(random_bytes(6));
     if (!@mkdir($work, 0700)) {
         fwrite(STDERR, "ERR: cannot create $work\n");
@@ -214,7 +214,7 @@ function gk_download_into($key, $work, $target)
         '--max-filesize', (string)GEOIP_MAX_ZIP, '--max-time', '600',
         '--output', $zip, '--config', '-'), $config);
     if ($rc != 0 || !is_file($zip)) {
-        // curl prints the URL on some errors: never echo the key back
+        // curl imprime la URL en algunos errores: nunca devolver la clave
         fwrite(STDERR, "ERR: download failed (curl exit $rc): ".str_replace($key, '***', trim($err))."\n");
         return 1;
     }
@@ -256,7 +256,7 @@ function gk_download_into($key, $work, $target)
         if (!gk_replace_file("$new/$name", $csv, 0644)) return 1;
     }
 
-    // Swap the directory in: old -> .old, new -> target, drop .old.
+    // Intercambiar el directorio: viejo -> .old, nuevo -> destino, eliminar .old.
     chmod($new, 0755);
     $old = "$work/old";
     if (file_exists($target) || is_link($target)) {

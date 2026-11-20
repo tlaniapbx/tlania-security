@@ -12,7 +12,7 @@ BuildArch: noarch
 %{!?_unitdir: %global _unitdir /usr/lib/systemd/system}
 
 # %%pre: rpm -q; %%post: issabel-menumerge, issabel-dbprocess, installer.php
-# as asterisk (setsid, runuser), systemctl
+# como asterisk (setsid, runuser), systemctl
 Requires(pre): coreutils
 Requires(pre): rpm
 Requires(post): issabel-framework >= 5.0.0-11
@@ -30,27 +30,27 @@ Requires(preun): nftables
 Requires(postun): systemd
 Requires: issabel-framework >= 5.0.0-11
 Requires: issabelPBX >= 2.12.0
-# sec_weak_keys pulls extensions_batch/libs/paloSantoExtensionsBatch.class.php
+# sec_weak_keys carga extensions_batch/libs/paloSantoExtensionsBatch.class.php
 Requires: issabel-pbx >= 5.0.0-6
-# sec_letsencrypt sets the host name through paloSantoNetwork (netconfig)
+# sec_letsencrypt fija el nombre de host mediante paloSantoNetwork (netconfig)
 Requires: issabel-system >= 5.0.0-7
-# sec_accessaudit uses asterisk_log/libs/LogParser_Full.class.php
+# sec_accessaudit usa asterisk_log/libs/LogParser_Full.class.php
 Requires: issabel-reports
 
-# Firewall: native nftables ruleset (table inet issabel) loaded by fwconfig
-# and issabel-firewall.service; iptables-services, ipset-service and
-# xtables-addons (xt_geoip) do not exist on EL10.
+# Firewall: conjunto de reglas nftables nativo (tabla inet issabel) cargado por fwconfig
+# e issabel-firewall.service; iptables-services, ipset-service y
+# xtables-addons (xt_geoip) no existen en EL10.
 Requires: nftables
-# fail2ban (EPEL) with the nftables-issabel action
+# fail2ban (EPEL) con la acción nftables-issabel
 Requires: fail2ban-server
 Requires: fail2ban-sendmail
 
-# PHP pages and the privileged helpers (#!/usr/bin/php, PDO SQLite/MySQL)
+# Páginas PHP y los helpers privilegiados (#!/usr/bin/php, PDO SQLite/MySQL)
 Requires: php-cli
 Requires: php-pdo
-# posix_geteuid/posix_getpwuid: root-only state directories, ssl_certbot
+# posix_geteuid/posix_getpwuid: directorios de estado exclusivos de root, ssl_certbot
 Requires: php-process
-# commands: sqlite3 (purgeattacks cron)
+# commands: sqlite3 (cron purgeattacks)
 Requires: sqlite
 # commands: runuser, setsid
 Requires: util-linux
@@ -58,20 +58,20 @@ Requires: util-linux
 Requires: coreutils
 # commands: systemctl
 Requires: systemd
-# manage_geoip_key download: GeoLite2-Country-CSV (zip) over https
+# descarga de manage_geoip_key: GeoLite2-Country-CSV (zip) por https
 Requires: curl
 Requires: unzip
 
-# Country of the banned addresses (Fail2Ban banned list, attack log): the
-# legacy GeoIP API; the pages and the action degrade without it. Country
-# filtering itself uses the GeoLite2 CSV data (manage_geoip_key download).
+# País de las direcciones baneadas (lista de baneadas de Fail2Ban, log de ataques): la
+# API GeoIP heredada; las páginas y la acción se degradan sin ella. El filtrado
+# por país usa los datos CSV de GeoLite2 (descarga de manage_geoip_key).
 Recommends: php-pecl-geoip
 Recommends: GeoIP
-# Port knocking daemon (udp-portknock): el8 builds only so far
+# Daemon de port knocking (udp-portknock): por ahora solo builds el8
 Recommends: issabel-portknock
-# Let's Encrypt (EPEL): not installable on AlmaLinux 10.2 today (EPEL
-# pyOpenSSL needs python3-cryptography >= 49); sec_letsencrypt and
-# ssl_certbot report "certbot is not installed" without it.
+# Let's Encrypt (EPEL): hoy no instalable en AlmaLinux 10.2 (pyOpenSSL de
+# EPEL necesita python3-cryptography >= 49); sec_letsencrypt y
+# ssl_certbot informan "certbot is not installed" sin él.
 Recommends: certbot
 Recommends: python3-certbot-apache
 
@@ -88,45 +88,45 @@ Issabel Security
 %install
 rm -rf %{buildroot}
 
-# Web modules (root-owned code)
+# Módulos web (código propiedad de root)
 install -d %{buildroot}/var/www/html/
 mv modules/ %{buildroot}/var/www/html/
 
-# Privileged helpers (run as root through issabel-helper, which requires
+# Helpers privilegiados (se ejecutan como root mediante issabel-helper, que requiere
 # 0755 root:root)
 install -d %{buildroot}/usr/share/issabel/privileged/
 install -m 0755 setup/usr/share/issabel/privileged/* %{buildroot}/usr/share/issabel/privileged/
 
-# systemd units (issabel-firewall.service, issabel-portknock.service) and
-# their programs
+# unidades systemd (issabel-firewall.service, issabel-portknock.service) y
+# sus programas
 install -d %{buildroot}%{_unitdir}/
 install -m 0644 setup/usr/lib/systemd/system/* %{buildroot}%{_unitdir}/
 install -d %{buildroot}%{_libexecdir}/
 install -m 0755 setup/usr/libexec/* %{buildroot}%{_libexecdir}/
 
-# Crontabs: portknock authorization cleanup, certificate renewal, attack log
+# Crontabs: limpieza de autorizaciones de portknock, renovación de certificados, log de ataques
 install -d %{buildroot}%{_sysconfdir}/cron.d/ %{buildroot}%{_sysconfdir}/cron.daily/
 install -m 0644 setup/etc/cron.d/issabel-portknock.cron %{buildroot}%{_sysconfdir}/cron.d/
 install -m 0755 setup/etc/cron.daily/renewssl setup/etc/cron.daily/purgeattacks %{buildroot}%{_sysconfdir}/cron.daily/
 
-# fail2ban action, filters and jails (root-owned)
+# acción, filtros y jails de fail2ban (propiedad de root)
 for d in action.d filter.d jail.d ; do
     install -d %{buildroot}%{_sysconfdir}/fail2ban/$d/
     install -m 0644 setup/etc/fail2ban/$d/* %{buildroot}%{_sysconfdir}/fail2ban/$d/
 done
 
-# Portknock-related utilities
+# Utilidades relacionadas con portknock
 install -d %{buildroot}%{_bindir}/
 install -m 0755 setup/usr/bin/issabel-portknock* %{buildroot}%{_bindir}/
 install -d %{buildroot}/usr/src/portknock-client-sample/
 install -m 0644 setup/usr/src/portknock-client-sample/* %{buildroot}/usr/src/portknock-client-sample/
 
-# Everything above is installed; the installer only needs setup/db and
+# Todo lo anterior queda instalado; el instalador solo necesita setup/db y
 # setup/installer.php.
 rm -rf setup/usr setup/etc
 
-# The following folder should contain all the data that is required by the installer,
-# that cannot be handled by RPM.
+# La siguiente carpeta debe contener todos los datos que requiere el instalador,
+# que no pueden ser manejados por RPM.
 install -d %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
 mv setup/ menu.xml %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
 
@@ -142,7 +142,7 @@ pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
 preversion=$(cat "$pathModule/preversion_%{modname}.info" 2>/dev/null)
 rm -f "$pathModule/preversion_%{modname}.info"
 
-# Add module to Issabel menus.
+# Agregar el módulo a los menús de Issabel.
 issabel-menumerge "$pathModule/menu.xml"
 
 if [ $1 -eq 1 ]; then #install
@@ -151,26 +151,26 @@ elif [ $1 -eq 2 ]; then #update
     issabel-dbprocess "update" "$pathModule/setup/db" "$preversion"
 fi
 
-# jails table, legacy columns and attacks.db (asterisk 0640). The firewall
-# active flag (tmp_execute.first_time) carries over from the el8 iptables
-# package: issabel-firewall.service (fwconfig --boot) loads the nftables
-# version of the same rules at the next boot. Every file it touches belongs
-# to asterisk, so it runs as asterisk, without a shell, in its own session.
+# tabla jails, columnas heredadas y attacks.db (asterisk 0640). El flag de
+# activo del firewall (tmp_execute.first_time) se conserva del paquete iptables
+# el8: issabel-firewall.service (fwconfig --boot) carga la versión nftables
+# de las mismas reglas en el siguiente arranque. Todo archivo que toca pertenece
+# a asterisk, por lo que se ejecuta como asterisk, sin shell, en su propia sesión.
 if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.php" ; then
     echo "WARNING: $pathModule/setup/installer.php reported errors" >&2
 fi
 
-# fail2ban configuration is root's: the el8 package made jail.d group-writable
-# by asterisk and issabel.conf asterisk-owned (a root command execution path).
-# The banaction comes from jail.d/issabel.conf, not from a jail.local block.
+# la configuración de fail2ban es de root: el paquete el8 hacía jail.d escribible por grupo
+# por asterisk e issabel.conf propiedad de asterisk (una vía de ejecución de comandos como root).
+# El banaction viene de jail.d/issabel.conf, no de un bloque en jail.local.
 chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
 chmod 0755 /etc/fail2ban/jail.d 2>/dev/null || :
 chmod 0644 /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
 # BEGIN jail.d audit
-# A jail.d entry planted while el8 left the directory writable by asterisk
-# would run commands as root (actions): move every entry that is not
-# root-owned, or is group/other-writable, out of fail2ban's *.conf/*.local
-# names, and say so.
+# Una entrada de jail.d plantada mientras el8 dejaba el directorio escribible por asterisk
+# ejecutaría comandos como root (actions): mover toda entrada que no sea
+# propiedad de root, o sea escribible por grupo/otros, fuera de los nombres *.conf/*.local
+# de fail2ban, e informarlo.
 find /etc/fail2ban/jail.d -mindepth 1 -maxdepth 1 ! -name issabel.conf ! -name '*.quarantine' \
     \( ! -user root -o \( ! -type l -perm /022 \) \) -print0 2>/dev/null |
 while IFS= read -r -d '' f ; do
@@ -182,29 +182,29 @@ if [ -f /etc/fail2ban/jail.local ] && grep -q '^#START issabel' /etc/fail2ban/ja
     sed -i '/^#START issabel/,/^#END issabel/d' /etc/fail2ban/jail.local
 fi
 
-# chan_sip allowguest=no when unset (prints "not applicable" on PJSIP-only
-# systems, where it writes nothing).
+# chan_sip allowguest=no cuando no está definido (imprime "not applicable" en sistemas
+# solo PJSIP, donde no escribe nada).
 /usr/share/issabel/privileged/anonymoussip --conddisable >/dev/null || :
 
-# /etc/asterisk/keys/asterisk.pem for Asterisk TLS when it does not exist yet.
+# /etc/asterisk/keys/asterisk.pem para TLS de Asterisk cuando aún no existe.
 /usr/share/issabel/privileged/ssl_certbot writeasteriskcert || :
 
-# Units are enabled, never started here (image builds have no running
-# systemd and no CAP_NET_ADMIN): the firewall loads at the next boot, or when
-# the administrator activates it from Security >> Firewall Rules.
+# Las unidades se habilitan, nunca se inician aquí (las construcciones de imagen no tienen
+# systemd en ejecución ni CAP_NET_ADMIN): el firewall se carga en el siguiente arranque, o cuando
+# el administrador lo activa desde Security >> Firewall Rules.
 systemctl daemon-reload >/dev/null 2>&1 || :
 systemctl enable issabel-firewall.service >/dev/null 2>&1 || :
 systemctl enable issabel-portknock.service >/dev/null 2>&1 || :
 systemctl enable fail2ban.service >/dev/null 2>&1 || :
 
 if [ $1 -eq 2 ]; then #upgrade
-    # An active nftables firewall is reloaded with the new rule generator.
+    # Un firewall nftables activo se recarga con el nuevo generador de reglas.
     if /usr/share/issabel/privileged/fwconfig --isactive >/dev/null 2>&1 ; then
         echo "Restarting Firewall"
         /usr/share/issabel/privileged/fwconfig --load || :
     fi
-    # jail.d/issabel.conf is %config(noreplace): switch a kept el8 file from
-    # the iptables action to nftables-issabel before fail2ban restarts.
+    # jail.d/issabel.conf es %config(noreplace): cambiar un archivo el8 conservado de
+    # la acción iptables a nftables-issabel antes de que fail2ban reinicie.
     /usr/share/issabel/privileged/fb_client migrate >/dev/null || :
     systemctl try-restart fail2ban.service >/dev/null 2>&1 || :
 fi
@@ -213,7 +213,7 @@ fi
 if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
   systemctl --no-reload disable --now issabel-portknock.service >/dev/null 2>&1 || :
   systemctl --no-reload disable issabel-firewall.service >/dev/null 2>&1 || :
-  # erase only: remove the Issabel ruleset (bans included); upgrades keep it
+  # solo al desinstalar: quitar el conjunto de reglas de Issabel (incluidos los bans); las actualizaciones lo conservan
   nft delete table inet issabel >/dev/null 2>&1 || :
 
   pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"

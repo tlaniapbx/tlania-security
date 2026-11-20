@@ -12,25 +12,25 @@
 */
 
 /*
- * Input validation and helper invocation for the Let's Encrypt module.
- * The values are validated here before any helper call, with the same
- * allowlists the root helper (ssl_certbot) applies again; the helper runs
- * with an argv array, never through a shell.
+ * Validación de entradas e invocación del helper para el módulo Let's Encrypt.
+ * Los valores se validan aquí antes de cualquier llamada al helper, con las mismas
+ * listas de permitidos que el helper root (ssl_certbot) vuelve a aplicar; el helper se ejecuta
+ * con un array argv, nunca mediante un shell.
  */
 
 define('LE_HELPER', '/usr/bin/issabel-helper');
 define('LE_VALUES_FILE', '/etc/letsencrypt/values');
-// certbot is only a weak dependency (not installable on AlmaLinux 10.2 today)
+// certbot es solo una dependencia débil (hoy no instalable en AlmaLinux 10.2)
 define('LE_CERTBOT', '/usr/bin/certbot');
 define('LE_NO_CERTBOT', 'certbot is not installed');
 
-/** Is the certbot program installed? */
+/** ¿Está instalado el programa certbot? */
 function le_certbot_installed($path = LE_CERTBOT)
 {
     return is_file($path) && is_executable($path);
 }
 
-/** Lowercase ASCII DNS name (two labels or more, no wildcard) or NULL. */
+/** Nombre DNS ASCII en minúsculas (dos etiquetas o más, sin comodín) o NULL. */
 function le_valid_domain($s)
 {
     if (!is_string($s)) return NULL;
@@ -41,7 +41,7 @@ function le_valid_domain($s)
     return $s;
 }
 
-/** E-mail address in printable ASCII (no spaces or newlines) or NULL. */
+/** Dirección de correo en ASCII imprimible (sin espacios ni saltos de línea) o NULL. */
 function le_valid_email($s)
 {
     if (!is_string($s)) return NULL;
@@ -51,13 +51,13 @@ function le_valid_email($s)
     return $s;
 }
 
-/** The staging checkbox as a boolean (any non-empty value is "checked"). */
+/** El checkbox staging como booleano (cualquier valor no vacío es "marcado"). */
 function le_staging_requested(array $post)
 {
     return isset($post['staging']) && is_string($post['staging']) && $post['staging'] !== '';
 }
 
-/** argv of the helper call that requests a new certificate. */
+/** argv de la llamada al helper que solicita un certificado nuevo. */
 function le_newcert_argv($email, $domain, $staging)
 {
     $argv = array(LE_HELPER, 'ssl_certbot', 'newcertificate', $email, $domain);
@@ -66,8 +66,8 @@ function le_newcert_argv($email, $domain, $staging)
 }
 
 /**
- * Run a program with an argv array (no shell). stderr is merged into the
- * returned output lines. Returns array(exit code, array of lines).
+ * Ejecuta un programa con un array argv (sin shell). stderr se mezcla con las
+ * líneas de salida devueltas. Devuelve array(código de salida, array de líneas).
  */
 function le_run(array $argv)
 {
@@ -87,7 +87,7 @@ function le_run(array $argv)
     return array($rc, ($text === '') ? array() : explode("\n", $text));
 }
 
-/** domain and email stored by "ssl_certbot writevars" ('' when absent). */
+/** dominio y email guardados por "ssl_certbot writevars" ('' si no hay). */
 function le_read_values($file = LE_VALUES_FILE)
 {
     $r = array('domain' => '', 'email' => '');
@@ -98,7 +98,7 @@ function le_read_values($file = LE_VALUES_FILE)
     return $r;
 }
 
-/** Does ssl.conf already have an active ServerName directive? */
+/** ¿Ya tiene ssl.conf una directiva ServerName activa? */
 function le_has_server_name($sslfile)
 {
     $lines = is_readable($sslfile) ? file($sslfile) : FALSE;
@@ -109,7 +109,7 @@ function le_has_server_name($sslfile)
     return FALSE;
 }
 
-/** Helper output as a <pre> block safe to insert as HTML. */
+/** Salida del helper como bloque <pre> segura para insertar como HTML. */
 function le_output_html($lines)
 {
     return '<strong>Output log: </strong><br><pre>'.

@@ -19,19 +19,19 @@
   +----------------------------------------------------------------------+
   $Id: index.php, Mon 12 Jul 2021 04:54:16 PM EDT, nicolas@issabel.com
 */
-//include issabel framework
+//incluir el framework de issabel
 include_once "libs/paloSantoGrid.class.php";
 include_once "libs/paloSantoForm.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/Issabelwhitelist.class.php";
 
-    //include file language agree to issabel configuration
-    //if file language not exists, then include language by default (en)
+    //incluir el archivo de idioma según la configuración de issabel
+    //si el archivo de idioma no existe, incluir el idioma por defecto (en)
     $lang=get_language();
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $lang_file="modules/$module_name/lang/$lang.lang";
@@ -46,7 +46,7 @@ function _moduleContent(&$smarty, $module_name)
     $arrConf = array_merge($arrConf,$arrConfModule);
     $arrLang = array_merge($arrLang,$arrLangModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
@@ -57,7 +57,7 @@ function _moduleContent(&$smarty, $module_name)
     $action = getAction();
     $content = "";
 
-    // Whitelist edits and deletions must be a POST with the session token
+    // Las ediciones y eliminaciones de la whitelist deben ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($action, array('save', 'delete'), TRUE));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("Error"));
@@ -95,12 +95,12 @@ function reportwhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $ar
 
     $pwhitelist->checkTable();
 
-    //begin grid parameters
+    //inicio de los parámetros del grid
     $oGrid  = new paloSantoGrid($smarty);
     $oGrid->addNew("new",_tr("Add IP Address"));
     $oGrid->deleteList("Are you sure you wish to delete the IP address?","delete",_tr("Delete"));
     $oGrid->setTitle(_tr("White List"));
-    $oGrid->pagingShow(true); // show paging section.
+    $oGrid->pagingShow(true); // mostrar la sección de paginación.
 
     //$oGrid->enableExport();   // enable export.
     //$oGrid->setNameFile_Export(_tr("whitelist"));
@@ -116,8 +116,8 @@ function reportwhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $ar
     $total   = $pwhitelist->getNumwhitelist();
     $arrData = null;
     if($oGrid->isExportAction()){
-        $limit  = $total; // max number of rows.
-        $offset = 0;      // since the start.
+        $limit  = $total; // máximo de filas.
+        $offset = 0;      // desde el inicio.
     }
     else{
         $limit  = 20;
@@ -140,7 +140,7 @@ function reportwhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $ar
     $oGrid->setData($arrData);
 
     $content = $oGrid->fetchGrid();
-    //end grid parameters
+    //fin de los parámetros del grid
 
     return $content;
 }
@@ -214,7 +214,7 @@ function savewhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
         $isError = true;
     }
 
-    if($isError){ // validation errors
+    if($isError){ // errores de validación
         $smarty->assign("mb_title", _tr("Validation Error"));
         $smarty->assign("mb_message", $strErrorMsg);
         return newwhitelist($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $mode);

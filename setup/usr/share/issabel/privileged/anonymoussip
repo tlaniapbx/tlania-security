@@ -24,24 +24,24 @@
 */
 
 /*
- * Privileged helper: chan_sip anonymous calls (allowguest in
- * sip_general_additional.conf and the issabelPBX sipsettings table).
+ * Helper privilegiado: llamadas anónimas de chan_sip (allowguest en
+ * sip_general_additional.conf y la tabla sipsettings de issabelPBX).
  *
- *  --enable        set allowguest=yes
- *  --disable       set allowguest=no
- *  --conddisable   add allowguest=no when allowguest is not set, else noop
- *  --status        print "enabled", "disabled" or "not applicable"
+ *  --enable        establece allowguest=yes
+ *  --disable       establece allowguest=no
+ *  --conddisable   agrega allowguest=no cuando allowguest no está definido, si no no hace nada
+ *  --status        imprime "enabled", "disabled" o "not applicable"
  *
- * Asterisk 21+ has no chan_sip: on a PJSIP-only system the setting does not
- * apply (anonymous PJSIP calls are governed by issabelPBX), nothing is
- * written, --status and --conddisable print "not applicable" and exit 0,
- * --enable/--disable print it and exit 2.
+ * Asterisk 21+ no tiene chan_sip: en un sistema solo PJSIP el ajuste no
+ * aplica (las llamadas PJSIP anónimas las gobierna issabelPBX), no se
+ * escribe nada, --status y --conddisable imprimen "not applicable" y salen con 0,
+ * --enable/--disable lo imprimen y salen con 2.
  */
 
 define('ANONSIP_NOT_APPLICABLE', 2);
 
-// Paths of external programs and files. Overridable only by code that
-// includes this file (the test suite); never from the command line.
+// Rutas de programas y archivos externos. Solo puede sobrescribirlas el código que
+// incluye este archivo (la suite de pruebas); nunca desde la línea de comandos.
 function as_path($key)
 {
     static $defaults = array(
@@ -88,7 +88,7 @@ function as_usage()
     return 1;
 }
 
-/** Is chan_sip installed? (removed from Asterisk 21 and later) */
+/** ¿Está instalado chan_sip? (eliminado desde Asterisk 21) */
 function as_chan_sip_available()
 {
     foreach ((array)as_path('chan_sip') as $f) {
@@ -97,7 +97,7 @@ function as_chan_sip_available()
     return FALSE;
 }
 
-/** allowguest from sip_general_additional.conf (chan_sip default: yes). */
+/** allowguest de sip_general_additional.conf (valor por defecto de chan_sip: yes). */
 function as_current_value()
 {
     $value = TRUE;
@@ -148,14 +148,14 @@ function as_set_anonymous($bEnable, $bExplicitSet)
         return 1;
     }
 
-    // issabelPBX regenerates sip_general_additional.conf from sipsettings
+    // issabelPBX regenera sip_general_additional.conf a partir de sipsettings
     as_update_sipsettings($bEnable);
     return as_reload_chan_sip() ? 0 : 1;
 }
 
 /**
- * Replace $path atomically: exclusive temporary file in the same directory
- * with the final mode, lchown/lchgrp (no symlink following), rename.
+ * Reemplaza $path de forma atómica: archivo temporal exclusivo en el mismo directorio
+ * con el modo final, lchown/lchgrp (sin seguir enlaces simbólicos), rename.
  */
 function as_replace_file($path, $content, $mode, $uid, $gid)
 {
@@ -207,7 +207,7 @@ function as_update_sipsettings($bEnable)
     }
 }
 
-/** Reload chan_sip when Asterisk is running. */
+/** Recarga chan_sip cuando Asterisk está en ejecución. */
 function as_reload_chan_sip()
 {
     if (!is_executable(as_path('asterisk'))) return TRUE;

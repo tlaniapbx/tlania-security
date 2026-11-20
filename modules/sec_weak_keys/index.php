@@ -20,13 +20,13 @@
   | The Initial Developer of the Original Code is PaloSanto Solutions    |
   +----------------------------------------------------------------------+
   $Id: index.php,v 1.1 2010-12-21 09:08:11 Alberto Santos asantos@palosanto.com Exp $ */
-//include issabel framework
+//incluir el framework de issabel
 require_once "libs/paloSantoForm.class.php";
 require_once "libs/misc.lib.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/paloSantoWeakKeys.class.php";
@@ -38,7 +38,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -51,7 +51,7 @@ function _moduleContent(&$smarty, $module_name)
     $action = getAction();
     $content = "";
 
-    // Saving a new secret must be a POST with the session token
+    // Guardar un secret nuevo debe ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($action, array('save'), TRUE));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("Error"));
@@ -82,11 +82,11 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
     $filter_field = (string)getParameter("filter_field");
     $filter_value = (string)getParameter("filter_value");
     if ($filter_field != 'extension') $filter_field = '';
-    //begin grid parameters
+    //inicio de los parámetros del grid
     $oGrid  = new paloSantoGrid($smarty);
     $total = $pWeakKeys->getNumWeakKeys($filter_field,$filter_value);
-    $oGrid->enableExport();   // enable csv export.
-    $oGrid->pagingShow(true); // show paging section.
+    $oGrid->enableExport();   // habilitar la exportación csv.
+    $oGrid->pagingShow(true); // mostrar la sección de paginación.
     $oGrid->setTitle(_tr("Weak Secrets"));
     $oGrid->setIcon("modules/$module_name/images/security_weak_keys.png");
     $oGrid->setNameFile_Export(_tr("Weak Secrets"));
@@ -131,7 +131,7 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
     }
     $oGrid->setData($arrData);
 
-    //begin section filter
+    //inicio de la sección de filtro
     $arrFormFilterWeakKeys = createFieldFilter();
     $oFilterForm = new paloForm($smarty, $arrFormFilterWeakKeys);
     $smarty->assign("SHOW", _tr("Show"));
@@ -141,11 +141,11 @@ function reportWeakKeys($smarty, $module_name, $local_templates_dir, &$pDB)
 
     $oGrid->addFilterControl(_tr("Filter applied: ")._tr("Extension")." = ".htmlspecialchars($filter_value),$_POST, array("filter_field" => "extension","filter_value" => ""));
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl","",$_POST);
-    //end section filter
+    //fin de la sección de filtro
     $oGrid->showFilter(trim($htmlFilter));
     $content = $oGrid->fetchGrid();
 
-    //end grid parameters
+    //fin de los parámetros del grid
 
     return $content;
 }

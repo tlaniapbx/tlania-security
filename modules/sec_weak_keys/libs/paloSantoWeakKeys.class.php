@@ -23,14 +23,14 @@
   $Id: paloSantoWeakKeys.class.php, Thu 20 May 2021 09:00:36 AM EDT, nicolas@issabel.com
 */
 class paloSantoWeakKeys {
-    var $_DB;      // Reference to the active DB
-    var $errMsg;   // Variable where the errors are stored
+    var $_DB;      // Referencia a la BD activa
+    var $errMsg;   // Variable donde se almacenan los errores
 
 
     /**
-     * Constructor of the class, receives as a parameter the database, which is stored in the class variable $_DB
+     * Constructor de la clase, recibe como parámetro la base de datos, que se guarda en la variable de clase $_DB
      *  .
-     * @param string    $pDB     object of the class paloDB    
+     * @param string    $pDB     objeto de la clase paloDB    
      */
     function __construct(&$pDB)
     {
@@ -54,9 +54,9 @@ class paloSantoWeakKeys {
     /*HERE YOUR FUNCTIONS*/
 
     /**
-     * Devices with a secret: chan_sip and PJSIP devices keep it in the sip
-     * table (issabelPBX core_devices_addsip(), keyword 'secret'), IAX2
-     * devices in the iax table. Returns the UNION query and its parameters.
+     * Dispositivos con secret: los dispositivos chan_sip y PJSIP lo guardan en la tabla
+     * sip (issabelPBX core_devices_addsip(), palabra clave 'secret'), los dispositivos
+     * IAX2 en la tabla iax. Devuelve la consulta UNION y sus parámetros.
      */
     private function _secretsQuery($filter_field, $filter_value)
     {
@@ -78,12 +78,12 @@ class paloSantoWeakKeys {
     }
 
     /**
-     * Function that returns the number of sip, pjsip or iax2 devices with a secret
+     * Función que devuelve el número de dispositivos sip, pjsip o iax2 con secret
      *
-     * @param string    $filter_field       string that indicates the filter applying
-     * @param string    $filter_value       string that has the value of the filter
+     * @param string    $filter_field       cadena que indica el filtro aplicado
+     * @param string    $filter_value       cadena que contiene el valor del filtro
      *
-     * @return integer  0 in case of an error or the number of devices
+     * @return integer  0 en caso de error o el número de dispositivos
      */
     function getNumWeakKeys($filter_field,$filter_value)
     {
@@ -97,14 +97,14 @@ class paloSantoWeakKeys {
     }
 
     /**
-     * Function that returns the sip, pjsip and iax2 devices with their secret
+     * Función que devuelve los dispositivos sip, pjsip e iax2 con su secret
      *
-     * @param integer    $limit             Value to limit the result of the query
-     * @param integer    $offset            Value for the offset of the query
-     * @param string     $filter_field      string that indicates the filter applying
-     * @param string     $filter_value      string that has the value of the filter
+     * @param integer    $limit             Valor para limitar el resultado de la consulta
+     * @param integer    $offset            Valor del desplazamiento de la consulta
+     * @param string     $filter_field      cadena que indica el filtro aplicado
+     * @param string     $filter_value      cadena que contiene el valor del filtro
      *
-     * @return array   rows (id, description, tech, data) ordered by extension
+     * @return array   filas (id, description, tech, data) ordenadas por extensión
      */
     function getWeakKeys($limit,$offset,$filter_field,$filter_value)
     {
@@ -121,11 +121,11 @@ class paloSantoWeakKeys {
     }
 
     /**
-     * Function that searches in the database an existing device with its respective key
+     * Función que busca en la base de datos un dispositivo existente con su respectiva clave
      *
-     * @param string     $id                id of the device to be searched
+     * @param string     $id                id del dispositivo a buscar
      *
-     * @return mixed     null if an error occurs or an array (id, description, tech, data)
+     * @return mixed     null si ocurre un error o un array (id, description, tech, data)
      */
     function getWeakKeyById($id)
     {
@@ -147,7 +147,7 @@ class paloSantoWeakKeys {
         return $result;
     }
 
-    /** Table holding the secret of a device technology, NULL when not audited. */
+    /** Tabla que contiene el secret de una tecnología de dispositivo, NULL si no se audita. */
     private static function _secretTable($tech)
     {
         if ($tech == 'sip' || $tech == 'pjsip') return 'sip';
@@ -156,12 +156,12 @@ class paloSantoWeakKeys {
     }
 
     /**
-     * Function that updates the key of an existing device in the database
+     * Función que actualiza la clave de un dispositivo existente en la base de datos
      *
-     * @param array     $arrValues        array that contains the new key and the id of the device
-     * @param string    $tech             technology of the device (sip, pjsip or iax2)
+     * @param array     $arrValues        array que contiene la nueva clave y el id del dispositivo
+     * @param string    $tech             tecnología del dispositivo (sip, pjsip o iax2)
      *
-     * @return bool     false if an error occurs or true if the key is correctly updated
+     * @return bool     false si ocurre un error o true si la clave se actualiza correctamente
      */
     function saveNewKey($arrValues, $tech)
     {
@@ -181,8 +181,8 @@ class paloSantoWeakKeys {
 }
 
 /**
- * Weak-key rule: the secret must differ from the extension and have at
- * least 5 characters. Returns "OK" or the reasons.
+ * Regla de clave débil: el secret debe diferir de la extensión y tener al
+ * menos 5 caracteres. Devuelve "OK" o los motivos.
  */
 if (!function_exists('getMensaje')) {
 function getMensaje($extension,$key)

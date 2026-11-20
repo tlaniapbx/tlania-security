@@ -13,29 +13,29 @@
 */
 
 /*
- * Backend of the fail2ban action nftables-issabel (action.d/nftables-issabel.conf).
- * fail2ban runs it as root. Every argument is validated and every command
- * runs with an argv array (no shell).
+ * Backend de la acción de fail2ban nftables-issabel (action.d/nftables-issabel.conf).
+ * fail2ban lo ejecuta como root. Cada argumento se valida y cada comando
+ * se ejecuta con un array argv (sin shell).
  *
- *  start | check       Create table inet issabel and the sets f2b_v4/f2b_v6
- *                      if they are missing ("add" is idempotent). No chains
- *                      are created and nothing is flushed: the chains belong to
- *                      fwconfig (issabel-firewall.service), which keeps the
- *                      elements of these sets across reloads.
+ *  start | check       Crea la tabla inet issabel y los sets f2b_v4/f2b_v6
+ *                      si faltan ("add" es idempotente). No se crean cadenas
+ *                      ni se vacía nada: las cadenas pertenecen a
+ *                      fwconfig (issabel-firewall.service), que conserva los
+ *                      elementos de estos sets entre recargas.
  *  ban IP BANTIME [JAIL]
- *                      Add IP to f2b_v4 or f2b_v6 with "timeout BANTIMEs"
- *                      (BANTIME -1: permanent, no timeout), then record the
- *                      attack in attacks.db.
- *  unban IP [JAIL]     Remove IP from its set (no error when it is absent).
+ *                      Agrega IP a f2b_v4 o f2b_v6 con "timeout BANTIMEs"
+ *                      (BANTIME -1: permanente, sin timeout), y luego registra el
+ *                      ataque en attacks.db.
+ *  unban IP [JAIL]     Quita IP de su set (sin error cuando no está).
  *
- * Every jail bans into the same set element of an address. With JAIL (the
- * <name> tag of the action) the bans of each address are tracked per jail in
- * the root-only STATE_DIR: the element lasts as long as the longest live ban,
- * and unbanning it from one jail re-adds it with the remaining time of the
- * other jails instead of lifting their bans. Without JAIL (an action file
- * kept from an older package) unban removes the element.
- *  log IP              Internal: record IP in attacks.db. ban runs it through
- *                      runuser as the asterisk user, which owns attacks.db.
+ * Todos los jails bloquean en el mismo elemento de set de una dirección. Con JAIL (la
+ * etiqueta <name> de la acción) los bloqueos de cada dirección se registran por jail en
+ * el STATE_DIR solo-root: el elemento dura lo que el bloqueo vivo más largo,
+ * y al desbloquearla desde un jail se vuelve a agregar con el tiempo restante de los
+ * otros jails en lugar de levantar sus bloqueos. Sin JAIL (un archivo de acción
+ * conservado de un paquete antiguo) unban elimina el elemento.
+ *  log IP              Interno: registra IP en attacks.db. ban lo ejecuta mediante
+ *                      runuser como el usuario asterisk, que es dueño de attacks.db.
  */
 
 define('NFT', '/usr/sbin/nft');
@@ -63,7 +63,7 @@ function main(array $args)
         $jail = isset($args[2]) ? validJail($args[2]) : NULL;
         if (is_null($ip) || $timeout === FALSE || $jail === FALSE) return usage();
         if (!(is_null($jail) ? banIp($ip, $timeout) : banIpForJail($ip, $timeout, $jail))) return 1;
-        // The ban is in place; a failed attacks.db record does not undo it
+        // El bloqueo ya está aplicado; un registro fallido en attacks.db no lo deshace
         runCommand(array(RUNUSER, '-u', DB_USER, '--', PHP_BINARY, __FILE__, 'log', $ip));
         return 0;
     case 'unban':
@@ -88,7 +88,7 @@ function usage()
     return 2;
 }
 
-// Normalized IPv4/IPv6 address, or NULL
+// Dirección IPv4/IPv6 normalizada, o NULL
 function validIp($s)
 {
     if (!is_string($s) || strlen($s) > 45) return NULL;
@@ -100,15 +100,15 @@ function validIp($s)
 
 function isIpv6($ip) { return (strpos($ip, ':') !== FALSE); }
 
-// fail2ban jail name (the <name> tag), or FALSE
+// Nombre de jail de fail2ban (la etiqueta <name>), o FALSE
 function validJail($s)
 {
     return (is_string($s) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,63}$/D', $s)) ? $s : FALSE;
 }
 
-/* fail2ban <bantime>: seconds (an integer, or a float with bantime.increment),
- * -1 for a permanent ban. Returns the timeout in whole seconds, NULL for no
- * timeout, FALSE when invalid. */
+/* <bantime> de fail2ban: segundos (un entero, o un float con bantime.increment),
+ * -1 para un bloqueo permanente. Devuelve el timeout en segundos enteros, NULL si no hay
+ * timeout, FALSE si es inválido. */
 function banTimeout($s)
 {
     if ($s === '-1') return NULL;
@@ -117,7 +117,7 @@ function banTimeout($s)
     return ($t >= 1) ? $t : FALSE;
 }
 
-// Table and fail2ban sets with exactly the definitions of the shared contract (D2)
+// Tabla y sets de fail2ban con exactamente las definiciones del contrato compartido (D2)
 function ensureRuleset()
 {
     $t = NFT_TABLE;
@@ -141,19 +141,19 @@ function banIp($ip, $timeout)
     $element = is_null($timeout) ? "{ $ip }" : "{ $ip timeout {$timeout}s }";
     $cmd = array(NFT, 'add', 'element', 'inet', NFT_TABLE, $set, $element);
     if (runCommand($cmd) == 0) return TRUE;
-    // Table or sets missing (firewall never loaded): create them and retry once
+    // Tabla o sets inexistentes (el firewall nunca se cargó): crearlos y reintentar una vez
     return (ensureSets() && runCommand($cmd) == 0);
 }
 
 function unbanIp($ip)
 {
     $set = isIpv6($ip) ? 'f2b_v6' : 'f2b_v4';
-    // "destroy" does not fail when the element (or the set) is already gone
+    // "destroy" no falla cuando el elemento (o el set) ya no existe
     return (runCommand(array(NFT, 'destroy', 'element', 'inet', NFT_TABLE, $set, "{ $ip }")) == 0);
 }
 
-/* Replace the element of $ip in one nft transaction (no moment without the
- * ban) with the timeout of the longest live ban in $bans. */
+/* Reemplaza el elemento de $ip en una transacción nft (sin un instante sin
+ * bloqueo) con el timeout del bloqueo vivo más largo de $bans. */
 function rewriteElement($ip, array $bans)
 {
     $set = isIpv6($ip) ? 'f2b_v6' : 'f2b_v4';
@@ -165,8 +165,8 @@ function rewriteElement($ip, array $bans)
     return (ensureSets() && runCommand(array(NFT, '-f', '-'), $rules) == 0);
 }
 
-/* Bans of $bans (jail => expiry time, 0 = permanent): NULL when one of them
- * is permanent, else the seconds left of the longest one (at least 1). */
+/* Bloqueos de $bans (jail => hora de expiración, 0 = permanente): NULL cuando uno de ellos
+ * es permanente, si no los segundos restantes del más largo (al menos 1). */
 function elementTimeout(array $bans)
 {
     $now = time();
@@ -181,7 +181,7 @@ function elementTimeout(array $bans)
 function banIpForJail($ip, $timeout, $jail)
 {
     $lock = lockState();
-    if ($lock === FALSE) return banIp($ip, $timeout);   // untracked, as without JAIL
+    if ($lock === FALSE) return banIp($ip, $timeout);   // sin seguimiento, como sin JAIL
     $bans = readBans($ip);
     $others = $bans;
     unset($others[$jail]);
@@ -204,8 +204,8 @@ function unbanIpForJail($ip, $jail)
     return $ok;
 }
 
-/* Root-only state directory (created 0700 under the root-owned /run);
- * returns the open lock file (exclusive flock) or FALSE when unusable. */
+/* Directorio de estado solo-root (creado 0700 bajo /run, propiedad de root);
+ * devuelve el archivo de bloqueo abierto (flock exclusivo) o FALSE si no se puede usar. */
 function lockState()
 {
     if (!is_dir(STATE_DIR) && !@mkdir(STATE_DIR, 0700)) {
@@ -227,7 +227,7 @@ function lockState()
 
 function stateFile($ip) { return STATE_DIR.'/'.$ip; }
 
-// Live bans of $ip: jail => expiry time (0 = permanent); expired ones dropped
+// Bloqueos vivos de $ip: jail => hora de expiración (0 = permanente); los expirados se descartan
 function readBans($ip)
 {
     $bans = array();
@@ -243,7 +243,7 @@ function readBans($ip)
     return $bans;
 }
 
-// Store the bans of $ip (temporary file + rename); no file when there is none
+// Guarda los bloqueos de $ip (archivo temporal + rename); sin archivo cuando no hay ninguno
 function writeBans($ip, array $bans)
 {
     $file = stateFile($ip);
@@ -260,8 +260,8 @@ function writeBans($ip, array $bans)
     }
 }
 
-/* Country of the attack as stored by the old action (geoiplookup country code,
- * "IP Address not found" when unknown). geoiplookup is optional. */
+/* País del ataque tal como lo guardaba la acción antigua (código de país de geoiplookup,
+ * "IP Address not found" cuando es desconocido). geoiplookup es opcional. */
 function countryOf($ip)
 {
     if (function_exists('geoip_country_code_by_name') && !isIpv6($ip)) {
@@ -287,7 +287,7 @@ function countryOf($ip)
 
 function logAttack($ip)
 {
-    if (!is_file(ATTACKS_DB)) return TRUE;  // Nothing to record into
+    if (!is_file(ATTACKS_DB)) return TRUE;  // Nada donde registrar
     try {
         $db = new PDO('sqlite:'.ATTACKS_DB);
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -300,7 +300,7 @@ function logAttack($ip)
     }
 }
 
-// Run a command (argv array, no shell) with optional stdin; output goes to our stderr
+// Ejecuta un comando (array argv, sin shell) con stdin opcional; la salida va a nuestro stderr
 function runCommand(array $cmd, $stdin = NULL)
 {
     $desc = array(
@@ -319,7 +319,7 @@ function runCommand(array $cmd, $stdin = NULL)
     return proc_close($p);
 }
 
-// Run a command (argv array, no shell) capturing its stdout
+// Ejecuta un comando (array argv, sin shell) capturando su stdout
 function captureCommand(array $cmd, &$sOutput)
 {
     $sOutput = '';

@@ -24,7 +24,7 @@ include_once "libs/paloSantoDB.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     load_language_module($module_name);
@@ -34,7 +34,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -46,7 +46,7 @@ function _moduleContent(&$smarty, $module_name)
     $accion = getAction();
     $content = "";
 
-    // Unbanning addresses must be a POST with the session token
+    // Desbloquear direcciones debe ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($accion, array('delete'), TRUE));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("Error"));
@@ -66,7 +66,7 @@ function _moduleContent(&$smarty, $module_name)
     return secCsrfDecorate($content);
 }
 
-// Run fb_client through issabel-helper (argv array, no shell); returns its stdout
+// Ejecuta fb_client mediante issabel-helper (array argv, sin shell); devuelve su stdout
 function fb_client_run(array $args, &$retorno)
 {
     $cmd = array_merge(array('/usr/bin/issabel-helper', 'fb_client'), $args);
@@ -101,7 +101,7 @@ function fail2ban_rejected()
     return $rejected;
 }
 
-// Country name and code of an address; the PHP geoip extension is optional
+// Nombre y código del país de una dirección; la extensión geoip de PHP es opcional
 function fail2ban_country($ip)
 {
     if (!function_exists('geoip_country_name_by_name') || strpos($ip, ':') !== FALSE)
@@ -116,7 +116,7 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
 
     $field_type = null;
     $field_pattern = null;
-    //begin grid parameters
+    //inicio de los parámetros del grid
     $oGrid  = new paloSantoGrid($smarty);
 
     $oGrid->deleteList("Are you sure you wish to unban the record(s).?","delete",_tr("Unban"));
@@ -164,7 +164,7 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
     $contenidoModulo = $oGrid->fetchGrid();
     if (strpos($contenidoModulo, '<form') === FALSE)
         $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action='?menu=$module_name'>$contenidoModulo</form>";
-    //end grid parameters
+    //fin de los parámetros del grid
 
     $attribution="<div style='font-size:8px;'>Geolocation data provided either by <a href='https://db-ip.com'>DB-IP</a> or <a href='https://www.maxmind.com'>MaxMind</a></div>";
     return $contenidoModulo.$attribution;
@@ -177,7 +177,7 @@ function deleteBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
     $rejected=fail2ban_rejected();
     $error=0;
     foreach( $_POST as $key => $value ){
-        // Checkboxes are named after the row id; jail and IP come from fail2ban
+        // Los checkboxes se nombran con el id de la fila; el jail y la IP vienen de fail2ban
         if ($value == "on" && isset($rejected[$key])) {
             $retorno = NULL;
             fb_client_run(array('unban', $rejected[$key]["jail"], $rejected[$key]["ip"]), $retorno);

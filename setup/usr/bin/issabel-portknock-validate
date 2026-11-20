@@ -48,9 +48,9 @@
  * las autorizaciones, se rechaza toda la petición. Luego de validar esto, se
  * agrega la lista de puertos a la base de datos y se recarga el firewall.
  *
- * Anti-replay: the timestamp must be within KNOCK_WINDOW seconds of the
- * clock and newer than the last knock accepted for the same user and source
- * address (kept in the root-only STATE_DIR), so a captured packet cannot be
+ * Anti-replay: la marca de tiempo debe estar dentro de KNOCK_WINDOW segundos del
+ * reloj y ser más reciente que el último knock aceptado para el mismo usuario y
+ * dirección de origen (guardado en el STATE_DIR solo-root), de modo que un paquete capturado no pueda
  * sent again.
  */
 
@@ -60,9 +60,9 @@ define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
 define('STATE_DIR', '/run/issabel-portknock');
 define('KNOCK_WINDOW', 300);
 
-/* acl.db and iptables.db belong to asterisk, in a directory asterisk can
- * write: root never opens them. Their queries run in a child of this same
- * script as asterisk (db_call), which answers in JSON. */
+/* acl.db e iptables.db pertenecen a asterisk, en un directorio donde asterisk puede
+ * escribir: root nunca los abre. Sus consultas se ejecutan en un hijo de este mismo
+ * script como asterisk (db_call), que responde en JSON. */
 if (isset($argv[1]) && $argv[1] === '--db') exit(db_worker(array_slice($argv, 2)));
 
 if (count($argv) != 5) {
@@ -70,8 +70,8 @@ if (count($argv) != 5) {
     exit(2);
 }
 
-/* udp-portknock (root) runs this program with values taken from a network
- * packet: validate all of them before use. */
+/* udp-portknock (root) ejecuta este programa con valores tomados de un paquete
+ * de red: validar todos ellos antes de usarlos. */
 list(, $eth_in, $ipFuente, $sUserName, $sEncoded) = $argv;
 if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $eth_in) ||
     filter_var($ipFuente, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === FALSE ||
@@ -94,9 +94,9 @@ if (isset($r['id'])) {
     $id_user = $r['id'];
     $md5_password = $r['md5'];
 }
-/* Only portknock users keep md5_password (the client derives its AES key
- * from md5(password)); everyone else has '' there. Refuse anything that is
- * not an MD5 hex digest: an empty value would make sha256('') the key. */
+/* Solo los usuarios portknock guardan md5_password (el cliente deriva su clave AES
+ * de md5(password)); los demás tienen '' ahí. Rechazar cualquier cosa que
+ * no sea un digest hexadecimal MD5: un valor vacío haría que sha256('') fuera la clave. */
 if (!is_string($md5_password) || !preg_match('/^[0-9a-fA-F]{32}$/D', $md5_password)) exit(5);
 
 // Desencriptación y validación de payload
@@ -123,8 +123,8 @@ if ($bAccepted) {
 fclose($lock);
 exit($bAccepted ? 0 : 1);
 
-/* Root-only state directory (created 0700 under the root-owned /run);
- * returns the open lock file (exclusive flock) or FALSE when unusable. */
+/* Directorio de estado solo-root (creado 0700 bajo /run, propiedad de root);
+ * devuelve el archivo de bloqueo abierto (flock exclusivo) o FALSE si no se puede usar. */
 function knock_lock()
 {
     if (!is_dir(STATE_DIR) && !@mkdir(STATE_DIR, 0700)) {
@@ -144,7 +144,7 @@ function knock_lock()
     return $fh;
 }
 
-// "user address" => timestamp of the last accepted knock, recent ones only
+// "usuario dirección" => marca de tiempo del último knock aceptado, solo los recientes
 function read_last_knocks()
 {
     $knocks = array();
@@ -153,7 +153,7 @@ function read_last_knocks()
     foreach (explode("\n", $content) as $line) {
         $regs = NULL;
         if (!preg_match('/^(\S+ \S+) (\d{1,12})$/D', $line, $regs)) continue;
-        // Older entries cannot matter: their timestamps are outside the window
+        // Las entradas más antiguas no importan: sus marcas de tiempo están fuera de la ventana
         if ((int)$regs[2] >= time() - 2 * KNOCK_WINDOW) $knocks[$regs[1]] = (int)$regs[2];
     }
     return $knocks;
@@ -184,7 +184,7 @@ function generateKeyAndIV($text) {
     return array($key, $iv);
 }
 
-// PHP CLI defaults to UTC; use the system timezone (systemd: /etc/localtime link)
+// PHP CLI usa UTC por defecto; usar la zona horaria del sistema (systemd: enlace /etc/localtime)
 function load_default_timezone()
 {
     $sDefaultTimezone = @date_default_timezone_get();
@@ -209,8 +209,8 @@ function validar_acceso_puertos($id_user, $eth_in, $sourceip, $portlist)
     return ($retval == 0);
 }
 
-/* Authorized ports of the user (iptables.db, as asterisk): records the
- * requested rules and returns TRUE, or FALSE when a port is not authorized. */
+/* Puertos autorizados del usuario (iptables.db, como asterisk): registra las
+ * reglas solicitadas y devuelve TRUE, o FALSE cuando un puerto no está autorizado. */
 function db_ports(PDO $db, $id_user, $eth_in, $sourceip, $portlist)
 {
     load_default_timezone();
@@ -282,8 +282,8 @@ SQL_PUERTOS;
 }
 
 
-/* Database child: "user NAME" -> {"id":..,"md5":..} or {}; "ports ID ETH IP
- * PORT[,PORT...]" -> {"accepted":bool}. Never as root. */
+/* Hijo de base de datos: "user NAME" -> {"id":..,"md5":..} o {}; "ports ID ETH IP
+ * PORT[,PORT...]" -> {"accepted":bool}. Nunca como root. */
 function db_worker(array $a)
 {
     if (posix_geteuid() === 0) {
@@ -314,8 +314,8 @@ function db_worker(array $a)
     return 2;
 }
 
-/* Run db_worker in a child of this script, as asterisk when we are root;
- * returns the decoded answer or NULL. */
+/* Ejecuta db_worker en un hijo de este script, como asterisk cuando somos root;
+ * devuelve la respuesta decodificada o NULL. */
 function db_call(array $args)
 {
     $cmd = array_merge(array(PHP_BINARY, '-dopcache.enable_cli=0', __FILE__, '--db'), $args);
@@ -330,7 +330,7 @@ function db_call(array $args)
     return is_array($r) ? $r : NULL;
 }
 
-// Run a command (argv array, no shell); its output goes to our stderr
+// Ejecuta un comando (array argv, sin shell); su salida va a nuestro stderr
 function runCommand(array $cmd)
 {
     $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);

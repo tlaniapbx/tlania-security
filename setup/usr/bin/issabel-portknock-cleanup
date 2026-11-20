@@ -36,8 +36,8 @@ define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
 
 load_default_timezone();
 
-/* iptables.db belongs to asterisk, in a directory asterisk can write: root
- * never opens it. The DELETE runs in a child of this script as asterisk. */
+/* iptables.db pertenece a asterisk, en un directorio donde asterisk puede escribir: root
+ * nunca lo abre. El DELETE se ejecuta en un hijo de este script como asterisk. */
 if (isset($argv[1]) && $argv[1] === '--db') exit(db_worker());
 
 if (!is_file(IPTABLES_DB)) exit(0);
@@ -56,7 +56,7 @@ if ($r['deleted'] > 0) {
 }
 exit(0);
 
-// Database child: deletes the rules older than one day, prints {"deleted":n}
+// Hijo de base de datos: elimina las reglas con más de un día, imprime {"deleted":n}
 function db_worker()
 {
     if (posix_geteuid() === 0) {
@@ -77,7 +77,7 @@ function db_worker()
     }
 }
 
-// Run db_worker in a child of this script, as asterisk when we are root
+// Ejecuta db_worker en un hijo de este script, como asterisk cuando somos root
 function db_call()
 {
     $cmd = array(PHP_BINARY, '-dopcache.enable_cli=0', __FILE__, '--db');
@@ -92,7 +92,7 @@ function db_call()
     return is_array($r) ? $r : NULL;
 }
 
-// PHP CLI defaults to UTC; use the system timezone (systemd: /etc/localtime link)
+// PHP CLI usa UTC por defecto; usar la zona horaria del sistema (systemd: enlace /etc/localtime)
 function load_default_timezone()
 {
     $sDefaultTimezone = @date_default_timezone_get();
@@ -104,7 +104,7 @@ function load_default_timezone()
     date_default_timezone_set($sDefaultTimezone);
 }
 
-// Run a command (argv array, no shell); its output goes to our stderr
+// Ejecuta un comando (array argv, sin shell); su salida va a nuestro stderr
 function runCommand(array $cmd)
 {
     $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);

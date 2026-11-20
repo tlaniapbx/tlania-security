@@ -20,14 +20,14 @@
   | The Initial Developer of the Original Code is PaloSanto Solutions    |
   +----------------------------------------------------------------------+
   $Id: index.php,v 1.2 2010-12-10 03:09:32 Alberto Santos asantos@palosanto.com Exp $ */
-//include issabel framework
+//incluir el framework de issabel
 include_once "libs/paloSantoGrid.class.php";
 include_once "libs/paloSantoForm.class.php";
 include_once "libs/paloSantoDB.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     include_once "modules/$module_name/libs/paloSantoPortService.class.php";
@@ -39,7 +39,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -51,7 +51,7 @@ function _moduleContent(&$smarty, $module_name)
     $accion = getAction();
     $content = "";
 
-    // Port edits and deletions must be a POST with the session token
+    // Las ediciones y eliminaciones de puertos deben ser un POST con el token de sesión
     $csrfError = secCsrfGuard(in_array($accion, array('save', 'delete'), TRUE));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("Error"));
@@ -87,7 +87,7 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $field_type = (string)getParameter("filter_type");
     $field_pattern = (string)getParameter("filter_txt");
     if ($field_type != 'name' && $field_type != 'protocol') $field_type = '';
-    //begin grid parameters
+    //inicio de los parámetros del grid
     $oGrid  = new paloSantoGrid($smarty);
     $oGrid->addNew("new",_tr("Define Port"));
     $oGrid->deleteList("Are you sure you wish to delete the port(s).?","delete",_tr("Delete"));
@@ -135,7 +135,7 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
         }
     }
     $oGrid->setData($arrData);
-    //begin section filter
+    //inicio de la sección de filtro
     $arrFormFilterPuertos = createFieldForm();
     $oFilterForm = new paloForm($smarty, $arrFormFilterPuertos);
     $smarty->assign("SHOW", _tr("Show"));
@@ -152,13 +152,13 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $oGrid->addFilterControl(_tr("Filter applied: ").$nameFieldType." = ".htmlspecialchars($field_pattern),$_POST, array("filter_type" => "name","filter_txt" => "x"));
 
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl","",$_POST);
-    //end section filter
+    //fin de la sección de filtro
 
     $oGrid->showFilter(trim($htmlFilter));
     $contenidoModulo = $oGrid->fetchGrid();
     if (strpos($contenidoModulo, '<form') === FALSE)
         $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action='?menu=$module_name'>$contenidoModulo</form>";
-    //end grid parameters
+    //fin de los parámetros del grid
 
     return $contenidoModulo;
 }
@@ -419,7 +419,7 @@ function savePuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf
     }
 
     $desactivated = false;
-    if($isError){ // validation errors
+    if($isError){ // errores de validación
         $smarty->assign("mb_title", _tr("Validation Error"));
         $smarty->assign("mb_message", $strErrorMsg);
         return NewViewPuerto($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $mode);

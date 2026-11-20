@@ -13,12 +13,12 @@
 */
 
 /*
- * CSRF protection shared by every sec_* module.
+ * Protección CSRF compartida por todos los módulos sec_*.
  *
- * One random token per session. State-changing requests must be a POST that
- * carries it, either in the X-CSRF-Token header (AJAX, added by the jQuery
- * prefilter that secCsrfScript() installs) or in the sec_csrf POST field
- * (plain forms, added by secCsrfInjectForms()). Read-only requests are not
+ * Un token aleatorio por sesión. Las solicitudes que cambian estado deben ser un POST que
+ * lo lleve, ya sea en el encabezado X-CSRF-Token (AJAX, agregado por el prefilter
+ * de jQuery que instala secCsrfScript()) o en el campo POST sec_csrf
+ * (formularios normales, agregado por secCsrfInjectForms()). Las solicitudes de solo lectura no
  * checked.
  */
 
@@ -29,7 +29,7 @@ function secCsrfTr($s)
     return function_exists('_tr') ? _tr($s) : $s;
 }
 
-/* Per-session token, created on first use. */
+/* Token por sesión, creado en el primer uso. */
 function secCsrfToken()
 {
     if (!isset($_SESSION[SEC_CSRF_KEY]) || !is_string($_SESSION[SEC_CSRF_KEY])
@@ -47,7 +47,7 @@ function secCsrfValid($token)
         && hash_equals($_SESSION[SEC_CSRF_KEY], $token);
 }
 
-/* Token sent by the request: X-CSRF-Token header or POST field, never the query string. */
+/* Token enviado por la solicitud: encabezado X-CSRF-Token o campo POST, nunca la query string. */
 function secCsrfFromRequest()
 {
     if (isset($_SERVER['HTTP_X_CSRF_TOKEN']) && is_string($_SERVER['HTTP_X_CSRF_TOKEN']))
@@ -58,9 +58,9 @@ function secCsrfFromRequest()
 }
 
 /*
- * Checks a state-changing request. Returns NULL when it is a POST with a
- * valid token; otherwise answers HTTP 403 and returns the error message.
- * A request that changes nothing ($stateChanging FALSE) always passes.
+ * Comprueba una solicitud que cambia estado. Devuelve NULL cuando es un POST con un
+ * token válido; en otro caso responde HTTP 403 y devuelve el mensaje de error.
+ * Una solicitud que no cambia nada ($stateChanging FALSE) siempre pasa.
  */
 function secCsrfGuard($stateChanging = TRUE)
 {
@@ -78,8 +78,8 @@ function secCsrfGuard($stateChanging = TRUE)
 }
 
 /*
- * A refused request falls back to the module's default (read-only) view:
- * drop every parameter but the menu, so no handler sees the action.
+ * Una solicitud rechazada vuelve a la vista por defecto del módulo (solo lectura):
+ * se descartan todos los parámetros salvo el menú, de modo que ningún handler vea la acción.
  */
 function secCsrfDropRequest()
 {
@@ -93,20 +93,20 @@ function secCsrfDropRequest()
     $_REQUEST = $keep;
 }
 
-/* JSON error body used by the AJAX endpoints. */
+/* Cuerpo de error JSON usado por los endpoints AJAX. */
 function secCsrfJson($message, $extra = array())
 {
     return json_encode(array_merge(array('status' => 'error', 'message' => $message), $extra));
 }
 
-/* Hidden field carrying the token. */
+/* Campo oculto que lleva el token. */
 function secCsrfInput()
 {
     return "<input type='hidden' name='".SEC_CSRF_KEY."' value='".
         htmlspecialchars(secCsrfToken(), ENT_QUOTES, 'UTF-8')."' />";
 }
 
-/* Adds the hidden token field to every POST form of $html. */
+/* Agrega el campo oculto del token a cada formulario POST de $html. */
 function secCsrfInjectForms($html)
 {
     if (!is_string($html) || $html === '') return $html;
@@ -117,8 +117,8 @@ function secCsrfInjectForms($html)
 }
 
 /*
- * Script that publishes the token and adds it, as the X-CSRF-Token header,
- * to every same-origin jQuery AJAX request of the page.
+ * Script que publica el token y lo agrega, como encabezado X-CSRF-Token,
+ * a toda solicitud AJAX jQuery del mismo origen de la página.
  */
 function secCsrfScript()
 {
@@ -134,7 +134,7 @@ function secCsrfScript()
         "</script>\n";
 }
 
-/* Page decoration for HTML responses: token field in POST forms plus the AJAX script. */
+/* Decoración de página para respuestas HTML: campo del token en formularios POST más el script AJAX. */
 function secCsrfDecorate($html)
 {
     return secCsrfInjectForms($html).secCsrfScript();

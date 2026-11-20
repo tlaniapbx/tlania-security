@@ -3,7 +3,7 @@ require_once "libs/paloSantoForm.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     require_once "modules/$module_name/configs/default.conf.php";
     include_once "libs/paloSantoForm.class.php";
 
@@ -14,7 +14,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir = dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir = (isset($arrConf['templates_dir'])) ? $arrConf['templates_dir'] : 'themes';
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -33,21 +33,21 @@ function _moduleContent(&$smarty, $module_name)
     $smarty->assign("valuedomain", htmlspecialchars($sHostname, ENT_QUOTES, 'UTF-8'));
     $smarty->assign("valueemail", "");
 
-    // There is no ServerName in ssl.conf: add it (certbot needs one). The
-    // helper validates the host name again.
+    // No hay ServerName en ssl.conf: se agrega (certbot necesita uno). El
+    // helper valida el nombre de host de nuevo.
     $sHostDomain = le_valid_domain($sHostname);
     if (!is_null($sHostDomain) && !le_has_server_name("/etc/httpd/conf.d/ssl.conf")) {
         le_run(array(LE_HELPER, 'ssl_certbot', 'insertservername', $sHostDomain));
     }
 
-    // Check if we already have a letsencrypt certificate
+    // Comprueba si ya existe un certificado de letsencrypt
     $values = le_read_values();
     if ($values['email'] !== '' || $values['domain'] !== '') {
         $smarty->assign("valueemail", htmlspecialchars($values['email'], ENT_QUOTES, 'UTF-8'));
         $smarty->assign("valuedomain", htmlspecialchars($values['domain'], ENT_QUOTES, 'UTF-8'));
     }
 
-    // certbot is only a weak dependency of the package
+    // certbot es solo una dependencia débil del paquete
     $smarty->assign("CERTBOT_NOTICE", le_certbot_installed() ? '' :
         htmlspecialchars(_tr(LE_NO_CERTBOT).'. '._tr("Install the certbot and python3-certbot-apache packages to request certificates."), ENT_QUOTES, 'UTF-8'));
     $smarty->assign("INSTALLNEW", _tr("Install New Certificate from Let's Encrypt"));
@@ -76,7 +76,7 @@ function _moduleContent(&$smarty, $module_name)
     return $contenidoModulo;
 }
 
-/** Is the Host header an IP address (optionally with a port)? */
+/** ¿El encabezado Host es una dirección IP (opcionalmente con puerto)? */
 function isValidIP($str) {
     $host = preg_replace('/:\d+$/D', '', (string)$str);
     return filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== FALSE;

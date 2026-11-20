@@ -22,61 +22,61 @@
   | Original Code developer is PaloSanto Solutions.                      |
   +----------------------------------------------------------------------+
 
-  Issabel firewall backend: native nftables (table inet issabel).
+  Backend del firewall de Issabel: nftables nativo (tabla inet issabel).
 
-  The rule model stays in /var/www/db/iptables.db (filter, port, whitelist,
-  portknock_*, tmp_execute); this helper turns it into one nft ruleset and
-  loads it atomically with `nft -f`. Layout (shared contract with the
-  fail2ban action nftables-issabel):
+  El modelo de reglas permanece en /var/www/db/iptables.db (filter, port, whitelist,
+  portknock_*, tmp_execute); este helper lo convierte en un único ruleset de nft y
+  lo carga de forma atómica con `nft -f`. Estructura (contrato compartido con la
+  acción de fail2ban nftables-issabel):
 
     table inet issabel
-      set whitelist_v4 / whitelist_v6   (interval)        owned here
-      set f2b_v4 / f2b_v6               (timeout)         owned by fail2ban:
-                                         declared with `add set`, never
-                                         flushed nor deleted here
-      set geoip_<cc>_v4 / _v6           (interval)        owned here
+      set whitelist_v4 / whitelist_v6   (interval)        propiedad de este script
+      set f2b_v4 / f2b_v6               (timeout)         propiedad de fail2ban:
+                                         se declaran con `add set`, nunca
+                                         se vacían ni se eliminan aquí
+      set geoip_<cc>_v4 / _v6           (interval)        propiedad de este script
       chain input/forward/output        (base, filter, policy accept)
       chain issabel_input/_forward/_output, geoip
 
     input: @whitelist accept -> @f2b drop -> ct established,related accept
            -> iif lo accept -> ICMPv6 neighbour discovery accept -> DHCPv6
-           replies accept -> jump geoip -> jump issabel_input (iptables.db
-           rules). The bans come before the conntrack accept so that a ban
-           also cuts the flows already established by the banned address.
+           replies accept -> jump geoip -> jump issabel_input (reglas de iptables.db).
+           Los bloqueos van antes del accept de conntrack para que un bloqueo
+           también corte los flujos ya establecidos de la dirección bloqueada.
 
-  With the firewall disabled (--flush, or tmp_execute.first_time = 1) the
-  table keeps only the f2b drop rules so fail2ban keeps working. The same
-  f2b-only table is installed by --load/--boot while firewalld is running
-  (firewalld keeps its own table; the Issabel rules are not loaded then):
-  --load exits 1, --boot exits 0 with a warning.
+  Con el firewall deshabilitado (--flush, o tmp_execute.first_time = 1) la
+  tabla conserva solo las reglas drop de f2b para que fail2ban siga funcionando. La misma
+  tabla solo-f2b se instala con --load/--boot mientras firewalld está en ejecución
+  (firewalld mantiene su propia tabla; las reglas de Issabel no se cargan entonces):
+  --load termina con código 1, --boot termina con 0 y una advertencia.
 
-  Address families of a rule: an empty address, "ANY" and 0.0.0.0/0 mean
-  "anywhere" for both families (the web interface stores 0.0.0.0/0 for a
-  blank address, and the default rows use it); ::/0 means any IPv6 address
-  only. A specific IPv4 (IPv6) address on either side makes the rule IPv4
-  (IPv6) only; mixing families in one rule is rejected.
+  Familias de direcciones de una regla: una dirección vacía, "ANY" y 0.0.0.0/0 significan
+  "cualquier lugar" para ambas familias (la interfaz web guarda 0.0.0.0/0 para una
+  dirección en blanco, y las filas por defecto la usan); ::/0 significa solo
+  direcciones IPv6. Una dirección IPv4 (IPv6) específica en cualquiera de los lados hace
+  que la regla sea solo IPv4 (IPv6); mezclar familias en una regla se rechaza.
 
-  Every value coming from the database or argv goes through an allowlist;
-  a database row that fails validation is skipped and reported, never
-  emitted. External programs run through proc_open() with argv arrays.
-  The public IP lookup of --homecountry (plain HTTP to a third party, as
-  root) was removed: it now always answers "ZZ" (unknown).
+  Todo valor proveniente de la base de datos o de argv pasa por una lista de permitidos;
+  una fila de la base de datos que falla la validación se omite y se informa, nunca
+  se emite. Los programas externos se ejecutan con proc_open() usando arrays argv.
+  La consulta de IP pública de --homecountry (HTTP plano a un tercero, como
+  root) fue eliminada: ahora siempre responde "ZZ" (desconocido).
 */
 
-define('FW_T', 'inet issabel');     // family and name of the table
+define('FW_T', 'inet issabel');     // familia y nombre de la tabla
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     exit(fw_main($_SERVER['argv']));
 }
 
 /* --------------------------------------------------------------------- */
-/* Configuration, process execution, messages                            */
+/* Configuración, ejecución de procesos, mensajes                            */
 /* --------------------------------------------------------------------- */
 
 /**
- * Paths of programs and data. Tests override them through
- * $GLOBALS['ISSABEL_PRIV_PATHS'] (library mode only, never from the
- * environment).
+ * Rutas de programas y datos. Las pruebas las sobrescriben mediante
+ * $GLOBALS['ISSABEL_PRIV_PATHS'] (solo en modo biblioteca, nunca desde el
+ * entorno).
  */
 function fw_path($key)
 {
@@ -92,8 +92,8 @@ function fw_path($key)
 }
 
 /**
- * Run a program with an argv array (no shell). The first element is a key
- * of fw_path(). Returns array(exit code, stdout, stderr).
+ * Ejecuta un programa con un array argv (sin shell). El primer elemento es una clave
+ * de fw_path(). Devuelve array(código de salida, stdout, stderr).
  */
 function fw_run(array $argv)
 {
@@ -125,16 +125,16 @@ function fw_warn_all(array $warnings)
 }
 
 /* --------------------------------------------------------------------- */
-/* Command line                                                          */
+/* Línea de comandos                                                          */
 /* --------------------------------------------------------------------- */
 
 function fw_main(array $argv)
 {
-    // option => takes a value
+    // opción => recibe un valor
     $options = array(
-        'flush'                 => FALSE,   // firewall off: keep only the fail2ban drop path
-        'load'                  => FALSE,   // load all rules from the database
-        'boot'                  => FALSE,   // issabel-firewall.service: --load, f2b-only table on DB errors
+        'flush'                 => FALSE,   // firewall apagado: conserva solo la ruta drop de fail2ban
+        'load'                  => FALSE,   // carga todas las reglas desde la base de datos
+        'boot'                  => FALSE,   // issabel-firewall.service: --load, tabla solo-f2b ante errores de BD
         'isactive'              => FALSE,
         'save_wl'               => FALSE,
         'isactivegeoip'         => FALSE,
@@ -201,14 +201,14 @@ function fw_main(array $argv)
 }
 
 /* --------------------------------------------------------------------- */
-/* Validation                                                            */
+/* Validación                                                            */
 /* --------------------------------------------------------------------- */
 
 /**
- * Parse an IPv4/IPv6 address with optional /prefix (IPv4 also accepts a
- * dotted netmask). Host bits are cleared. Returns array(family, text) with
- * family 4 or 6 and text in canonical form ("a.b.c.d" or "net/len"), or
- * NULL when invalid.
+ * Analiza una dirección IPv4/IPv6 con /prefijo opcional (IPv4 también acepta una
+ * máscara en notación decimal con puntos). Se borran los bits de host. Devuelve array(familia, texto) con
+ * familia 4 o 6 y texto en forma canónica ("a.b.c.d" o "red/len"), o
+ * NULL si es inválida.
  */
 function fw_parse_addr($s)
 {
@@ -236,7 +236,7 @@ function fw_parse_addr($s)
                 && filter_var($p, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE) {
             $m = ip2long($p);
             $inv = (~$m) & 0xFFFFFFFF;
-            if (($inv & ($inv + 1)) != 0) return NULL;    // not contiguous
+            if (($inv & ($inv + 1)) != 0) return NULL;    // no contigua
             $len = 32 - (($inv == 0) ? 0 : strlen(decbin($inv)));
         } else {
             return NULL;
@@ -248,7 +248,7 @@ function fw_parse_addr($s)
     return array($family, $text);
 }
 
-// Clear the host bits of a packed address.
+// Borra los bits de host de una dirección empaquetada.
 function fw_bin_network($bin, $len)
 {
     $out = '';
@@ -260,7 +260,7 @@ function fw_bin_network($bin, $len)
     return $out;
 }
 
-// Set the host bits of a packed address (last address of the network).
+// Establece los bits de host de una dirección empaquetada (última dirección de la red).
 function fw_bin_last($bin, $len)
 {
     $out = '';
@@ -273,10 +273,10 @@ function fw_bin_last($bin, $len)
 }
 
 /**
- * Address column of a rule. Returns NULL for "anywhere" in both families
- * (empty, ANY or 0.0.0.0/0: the web interface stores 0.0.0.0/0 for a blank
- * address), array(6, NULL) for ::/0 (any IPv6 address only), array(family,
- * text) for an address, FALSE when invalid.
+ * Columna de dirección de una regla. Devuelve NULL para "cualquier lugar" en ambas familias
+ * (vacía, ANY o 0.0.0.0/0: la interfaz web guarda 0.0.0.0/0 para una dirección
+ * en blanco), array(6, NULL) para ::/0 (solo cualquier dirección IPv6), array(familia,
+ * texto) para una dirección, FALSE si es inválida.
  */
 function fw_addr_field($v)
 {
@@ -288,7 +288,7 @@ function fw_addr_field($v)
     return $a;
 }
 
-// Interface name or '' for any; FALSE when invalid.
+// Nombre de interfaz o '' para cualquiera; FALSE si es inválido.
 function fw_iface_field($v)
 {
     $v = is_null($v) ? '' : trim((string)$v);
@@ -296,7 +296,7 @@ function fw_iface_field($v)
     return preg_match('/^[A-Za-z0-9_.:@-]{1,15}$/D', $v) ? $v : FALSE;
 }
 
-// Port "n" or range "a:b"/"a-b" (1-65535) as nft text, NULL when invalid.
+// Puerto "n" o rango "a:b"/"a-b" (1-65535) como texto de nft, NULL si es inválido.
 function fw_parse_port($v)
 {
     $regs = NULL;
@@ -317,7 +317,7 @@ function fw_valid_continent($c)
     return is_string($c) && in_array($c, array('AF', 'AN', 'AS', 'EU', 'NA', 'OC', 'SA'), TRUE);
 }
 
-// "Established,Related" -> array('established', 'related'); NULL if invalid.
+// "Established,Related" -> array('established', 'related'); NULL si es inválido.
 function fw_parse_state($v)
 {
     $allowed = array('new', 'established', 'related', 'invalid', 'untracked');
@@ -331,7 +331,7 @@ function fw_parse_state($v)
     return (count($r) > 0) ? $r : NULL;
 }
 
-// Comma separated list of codes; NULL when any code is invalid.
+// Lista de códigos separados por coma; NULL si algún código es inválido.
 function fw_parse_codes($v, $validator)
 {
     $r = array();
@@ -345,7 +345,7 @@ function fw_parse_codes($v, $validator)
 }
 
 /* --------------------------------------------------------------------- */
-/* Database                                                              */
+/* Base de datos                                                              */
 /* --------------------------------------------------------------------- */
 
 function fw_db()
@@ -356,14 +356,14 @@ function fw_db()
     return $pdo;
 }
 
-// Old databases lack filter.state/countries/continents: add them.
+// Las bases de datos antiguas carecen de filter.state/countries/continents: se agregan.
 function fw_ensure_schema(PDO $pdo)
 {
     $cols = array();
     foreach ($pdo->query('PRAGMA table_info(filter)')->fetchAll(PDO::FETCH_ASSOC) as $c) {
         $cols[] = strtolower($c['name']);
     }
-    if (count($cols) == 0) return;  // no filter table: reported by the readers
+    if (count($cols) == 0) return;  // sin tabla filter: lo informan los lectores
     foreach (array('state' => 'varchar(50)', 'countries' => 'TEXT', 'continents' => 'TEXT') as $col => $type) {
         if (!in_array($col, $cols, TRUE)) $pdo->exec("ALTER TABLE filter ADD COLUMN $col $type");
     }
@@ -401,8 +401,8 @@ function fw_db_ports(PDO $pdo)
 }
 
 /**
- * Rules to emit, in order: port-knock grants, port-knock interface rules,
- * then the filter table (activated, rule_order).
+ * Reglas a emitir, en orden: concesiones de port-knock, reglas de interfaz de port-knock,
+ * luego la tabla filter (activated, rule_order).
  */
 function fw_db_rules(PDO $pdo)
 {
@@ -447,13 +447,13 @@ PETICION_PK;
 }
 
 /* --------------------------------------------------------------------- */
-/* GeoIP country data (GeoLite2-Country CSV)                             */
+/* Datos de países GeoIP (CSV de GeoLite2-Country)                             */
 /* --------------------------------------------------------------------- */
 
 /**
- * Locate the CSV files. Accepts the files directly in the directory or in
- * the newest GeoLite2-Country-CSV_<date> subdirectory (layout of the
- * MaxMind zip). Returns array('loc'=>, 'v4'=>, 'v6'=> path|NULL) or NULL.
+ * Localiza los archivos CSV. Acepta los archivos directamente en el directorio o en
+ * el subdirectorio GeoLite2-Country-CSV_<fecha> más reciente (estructura del
+ * zip de MaxMind). Devuelve array('loc'=>, 'v4'=>, 'v6'=> ruta|NULL) o NULL.
  */
 function fw_geoip_files()
 {
@@ -475,7 +475,7 @@ function fw_geoip_files()
     return NULL;
 }
 
-// Iterate a CSV file with a header; calls $fn(array assoc) per row.
+// Itera un archivo CSV con encabezado; llama a $fn(array asociativo) por cada fila.
 function fw_csv_each($file, $fn)
 {
     $fh = @fopen($file, 'r');
@@ -493,7 +493,7 @@ function fw_csv_each($file, $fn)
     return TRUE;
 }
 
-// geoname_id => array(country, continent)
+// geoname_id => array(país, continente)
 function fw_geoip_locations($file)
 {
     $loc = array();
@@ -516,7 +516,7 @@ function fw_geoip_row_geoname($r)
 }
 
 /**
- * Networks of the wanted countries: array(cc => array(4 => [...], 6 => [...])).
+ * Redes de los países deseados: array(cc => array(4 => [...], 6 => [...])).
  */
 function fw_geoip_networks(array $files, array $loc, array $wanted)
 {
@@ -539,8 +539,8 @@ function fw_geoip_networks(array $files, array $loc, array $wanted)
 }
 
 /**
- * Country of each address (packed lookup over the Blocks CSV files).
- * Returns array(ip => cc), 'ZZ' when unknown.
+ * País de cada dirección (búsqueda empaquetada sobre los CSV de Blocks).
+ * Devuelve array(ip => cc), 'ZZ' si es desconocido.
  */
 function fw_geoip_lookup(array $ips)
 {
@@ -566,7 +566,7 @@ function fw_geoip_lookup(array $ips)
             if ($start === FALSE || strlen($start) != strlen($keys[0])) return;
             $start = fw_bin_network($start, (int)$parts[1]);
             $end = fw_bin_last($start, (int)$parts[1]);
-            // first key >= start (binary search)
+            // primera clave >= inicio (búsqueda binaria)
             $lo = 0; $hi = count($keys);
             while ($lo < $hi) {
                 $mid = ($lo + $hi) >> 1;
@@ -583,7 +583,7 @@ function fw_geoip_lookup(array $ips)
 }
 
 /* --------------------------------------------------------------------- */
-/* Rule translation                                                      */
+/* Traducción de reglas                                                      */
 /* --------------------------------------------------------------------- */
 
 function fw_chain_for($traffic)
@@ -600,7 +600,7 @@ function fw_verdict($target)
     return isset($map[$t]) ? $map[$t] : NULL;
 }
 
-// Port column (port.id reference) -> '' (any), nft port text, or NULL.
+// Columna de puerto (referencia port.id) -> '' (cualquiera), texto de puerto nft, o NULL.
 function fw_port_field($v, array $ports)
 {
     $v = is_null($v) ? '' : trim((string)$v);
@@ -610,8 +610,8 @@ function fw_port_field($v, array $ports)
 }
 
 /**
- * Common matches of a rule (interfaces and addresses).
- * Returns array(parts, family|NULL) or a string with the rejection reason.
+ * Coincidencias comunes de una regla (interfaces y direcciones).
+ * Devuelve array(partes, familia|NULL) o una cadena con el motivo del rechazo.
  */
 function fw_rule_matches(array $r, $traffic)
 {
@@ -636,15 +636,15 @@ function fw_rule_matches(array $r, $traffic)
     }
     if (is_array($src) && !is_null($src[1])) $parts[] = ($src[0] == 4 ? 'ip' : 'ip6').' saddr '.$src[1];
     if (is_array($dst) && !is_null($dst[1])) $parts[] = ($dst[0] == 4 ? 'ip' : 'ip6').' daddr '.$dst[1];
-    // ::/0 without a specific address: restrict the rule to IPv6
+    // ::/0 sin dirección específica: restringe la regla a IPv6
     $specific = (is_array($src) && !is_null($src[1])) || (is_array($dst) && !is_null($dst[1]));
     if ($family === 6 && !$specific) $parts[] = 'meta nfproto ipv6';
     return array($parts, $family);
 }
 
 /**
- * Translate one non-GeoIP rule. Returns array(chain, rule text) or a
- * string with the rejection reason.
+ * Traduce una regla no GeoIP. Devuelve array(cadena, texto de la regla) o una
+ * cadena con el motivo del rechazo.
  */
 function fw_translate_rule(array $r, array $ports)
 {
@@ -694,8 +694,8 @@ function fw_translate_rule(array $r, array $ports)
 }
 
 /**
- * Countries of a GeoIP rule (continents expanded with the Locations CSV).
- * Returns array of codes or a rejection reason string.
+ * Países de una regla GeoIP (los continentes se expanden con el CSV de Locations).
+ * Devuelve un array de códigos o una cadena con el motivo del rechazo.
  */
 function fw_geoip_rule_countries(array $r, array $loc)
 {
@@ -717,9 +717,9 @@ function fw_geoip_rule_countries(array $r, array $loc)
 }
 
 /**
- * Translate a GeoIP rule into rules of chain geoip. ACCEPT means "return"
- * (the country skips the remaining GeoIP rules); DROP/REJECT apply to new
- * connections. Returns array(rules, countries) or a rejection reason.
+ * Traduce una regla GeoIP a reglas de la cadena geoip. ACCEPT significa "return"
+ * (el país omite el resto de reglas GeoIP); DROP/REJECT se aplican a las conexiones
+ * nuevas. Devuelve array(reglas, países) o un motivo de rechazo.
  */
 function fw_translate_geoip(array $r, array $loc)
 {
@@ -745,12 +745,12 @@ function fw_translate_geoip(array $r, array $loc)
 }
 
 /* --------------------------------------------------------------------- */
-/* Ruleset generation                                                    */
+/* Generación del ruleset                                                    */
 /* --------------------------------------------------------------------- */
 
 /**
- * Declarations common to every ruleset. The f2b sets are declared with
- * `add` only: their elements (fail2ban bans) survive any reload.
+ * Declaraciones comunes a todo ruleset. Los sets de f2b se declaran
+ * solo con `add`: sus elementos (bloqueos de fail2ban) sobreviven a cualquier recarga.
  */
 function fw_ruleset_head()
 {
@@ -770,7 +770,7 @@ function fw_interval_set_decl($name, $family)
     return 'add set '.FW_T." $name { type ".($family == 4 ? 'ipv4_addr' : 'ipv6_addr').'; flags interval; auto-merge; }';
 }
 
-// Element lines for a set, in chunks.
+// Líneas de elementos de un set, en bloques.
 function fw_set_elements($name, array $elems)
 {
     $lines = array();
@@ -781,7 +781,7 @@ function fw_set_elements($name, array $elems)
 }
 
 /**
- * Split whitelist addresses by family. Returns array(v4, v6, warnings).
+ * Separa las direcciones de la whitelist por familia. Devuelve array(v4, v6, advertencias).
  */
 function fw_whitelist_split(array $addrs)
 {
@@ -799,8 +799,8 @@ function fw_whitelist_split(array $addrs)
 }
 
 /**
- * GeoIP part: sets and rules for chain geoip.
- * Returns array(lines(set declarations + elements), rules, needed sets, warnings).
+ * Parte GeoIP: sets y reglas para la cadena geoip.
+ * Devuelve array(líneas(declaraciones de sets + elementos), reglas, sets necesarios, advertencias).
  */
 function fw_geoip_section(array $geoRows)
 {
@@ -836,7 +836,7 @@ function fw_geoip_section(array $geoRows)
             $lines = array_merge($lines, fw_set_elements($set, $nets[$cc][$f]));
         }
     }
-    // Only sets referenced by a rule are kept; drop the unreferenced ones
+    // Solo se conservan los sets referenciados por alguna regla; se descartan los no referenciados
     $used = array();
     foreach ($rules as $rule) {
         $regs = NULL;
@@ -851,10 +851,10 @@ function fw_geoip_section(array $geoRows)
 }
 
 /**
- * Full ruleset for an active firewall.
- * $rules: rows from fw_db_rules(); $whitelist: addresses;
- * $staleSets: geoip sets currently referenced by the live chain geoip.
- * Returns array(text, warnings).
+ * Ruleset completo para un firewall activo.
+ * $rules: filas de fw_db_rules(); $whitelist: direcciones;
+ * $staleSets: sets geoip referenciados actualmente por la cadena geoip activa.
+ * Devuelve array(texto, advertencias).
  */
 function fw_generate_active(array $rules, array $ports, array $whitelist, array $staleSets)
 {
@@ -894,7 +894,7 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
     }
     $l = array_merge($l, $geoLines);
 
-    // Bans before the conntrack accept: a ban cuts established flows too
+    // Los bloqueos van antes del accept de conntrack: un bloqueo también corta los flujos establecidos
     $l[] = "add rule $t input ip saddr @whitelist_v4 accept";
     $l[] = "add rule $t input ip6 saddr @whitelist_v6 accept";
     $l[] = "add rule $t input ip saddr @f2b_v4 drop";
@@ -902,7 +902,7 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
     $l[] = "add rule $t input ct state established,related accept";
     $l[] = "add rule $t input iif \"lo\" accept";
     $l[] = "add rule $t input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept";
-    $l[] = "add rule $t input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept";   // DHCPv6 replies
+    $l[] = "add rule $t input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept";   // respuestas DHCPv6
     $l[] = "add rule $t input jump geoip";
     $l[] = "add rule $t input jump issabel_input";
     $l[] = "add rule $t forward jump issabel_forward";
@@ -915,9 +915,9 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
 }
 
 /**
- * Ruleset for a disabled firewall: only the fail2ban drop path remains.
- * Every object owned here is created first (so the deletes cannot fail)
- * and then removed.
+ * Ruleset para un firewall deshabilitado: solo permanece la ruta drop de fail2ban.
+ * Todo objeto propio se crea primero (para que los deletes no puedan fallar)
+ * y luego se elimina.
  */
 function fw_generate_flush(array $staleSets)
 {
@@ -929,9 +929,9 @@ function fw_generate_flush(array $staleSets)
     $l[] = fw_interval_set_decl('whitelist_v6', 6);
     foreach (array_merge(array('input', 'forward', 'output'), $own) as $c) $l[] = "flush chain $t $c";
     foreach ($own as $c) $l[] = "delete chain $t $c";
-    // Emptied, not deleted: other packages (packetbl's own base chain)
-    // reference the whitelist sets, and deleting a referenced set fails
-    // with EBUSY and rolls the whole transaction back.
+    // Se vacía, no se elimina: otros paquetes (la cadena base propia de packetbl)
+    // referencian los sets de la whitelist, y eliminar un set referenciado falla
+    // con EBUSY y revierte toda la transacción.
     $l[] = "flush set $t whitelist_v4";
     $l[] = "flush set $t whitelist_v6";
     foreach ($staleSets as $s) {
@@ -943,8 +943,8 @@ function fw_generate_flush(array $staleSets)
 }
 
 /**
- * Only chain geoip and its sets (country map changes): the other chains,
- * possibly with unapplied edits in the database, are left alone.
+ * Solo la cadena geoip y sus sets (cambios en el mapa de países): las demás cadenas,
+ * que pueden tener ediciones sin aplicar en la base de datos, no se tocan.
  */
 function fw_generate_geoip_only(array $geoRows, array $staleSets)
 {
@@ -970,12 +970,12 @@ function fw_generate_whitelist(array $whitelist)
 }
 
 /* --------------------------------------------------------------------- */
-/* nft interaction                                                       */
+/* Interacción con nft                                                       */
 /* --------------------------------------------------------------------- */
 
 /**
- * Load a ruleset atomically with `nft -f` from a private temporary file
- * (mode 0600 inside a fresh 0700 directory), removed afterwards.
+ * Carga un ruleset de forma atómica con `nft -f` desde un archivo temporal privado
+ * (modo 0600 dentro de un directorio nuevo 0700), que se elimina después.
  */
 function fw_apply($text)
 {
@@ -1012,7 +1012,7 @@ function fw_apply($text)
     return $ok;
 }
 
-// Decoded `nft -j` output items, or NULL on failure.
+// Elementos decodificados de la salida de `nft -j`, o NULL si falla.
 function fw_nft_json(array $args)
 {
     list($ret, $out, $err) = fw_run(array_merge(array('nft', '-j'), $args));
@@ -1033,7 +1033,7 @@ function fw_nft_chain_exists($chain)
     return FALSE;
 }
 
-// Collect every "@set" reference in an expression tree.
+// Recolecta toda referencia "@set" en un árbol de expresiones.
 function fw_json_set_refs($node, array &$refs)
 {
     if (is_string($node)) {
@@ -1044,7 +1044,7 @@ function fw_json_set_refs($node, array &$refs)
 }
 
 /**
- * Rules of the live chain geoip: list of array(cc, 'pass'|'block', set).
+ * Reglas de la cadena geoip activa: lista de array(cc, 'pass'|'block', set).
  */
 function fw_nft_geoip_rules()
 {
@@ -1080,7 +1080,7 @@ function fw_live_geoip_sets()
     return array_keys($sets);
 }
 
-// Addresses stored in a set of table inet issabel.
+// Direcciones almacenadas en un set de la tabla inet issabel.
 function fw_nft_set_elements($set)
 {
     $items = fw_nft_json(array('list', 'set', 'inet', 'issabel', $set));
@@ -1104,15 +1104,15 @@ function fw_firewalld_active()
 }
 
 /* --------------------------------------------------------------------- */
-/* Actions                                                               */
+/* Acciones                                                               */
 /* --------------------------------------------------------------------- */
 
 /**
- * firewalld running: install only the fail2ban drop path (own table, it
- * works alongside firewalld) and report that the Issabel rules are not
- * loaded. Returns NULL when firewalld is not active, otherwise the result
- * of the action: FALSE for --load (the requested rules were not loaded),
- * TRUE for --boot when the f2b-only table loaded (the unit must not fail).
+ * firewalld en ejecución: instala solo la ruta drop de fail2ban (tabla propia, funciona
+ * junto a firewalld) e informa que las reglas de Issabel no están
+ * cargadas. Devuelve NULL si firewalld no está activo; en otro caso el resultado
+ * de la acción: FALSE para --load (las reglas pedidas no se cargaron),
+ * TRUE para --boot si la tabla solo-f2b se cargó (la unidad no debe fallar).
  */
 function fw_firewalld_fallback($boot)
 {
@@ -1140,7 +1140,7 @@ function fw_action_load($boot)
     } catch (PDOException $e) {
         fw_err("ERR: failed to query firewall rules - ".$e->getMessage()."\n");
         if ($boot) {
-            // keep fail2ban working even without the rule database
+            // mantiene fail2ban funcionando incluso sin la base de datos de reglas
             fw_err("ERR: installing the fail2ban-only table\n");
             fw_apply(fw_generate_flush(fw_live_geoip_sets()));
         }
@@ -1201,9 +1201,9 @@ function fw_action_listf2b()
 }
 
 /**
- * --add_wl/--remove_wl/--save_wl. The web module stores the address in
- * whitelist before calling; the live sets are rebuilt from the database
- * (plus/minus the given address) without reloading the chains.
+ * --add_wl/--remove_wl/--save_wl. El módulo web guarda la dirección en
+ * whitelist antes de llamar; los sets activos se reconstruyen desde la base de datos
+ * (más/menos la dirección dada) sin recargar las cadenas.
  */
 function fw_action_whitelist($op, $addr)
 {
@@ -1223,7 +1223,7 @@ function fw_action_whitelist($op, $addr)
         return FALSE;
     }
     if (!fw_nft_chain_exists('issabel_input')) {
-        // firewall not active: nothing to update, the next --load uses the database
+        // firewall no activo: nada que actualizar, el próximo --load usa la base de datos
         return TRUE;
     }
     $final = array();
@@ -1239,7 +1239,7 @@ function fw_action_whitelist($op, $addr)
     return fw_apply($text);
 }
 
-// Renumber GeoIP rules after the regular ones (100001, 100002, ...).
+// Renumera las reglas GeoIP después de las regulares (100001, 100002, ...).
 function fw_reorder_geoip(PDO $pdo)
 {
     $ids = $pdo->query("SELECT id FROM filter WHERE protocol = 'GEOIP' ORDER BY rule_order, id")->fetchAll(PDO::FETCH_COLUMN);
@@ -1250,8 +1250,8 @@ function fw_reorder_geoip(PDO $pdo)
 
 /**
  * --block_country (DROP), --whitelist_country (ACCEPT), --none_country
- * (NULL: remove). Updates iptables.db and, when the firewall is active,
- * rebuilds only chain geoip.
+ * (NULL: eliminar). Actualiza iptables.db y, si el firewall está activo,
+ * reconstruye solo la cadena geoip.
  */
 function fw_action_country($cc, $target)
 {

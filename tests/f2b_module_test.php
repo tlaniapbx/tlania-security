@@ -1,9 +1,9 @@
 <?php
 /*
- * sec_fb_admin IssabelF2BService: PHP 8 constructor, whitelist validation and
- * the fb_client argv sent through issabel-helper when a jail is saved.
+ * sec_fb_admin IssabelF2BService: constructor de PHP 8, validación de whitelist y
+ * el argv de fb_client enviado mediante issabel-helper cuando se guarda un jail.
  *
- * Usage: php tests/f2b_module_test.php   (exit status 1 on any FAIL)
+ * Uso: php tests/f2b_module_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
@@ -11,7 +11,7 @@ $CLASS = "$REPO/modules/sec_fb_admin/libs/IssabelF2Bservice.class.php";
 
 function _tr($s) { return $s; }
 
-// paloDB stand-in: fetchTable returns the jails table
+// sustituto de paloDB: fetchTable devuelve la tabla jails
 class FakeDB
 {
     public $errMsg = '';

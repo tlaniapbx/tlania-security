@@ -1,15 +1,15 @@
 <?php
 /*
- * fail2ban filters asterisk-ami and issabel-gui against the sample log lines
- * kept inside each filter ("# MATCH: line" / "# NOMATCH: line", taken from
- * Asterisk 24.0.0 and the framework's audit.log writer).
+ * Filtros de fail2ban asterisk-ami e issabel-gui contra las líneas de log de ejemplo
+ * guardadas dentro de cada filtro ("# MATCH: line" / "# NOMATCH: line", tomadas de
+ * Asterisk 24.0.0 y del escritor de audit.log del framework).
  *
- * With fail2ban-regex installed the samples go through it; otherwise the
- * failregex is checked by an emulation: %(name)s interpolation from the
- * filter, fail2ban's date removal (the bracketed date becomes "[]"), a
- * simplified __prefix_line and <HOST> as an IPv4/IPv6 address.
+ * Con fail2ban-regex instalado, las muestras pasan por él; si no, el
+ * failregex se comprueba con una emulación: interpolación %(name)s desde el
+ * filtro, eliminación de fecha de fail2ban (la fecha entre corchetes pasa a "[]"), un
+ * __prefix_line simplificado y <HOST> como dirección IPv4/IPv6.
  *
- * Usage: php tests/f2b_filters_test.php   (exit status 1 on any FAIL)
+ * Uso: php tests/f2b_filters_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
@@ -27,7 +27,7 @@ function samples($file, $kind)
     return $r;
 }
 
-// Emulated host captured by the failregex of $file for $line, or NULL
+// Host emulado capturado por el failregex de $file para $line, o NULL
 function emulatedHost($file, $line)
 {
     $conf = parseF2bConf($file);
@@ -39,7 +39,7 @@ function emulatedHost($file, $line)
         }, $s);
     };
     $host = '(?P<host>(?:\d{1,3}\.){3}\d{1,3}|[0-9A-Fa-f:]*:[0-9A-Fa-f:]+)';
-    // fail2ban cuts the matched date out of the line, leaving its brackets
+    // fail2ban recorta la fecha coincidente de la línea, dejando sus corchetes
     $line = preg_replace('/^\[[^\]]+\]/', '[]', $line);
     foreach (explode("\n", $def['failregex']) as $re) {
         $re = str_replace('<HOST>', $host, $expand(trim($re)));

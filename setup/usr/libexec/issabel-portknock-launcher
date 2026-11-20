@@ -13,16 +13,16 @@
 */
 
 /*
- * ExecStart of issabel-portknock.service (root). Starts one udp-portknock
- * listener per protected interface of iptables.db (table portknock_eth).
- * udp-portknock daemonizes itself, so the unit is Type=oneshot with
- * RemainAfterExit=yes and KillMode=control-group: stopping or restarting the
- * unit kills every listener started here. Interface names and ports are
- * validated and each listener starts with an argv array (no shell).
+ * ExecStart de issabel-portknock.service (root). Inicia un listener udp-portknock
+ * por cada interfaz protegida de iptables.db (tabla portknock_eth).
+ * udp-portknock se daemoniza solo, por lo que la unidad es Type=oneshot con
+ * RemainAfterExit=yes y KillMode=control-group: detener o reiniciar la
+ * unidad mata todos los listeners iniciados aquí. Los nombres de interfaz y los puertos se
+ * validan y cada listener se inicia con un array argv (sin shell).
  *
- * Exit status: 0 when every listener started (or none is configured, or
- * udp-portknock is not installed: warning only), 1 when the database cannot
- * be read or no listener could be started.
+ * Estado de salida: 0 cuando todos los listeners se iniciaron (o ninguno está configurado, o
+ * udp-portknock no está instalado: solo advertencia), 1 cuando no se puede leer la base de datos
+ * o no se pudo iniciar ningún listener.
  */
 
 define('IPTABLES_DB', '/var/www/db/iptables.db');
@@ -35,7 +35,7 @@ exit(main());
 function main()
 {
     if (!is_executable(UDP_PORTKNOCK)) {
-        // issabel-portknock is only a weak dependency
+        // issabel-portknock es solo una dependencia débil
         fwrite(STDERR, "WARN: ".UDP_PORTKNOCK." not found: udp-portknock is not installed, no port knocking listener started\n");
         return 0;
     }
@@ -78,7 +78,7 @@ function readInterfaces()
     }
 }
 
-// Linux interface name: up to 15 characters, no slash, blank or leading dash
+// Nombre de interfaz Linux: hasta 15 caracteres, sin barra, espacio en blanco ni guion inicial
 function validInterface($s)
 {
     return is_string($s) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $s);
@@ -90,14 +90,14 @@ function validPort($s)
         && (int)$s >= 1 && (int)$s <= 65535;
 }
 
-// argv of one listener, NULL when the entry is invalid
+// argv de un listener, NULL cuando la entrada es inválida
 function listenerCommand($eth_in, $udp_port)
 {
     if (!validInterface($eth_in) || !validPort($udp_port)) return NULL;
     return array(UDP_PORTKNOCK, '-i', $eth_in, '-p', (string)(int)$udp_port, '-s', VALIDATE);
 }
 
-// Run a command (argv array, no shell); its output goes to our stderr
+// Ejecuta un comando (array argv, sin shell); su salida va a nuestro stderr
 function runCommand(array $cmd)
 {
     $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);

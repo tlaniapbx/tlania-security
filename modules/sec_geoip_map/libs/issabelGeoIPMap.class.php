@@ -15,10 +15,10 @@ require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
 require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
 
 /**
- * GeoIP map actions: validated country block/whitelist/none requests sent
- * to fwconfig as argv, and filtering of the data the map page renders
- * (helper output and attacks.db rows) so only country codes, counts, times
- * and addresses reach the browser.
+ * Acciones del mapa GeoIP: solicitudes validadas de bloqueo/whitelist/ninguno de países enviadas
+ * a fwconfig como argv, y filtrado de los datos que renderiza la página del mapa
+ * (salida del helper y filas de attacks.db) para que solo códigos de país, conteos, horas
+ * y direcciones lleguen al navegador.
  */
 class issabelGeoIPMap
 {
@@ -29,8 +29,8 @@ class issabelGeoIPMap
     );
 
     /**
-     * Runs a country action. Returns array(bool $ok, string $message).
-     * Invalid actions or codes never reach the helper.
+     * Ejecuta una acción de país. Devuelve array(bool $ok, string $message).
+     * Las acciones o códigos inválidos nunca llegan al helper.
      */
     static function countryAction($action, $country)
     {
@@ -45,14 +45,14 @@ class issabelGeoIPMap
         return array(TRUE, "$country ".$verb[$action]);
     }
 
-    /** TRUE when fwconfig reports that GeoIP data is installed. */
+    /** TRUE cuando fwconfig informa que los datos GeoIP están instalados. */
     static function geoipAvailable()
     {
         $output = NULL;
         return paloSantoSecurityHelper::run(array('fwconfig', '--isactivegeoip'), $output) == 0;
     }
 
-    /** First output line of a read-only fwconfig option, '' on failure. */
+    /** Primera línea de salida de una opción de solo lectura de fwconfig, '' si falla. */
     static function helperLine($option)
     {
         $output = NULL;
@@ -60,7 +60,7 @@ class issabelGeoIPMap
         return isset($output[0]) ? (string)$output[0] : '';
     }
 
-    /** Comma separated list keeping only valid country codes. */
+    /** Lista separada por comas que conserva solo códigos de país válidos. */
     static function filterCountryList($csv)
     {
         $out = array();
@@ -71,7 +71,7 @@ class issabelGeoIPMap
         return implode(',', array_unique($out));
     }
 
-    /** fail2ban blocks per country as JSON object {"CC": count}. */
+    /** Bloqueos de fail2ban por país como objeto JSON {"CC": count}. */
     static function filterF2bJson($json)
     {
         $data = json_decode((string)$json, TRUE);
@@ -83,7 +83,7 @@ class issabelGeoIPMap
         return (count($out) == 0) ? '{}' : json_encode($out);
     }
 
-    /** "CC,address" answer of fwconfig --homecountry, filtered. */
+    /** Respuesta "CC,address" de fwconfig --homecountry, filtrada. */
     static function filterHomeCountry($s)
     {
         $parts = explode(',', (string)$s, 2);
@@ -93,7 +93,7 @@ class issabelGeoIPMap
         return "$cc,$ip";
     }
 
-    /** attacks.db rows reduced to integer id, country code and HH:MM:SS. */
+    /** Filas de attacks.db reducidas a id entero, código de país y HH:MM:SS. */
     static function filterAttacks($rows)
     {
         $out = array();
@@ -106,7 +106,7 @@ class issabelGeoIPMap
         return $out;
     }
 
-    /** JSON safe to embed inside an inline <script> block. */
+    /** JSON seguro para incrustar dentro de un bloque <script> en línea. */
     static function jsonForScript($value)
     {
         return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);

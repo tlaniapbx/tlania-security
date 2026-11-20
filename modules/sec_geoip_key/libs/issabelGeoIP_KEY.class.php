@@ -24,9 +24,9 @@
 require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
 
 /**
- * MaxMind GeoLite2 license key, stored by the root helper
- * manage_geoip_key. The key is validated here and passed as one argv
- * element (no shell); the helper validates it again.
+ * Clave de licencia de MaxMind GeoLite2, guardada por el helper root
+ * manage_geoip_key. La clave se valida aquí y se pasa como un único elemento
+ * argv (sin shell); el helper la valida de nuevo.
  */
 class issabelGeoIP_KEY{
     var $errMsg = '';
@@ -35,13 +35,13 @@ class issabelGeoIP_KEY{
     {
     }
 
-    /** MaxMind license keys: letters, digits and underscore (legacy 16, current 40 chars). */
+    /** Claves de licencia de MaxMind: letras, dígitos y guion bajo (16 en las antiguas, 40 en las actuales). */
     static function isValidKey($key)
     {
         return is_string($key) && preg_match('/^[A-Za-z0-9_]{16,64}$/D', $key) === 1;
     }
 
-    /** Saves the key through the helper. Invalid keys never reach it. */
+    /** Guarda la clave mediante el helper. Las claves inválidas nunca llegan a él. */
     function saveKey($key)
     {
         $key = (string)$key;
@@ -57,7 +57,7 @@ class issabelGeoIP_KEY{
         return TRUE;
     }
 
-    /** Currently stored key, '' when none (or not a valid key). */
+    /** Clave almacenada actualmente, '' si no hay (o no es una clave válida). */
     function getKey()
     {
         $output = NULL;

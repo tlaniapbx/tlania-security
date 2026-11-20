@@ -13,11 +13,11 @@
 */
 
 /**
- * Allowlist validators for every value the security modules store in
- * iptables.db or pass to the fwconfig helper. They mirror the checks done by
- * the backend (fwconfig) before a value reaches an nft ruleset, so the GUI
- * rejects early what the backend would refuse. All patterns are anchored and
- * use /D so a trailing newline never passes.
+ * Validadores de lista de permitidos para todo valor que los módulos de seguridad guardan en
+ * iptables.db o pasan al helper fwconfig. Reflejan las comprobaciones que hace
+ * el backend (fwconfig) antes de que un valor llegue a un ruleset de nft, de modo que la GUI
+ * rechace temprano lo que el backend rechazaría. Todos los patrones están anclados y
+ * usan /D para que un salto de línea final nunca pase.
  */
 class paloSantoFirewallInput
 {
@@ -38,7 +38,7 @@ class paloSantoFirewallInput
     static function isState($v)    { return self::inList($v, self::STATES); }
     static function isPortProtocol($v) { return self::inList($v, self::PORT_PROTOCOLS); }
 
-    /** Plain IPv4 address in dotted quad form (no leading zeros, no prefix). */
+    /** Dirección IPv4 simple en formato de cuatro números con puntos (sin ceros a la izquierda, sin prefijo). */
     static function isIPv4($ip)
     {
         return is_string($ip)
@@ -46,7 +46,7 @@ class paloSantoFirewallInput
             && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== FALSE;
     }
 
-    /** Plain IPv6 address (no zone id, no prefix). */
+    /** Dirección IPv6 simple (sin zone id, sin prefijo). */
     static function isIPv6($ip)
     {
         return is_string($ip)
@@ -54,7 +54,7 @@ class paloSantoFirewallInput
             && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE;
     }
 
-    /** Address family of a plain address: 4, 6 or 0 when invalid. */
+    /** Familia de una dirección simple: 4, 6 o 0 si es inválida. */
     static function ipFamily($ip)
     {
         if (self::isIPv4($ip)) return 4;
@@ -62,7 +62,7 @@ class paloSantoFirewallInput
         return 0;
     }
 
-    /** Prefix length valid for the family (0-32 for IPv4, 0-128 for IPv6). */
+    /** Longitud de prefijo válida para la familia (0-32 para IPv4, 0-128 para IPv6). */
     static function isPrefix($prefix, $family)
     {
         $prefix = (string)$prefix;
@@ -72,8 +72,8 @@ class paloSantoFirewallInput
     }
 
     /**
-     * Parse "address" or "address/prefix". Returns
-     * array('ip' => ..., 'prefix' => int|null, 'family' => 4|6) or NULL.
+     * Analiza "dirección" o "dirección/prefijo". Devuelve
+     * array('ip' => ..., 'prefix' => int|null, 'family' => 4|6) o NULL.
      */
     static function parseCidr($s)
     {
@@ -96,8 +96,8 @@ class paloSantoFirewallInput
     }
 
     /**
-     * Network address of ip/prefix (host bits cleared), in canonical text
-     * form. Returns NULL when the input is invalid.
+     * Dirección de red de ip/prefijo (bits de host borrados), en forma de texto
+     * canónica. Devuelve NULL si la entrada es inválida.
      */
     static function networkAddress($ip, $prefix)
     {
@@ -115,8 +115,8 @@ class paloSantoFirewallInput
     }
 
     /**
-     * Canonical "network/prefix" (or the canonical address when no prefix is
-     * given) for a whitelist or rule address. NULL when invalid.
+     * "red/prefijo" canónico (o la dirección canónica cuando no se
+     * indica prefijo) para una dirección de whitelist o de regla. NULL si es inválida.
      */
     static function normalizeCidr($s)
     {
@@ -128,14 +128,14 @@ class paloSantoFirewallInput
         return self::networkAddress($c['ip'], $c['prefix']).'/'.$c['prefix'];
     }
 
-    /** One port number 1-65535. */
+    /** Un número de puerto 1-65535. */
     static function isPort($p)
     {
         $p = (string)$p;
         return preg_match('/^[0-9]{1,5}$/D', $p) && (int)$p >= 1 && (int)$p <= 65535;
     }
 
-    /** Port detail as stored in port.details: "N" or "N:M" with N < M. */
+    /** Detalle de puerto como se guarda en port.details: "N" o "N:M" con N < M. */
     static function isPortSpec($s)
     {
         if (!is_string($s) || !preg_match('/^([0-9]{1,5})(:([0-9]{1,5}))?$/D', $s, $m)) return FALSE;
@@ -147,25 +147,25 @@ class paloSantoFirewallInput
         return TRUE;
     }
 
-    /** Interface name as used by nft iifname/oifname, or the keyword ANY. */
+    /** Nombre de interfaz como lo usa nft iifname/oifname, o la palabra clave ANY. */
     static function isInterface($s)
     {
         return is_string($s) && ($s === 'ANY' || preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $s));
     }
 
-    /** Two-letter ISO 3166 country code, upper case. */
+    /** Código de país ISO 3166 de dos letras, en mayúsculas. */
     static function isCountryCode($s)
     {
         return is_string($s) && preg_match('/^[A-Z]{2}$/D', $s);
     }
 
-    /** Continent code as stored in countries.db (AF, AN, AS, EU, NA, OC, SA). */
+    /** Código de continente como se guarda en countries.db (AF, AN, AS, EU, NA, OC, SA). */
     static function isContinentCode($s)
     {
         return is_string($s) && preg_match('/^[A-Z]{2}$/D', $s);
     }
 
-    /** ICMP type: number 0-255 or a symbolic name such as echo-request. */
+    /** Tipo ICMP: número 0-255 o un nombre simbólico como echo-request. */
     static function isIcmpType($s)
     {
         if (!is_string($s)) return FALSE;
@@ -173,27 +173,27 @@ class paloSantoFirewallInput
         return (bool)preg_match('/^[A-Za-z][A-Za-z0-9-]{0,31}$/D', $s);
     }
 
-    /** ICMP code or IP protocol number: 0-255. */
+    /** Código ICMP o número de protocolo IP: 0-255. */
     static function isByte($s)
     {
         $s = (string)$s;
         return preg_match('/^[0-9]{1,3}$/D', $s) && (int)$s <= 255;
     }
 
-    /** Reference to port.id stored in filter.sport/dport/icmp_type/number_ip, or ANY. */
+    /** Referencia a port.id guardada en filter.sport/dport/icmp_type/number_ip, o ANY. */
     static function isPortRef($s)
     {
         $s = (string)$s;
         return $s === 'ANY' || preg_match('/^[1-9][0-9]{0,8}$/D', $s);
     }
 
-    /** Database row id or rule order. */
+    /** Id de fila de la base de datos u orden de regla. */
     static function isId($s)
     {
         return preg_match('/^[0-9]{1,9}$/D', (string)$s) === 1;
     }
 
-    /** Human readable port name: 1-40 printable characters. */
+    /** Nombre de puerto legible: 1-40 caracteres imprimibles. */
     static function isPortName($s)
     {
         return is_string($s) && preg_match('/^[^\x00-\x1f\x7f<>"\']{1,40}$/uD', $s);

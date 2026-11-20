@@ -38,14 +38,14 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf, $arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir = dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir = (isset($arrConf['templates_dir'])) ? $arrConf['templates_dir'] : 'themes';
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    // Unprotect, set port and remove authorizations must be a POST with the session token
+    // Desproteger, definir puerto y quitar autorizaciones deben ser un POST con el token de sesión
     $csrfError = secCsrfGuard(isset($_POST['unprotect']) || isset($_POST['save']) || isset($_POST['delete']));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("ERROR"));
@@ -142,7 +142,7 @@ function setPortKnockPort(&$smarty, $module_name, $local_templates_dir, &$pDB, $
     $requested_eth_in = getParameter('eth_in');
     if (!is_null($requested_eth_in) && !isset($cbo_eth[$requested_eth_in]))
         $requested_eth_in = NULL;
-    // '' (not NULL) for the form: paloForm trims the value
+    // '' (no NULL) para el formulario: paloForm recorta el valor
     $_POST['eth_in'] = is_null($requested_eth_in) ? '' : $requested_eth_in;
 
     $pk = new paloSantoPortKnockInterfaces($pDB);

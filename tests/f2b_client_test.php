@@ -1,17 +1,17 @@
 <?php
 /*
- * fb_client (root helper, single writer of jail.d/issabel.conf): argv
- * validation, the jail file it writes (temp + rename, other sections kept),
- * fail2ban-client/systemctl argv, and the shipped jail.d/issabel.conf.
+ * fb_client (helper root, único escritor de jail.d/issabel.conf): validación de
+ * argv, el archivo de jails que escribe (temp + rename, otras secciones conservadas),
+ * argv de fail2ban-client/systemctl, y el jail.d/issabel.conf distribuido.
  *
- * Usage: php tests/f2b_client_test.php   (exit status 1 on any FAIL)
+ * Uso: php tests/f2b_client_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
 $FBCLIENT = "$REPO/setup/usr/share/issabel/privileged/fb_client";
 $JAILS = "$REPO/setup/etc/fail2ban/jail.d/issabel.conf";
 
-/* --- shipped jail.d/issabel.conf -------------------------------------- */
+/* jail.d/issabel.conf distribuido */
 $conf = parseF2bConf($JAILS);
 ok(is_array($conf) && count($conf) >= 4, 'jail.d/issabel.conf parses');
 $conf = is_array($conf) ? $conf : array();
@@ -22,8 +22,8 @@ foreach ($conf as $jail => $opts) {
 ok(count($conf) > 0 && count($bad) == 0, 'every jail uses banaction = nftables-issabel'.($bad ? ' ('.implode(',', $bad).')' : ''));
 ok(!preg_match('/iptables/', (string)@file_get_contents($JAILS)), 'no iptables action left in jail.d');
 foreach (array('asterisk', 'asterisk-ami', 'issabel-gui', 'sshd') as $j) ok(isset($conf[$j]), "jail [$j] present");
-// fail2ban's stock [asterisk] jail runs its action twice (-tcp and -udp
-// instances): with nftables-issabel that recorded two attacks.db rows per ban.
+// El jail [asterisk] estándar de fail2ban ejecuta su acción dos veces (-tcp y -udp
+// instancias): con nftables-issabel eso registraba dos filas en attacks.db por bloqueo.
 ok(isset($conf['asterisk']['action']) && $conf['asterisk']['action'] === '%(banaction)s',
     'asterisk jail: a single action instance (action = %(banaction)s), one attacks.db row per ban');
 $multi = array();
@@ -60,8 +60,8 @@ $FIXTURE = "# comment kept\n".
     "[asterisk-ami]\nbanaction = nftables-issabel\nenabled = 1\nfilter = asterisk-ami\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n";
 file_put_contents($jailFile, $FIXTURE);
 
-// setjail on the asterisk group: both asterisk jails change, sshd untouched,
-// findtime appended inside each section, then reload because fail2ban is active
+// setjail sobre el grupo asterisk: cambian ambos jails asterisk, sshd intacto,
+// findtime agregado dentro de cada sección, luego reload porque fail2ban está activo
 list($rc, , $err) = runPhp($script, array('setjail', 'asterisk', '--enabled=0', '--maxretry=7',
     '--bantime=7200', '--findtime=600', '--ignoreip=127.0.0.1, 10.0.0.0/8  2001:DB8::/32,127.0.0.1'));
 $expected = "# comment kept\n".
@@ -75,14 +75,14 @@ ok(count(glob("$jailFile.tmp*")) == 0, 'no temporary file left');
 ok($sb->calls() === array(array('systemctl', 'is-active', '--quiet', 'fail2ban.service'), array('fail2ban-client', 'reload')),
     'then systemctl is-active --quiet fail2ban.service and fail2ban-client reload (argv)');
 
-// second run is stable (findtime replaced, not appended again); permanent bantime
+// la segunda ejecución es estable (findtime reemplazado, no agregado otra vez); bantime permanente
 $sb->reset();
 runPhp($script, array('setjail', 'sshd', '--bantime=-1', '--findtime=900', '--ignoreip='));
 $c = parseF2bConf($jailFile);
 ok($c['sshd']['bantime'] === '-1' && $c['sshd']['findtime'] === '900' && $c['sshd']['ignoreip'] === ''
     && substr_count(file_get_contents($jailFile), 'findtime') == 3, 'setjail sshd: bantime -1, empty ignoreip, findtime added once');
 
-// fail2ban stopped: file written, no reload
+// fail2ban detenido: archivo escrito, sin reload
 $sb->reset();
 $sb->stubExit('systemctl', 3);
 list($rc) = runPhp($script, array('setjail', 'sshd', '--maxretry=3'));
@@ -91,13 +91,13 @@ ok($rc === 0 && $c['sshd']['maxretry'] === '3' && $sb->calls() === array(array('
     'with fail2ban stopped the file changes and no reload runs');
 unlink("$sb->dir/bin/systemctl.rc");
 
-// a group whose jails are absent changes nothing
+// un grupo cuyos jails están ausentes no cambia nada
 $before = file_get_contents($jailFile);
 $sb->reset();
 list($rc) = runPhp($script, array('setjail', 'cyrus', '--maxretry=3'));
 ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'setjail cyrus (no such section) is a no-op');
 
-// hostile or invalid arguments: exit 2, file unchanged, nothing run
+// argumentos hostiles o inválidos: salida 2, archivo sin cambios, no se ejecuta nada
 foreach (array(
     array('setjail', 'asterisk', "--ignoreip=1.2.3.4\n[sshd]\nenabled = 0"),
     array('setjail', 'asterisk', '--ignoreip=1.2.3.4 evil.example.com'),
@@ -131,7 +131,7 @@ foreach (array(
         'rejected: '.str_replace("\n", '\n', implode(' ', $args)));
 }
 
-// status: only valid addresses of "Banned IP list" are printed
+// status: solo se imprimen las direcciones válidas de "Banned IP list"
 $sb->reset();
 $sb->stubOutput('fail2ban-client', "Status for the jail: sshd\n|- Filter\n`- Actions\n   |- Currently banned:\t2\n   `- Banned IP list:\t203.0.113.5 2001:db8::1 bad;ip\n");
 list($rc, $out) = runPhp($script, array('status', 'sshd'));
@@ -139,7 +139,7 @@ ok($rc === 0 && $out === "203.0.113.5 2001:db8::1\n" && $sb->calls() === array(a
     'status sshd prints the banned addresses');
 unlink("$sb->dir/bin/fail2ban-client.out");
 
-// unban, reload, start, stop, isactive argv
+// argv de unban, reload, start, stop, isactive
 $cases = array(
     array(array('unban', 'issabel-gui', '2001:DB8::1'), array(array('fail2ban-client', 'set', 'issabel-gui', 'unbanip', '2001:db8::1'))),
     array(array('reload'), array(array('fail2ban-client', 'reload'))),
@@ -159,7 +159,7 @@ list($rc, $out) = runPhp($script, array('isactive'));
 ok($rc === 1 && $out === "disabled\n", 'isactive prints disabled (exit 1) when it is not');
 unlink("$sb->dir/bin/systemctl.rc");
 
-// migrate: upgrade from the iptables action
+// migrate: actualización desde la acción iptables
 file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel\nmaxretry = 5\nport = 0:65535\n[issabel-gui]\nbanaction = iptables-multiport-issabel\nenabled = 1\nport = 80,443\n[sshd]\nenabled = 1\n");
 $sb->reset();
 list($rc) = runPhp($script, array('migrate'));
@@ -167,8 +167,8 @@ ok($rc === 0 && file_get_contents($jailFile) ===
     "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\naction = %(banaction)s\n[issabel-gui]\nbanaction = nftables-issabel\nenabled = 1\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
     'migrate switches every jail to nftables-issabel, drops port, single action in [asterisk]');
 
-// migrate on an el8 [asterisk] jail with fail2ban's two-line tcp/udp action:
-// both lines replaced by a single action (one attacks.db row per ban)
+// migrate sobre un jail [asterisk] el8 con la acción de dos líneas tcp/udp de fail2ban:
+// ambas líneas reemplazadas por una sola acción (una fila en attacks.db por bloqueo)
 file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel\n".
     "action = %(banaction)s[name=asterisk-tcp, protocol=\"tcp\"]\n         %(banaction)s[name=asterisk-udp, protocol=\"udp\"]\n".
     "maxretry = 5\n[sshd]\nenabled = 1\n");
@@ -182,8 +182,8 @@ $c = parseF2bConf($jailFile);
 ok($rc === 0 && isset($c['asterisk']['action']) && $c['asterisk']['action'] === '%(banaction)s',
     'migrate: [asterisk] without an action line gets action = %(banaction)s');
 
-// setjail on a hand-written multi-line ignoreip: every continuation line is
-// replaced; other multi-line values and the rest of the section are kept
+// setjail sobre un ignoreip multilínea escrito a mano: cada línea de continuación se
+// reemplaza; otros valores multilínea y el resto de la sección se conservan
 file_put_contents($jailFile, "[sshd]\nenabled = 1\nignoreip = 127.0.0.1\n           10.0.0.0/8\n\t192.168.0.0/16\n".
     "logpath = /var/log/secure\n          /var/log/messages\nmaxretry = 5\n\n[asterisk]\nenabled = 1\nignoreip = 127.0.0.1\n");
 $sb->reset();

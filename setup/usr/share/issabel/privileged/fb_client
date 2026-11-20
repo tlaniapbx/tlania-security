@@ -12,28 +12,28 @@
 */
 
 /*
- * fail2ban control for the web interface. Runs as root through issabel-helper;
- * every argument is validated and commands run with argv arrays (no shell).
- * This helper is the only writer of /etc/fail2ban/jail.d/issabel.conf, which
- * stays root-owned 0644.
+ * Control de fail2ban para la interfaz web. Se ejecuta como root mediante issabel-helper;
+ * cada argumento se valida y los comandos se ejecutan con arrays argv (sin shell).
+ * Este helper es el único que escribe /etc/fail2ban/jail.d/issabel.conf, que
+ * permanece con dueño root 0644.
  *
- *  status JAIL               Banned addresses of JAIL, space separated
+ *  status JAIL               Direcciones bloqueadas de JAIL, separadas por espacio
  *  unban JAIL IP             fail2ban-client set JAIL unbanip IP
  *  reload                    fail2ban-client reload
- *  isactive                  "enabled" (exit 0) or "disabled" (exit 1)
- *  start | stop              Enable and start / disable and stop fail2ban
+ *  isactive                  "enabled" (salida 0) o "disabled" (salida 1)
+ *  start | stop              Habilita e inicia / deshabilita y detiene fail2ban
  *  setjail TARGET [--enabled=0|1] [--maxretry=N] [--bantime=SECONDS]
  *          [--findtime=SECONDS] [--ignoreip=LIST]
- *                            Update the jails of TARGET in jail.d/issabel.conf,
- *                            then reload fail2ban when it is running. TARGET is
- *                            a jail group of the web interface (asterisk, sshd,
- *                            postfix, apache, cyrus) or one jail name. LIST is
- *                            IPv4/IPv6 addresses or CIDRs separated by spaces or
- *                            commas (may be empty).
- *  migrate                   Point every jail at the nftables-issabel action,
- *                            drop the obsolete port settings of the iptables
- *                            action, give [asterisk] a single action instance
- *                            and make the file root-owned 0644.
+ *                            Actualiza los jails de TARGET en jail.d/issabel.conf,
+ *                            luego recarga fail2ban cuando está en ejecución. TARGET es
+ *                            un grupo de jails de la interfaz web (asterisk, sshd,
+ *                            postfix, apache, cyrus) o un nombre de jail. LIST son
+ *                            direcciones IPv4/IPv6 o CIDRs separados por espacios o
+ *                            comas (puede estar vacía).
+ *  migrate                   Apunta cada jail a la acción nftables-issabel,
+ *                            elimina los ajustes de puerto obsoletos de la acción
+ *                            iptables, da a [asterisk] una única instancia de acción
+ *                            y deja el archivo con dueño root 0644.
  */
 
 define('FAIL2BAN_CLIENT', '/usr/bin/fail2ban-client');
@@ -41,7 +41,7 @@ define('SYSTEMCTL', '/usr/bin/systemctl');
 define('JAIL_FILE', '/etc/fail2ban/jail.d/issabel.conf');
 define('BANACTION', 'nftables-issabel');
 
-// Jail groups shown by the web interface (fail2ban.db table jails) => jails
+// Grupos de jails que muestra la interfaz web (tabla jails de fail2ban.db) => jails
 $JAIL_GROUPS = array(
     'asterisk'  =>  array('asterisk', 'asterisk-ami'),
     'sshd'      =>  array('sshd'),
@@ -110,7 +110,7 @@ function allJails()
 
 function validJail($s) { return is_string($s) && in_array($s, allJails(), TRUE); }
 
-// Normalized IPv4/IPv6 address, or NULL
+// Dirección IPv4/IPv6 normalizada, o NULL
 function validIp($s)
 {
     if (!is_string($s) || strlen($s) > 45) return NULL;
@@ -120,7 +120,7 @@ function validIp($s)
     return NULL;
 }
 
-// Address or address/prefix, normalized; NULL when invalid
+// Dirección o dirección/prefijo, normalizada; NULL si es inválida
 function validCidr($s)
 {
     $regs = NULL;
@@ -134,7 +134,7 @@ function validCidr($s)
     return "$ip/$len";
 }
 
-// Space separated normalized list, or NULL when any entry is invalid
+// Lista normalizada separada por espacios, o NULL si alguna entrada es inválida
 function validIgnoreIp($s)
 {
     $s = trim($s);
@@ -158,7 +158,7 @@ function validInt($s, $min, $max)
 
 function validBantime($s)
 {
-    if ($s === '-1') return -1;   // permanent
+    if ($s === '-1') return -1;   // permanente
     return validInt($s, 1, 31536000);
 }
 
@@ -237,7 +237,7 @@ function setJail(array $args)
     if (is_null($ini)) return 1;
     $changed = 0;
     foreach ($jails as $jail) {
-        // Only the jails Issabel configures; a group may list jails not present
+        // Solo los jails que configura Issabel; un grupo puede listar jails no presentes
         if (!isset($ini['index'][$jail])) continue;
         foreach ($values as $key => $value) setValue($ini, $jail, $key, $value);
         $changed++;
@@ -255,18 +255,18 @@ function migrate()
         setValue($ini, $jail, 'banaction', BANACTION);
         removeValue($ini, $jail, 'port');
     }
-    // fail2ban's stock [asterisk] jail runs its action twice (-tcp and -udp
-    // instances): two attacks.db rows per ban. Same line as the shipped file.
+    // El jail [asterisk] estándar de fail2ban ejecuta su acción dos veces (instancias -tcp y -udp):
+    // dos filas en attacks.db por bloqueo. Misma línea que el archivo distribuido.
     if (isset($ini['index']['asterisk'])) setValue($ini, 'asterisk', 'action', '%(banaction)s');
     return writeJailFile($ini) ? 0 : 1;
 }
 
-/* Line-preserving parser for the jail file: 'lines' keeps every line,
- * 'index' maps section => array(key => line number), 'cont' section =>
- * array(key => line numbers of its indented continuation lines, as
- * fail2ban's configparser joins them), 'end' is the last line of each
- * section and 'append' the new settings written after it. Keys are case
- * sensitive, as fail2ban reads them. */
+/* Parser que preserva las líneas del archivo de jails: 'lines' conserva cada línea,
+ * 'index' asigna sección => array(clave => número de línea), 'cont' sección =>
+ * array(clave => números de línea de sus líneas de continuación con sangría, como
+ * las une el configparser de fail2ban), 'end' es la última línea de cada
+ * sección y 'append' los ajustes nuevos escritos después de ella. Las claves distinguen
+ * mayúsculas, como las lee fail2ban. */
 function readJailFile()
 {
     $content = @file_get_contents(JAIL_FILE);
@@ -291,11 +291,11 @@ function readJailFile()
             $ini['cont'][$section][$key] = array();
             $ini['end'][$section] = $n;
         } elseif (!is_null($key) && preg_match('/^\s+\S/', $line)) {
-            // Indented line: continuation of the value of $key
+            // Línea con sangría: continuación del valor de $key
             $ini['cont'][$section][$key][] = $n;
             $ini['end'][$section] = $n;
         } elseif (!is_null($section) && preg_match('/^\S/', $line) && !preg_match('/^[#;]/', $line)) {
-            $key = NULL;    // unparsed setting: what follows does not continue $key
+            $key = NULL;    // ajuste sin analizar: lo que sigue no continúa $key
         }
     }
     return $ini;
@@ -306,7 +306,7 @@ function setValue(array &$ini, $section, $key, $value)
     $line = ($value === '') ? "$key =" : "$key = $value";
     if (isset($ini['index'][$section][$key])) {
         $ini['lines'][$ini['index'][$section][$key]] = $line;
-        // The new value is single-line: drop the continuation lines of the old one
+        // El valor nuevo es de una sola línea: se descartan las líneas de continuación del anterior
         foreach ($ini['cont'][$section][$key] as $n) unset($ini['lines'][$n]);
         $ini['cont'][$section][$key] = array();
     } else {
@@ -325,13 +325,13 @@ function removeValue(array &$ini, $section, $key)
     unset($ini['append'][$section][$key]);
 }
 
-// Write the file atomically (temporary file in the same directory + rename), root 0644
+// Escribe el archivo de forma atómica (archivo temporal en el mismo directorio + rename), root 0644
 function writeJailFile(array $ini)
 {
     $after = array();
     foreach ($ini['append'] as $section => $lines) {
         if (count($lines) == 0) continue;
-        // After the last line of the section that is still there (the header stays)
+        // Después de la última línea de la sección que todavía existe (el encabezado se mantiene)
         $n = $ini['end'][$section];
         while (!isset($ini['lines'][$n])) $n--;
         $after[$n] = array_merge(isset($after[$n]) ? $after[$n] : array(), array_values($lines));
@@ -360,7 +360,7 @@ function writeJailFile(array $ini)
     return TRUE;
 }
 
-// Run a command (argv array, no shell); its output goes to our stderr
+// Ejecuta un comando (array argv, sin shell); su salida va a nuestro stderr
 function runCommand(array $cmd)
 {
     $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => STDERR, 2 => STDERR), $pipes);
@@ -371,7 +371,7 @@ function runCommand(array $cmd)
     return proc_close($p);
 }
 
-// Run a command (argv array, no shell) capturing its stdout
+// Ejecuta un comando (array argv, sin shell) capturando su stdout
 function captureCommand(array $cmd, &$sOutput)
 {
     $sOutput = '';

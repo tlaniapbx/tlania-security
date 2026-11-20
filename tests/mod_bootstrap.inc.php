@@ -1,16 +1,16 @@
 <?php
 /*
- * Shared bootstrap for the module tests (tests/mod_*_test.php).
- *  - E_ALL with every notice/deprecation turned into a failure
- *  - framework stubs (_tr, getParameter, paloNetwork) in a scratch dir
- *  - FakePaloDB: the paloDB interface over an in-memory SQLite PDO
- *  - helper runner stub that records the issabel-helper argv
- * Scratch lives in sys_get_temp_dir(), outside the repository.
+ * Bootstrap compartido de las pruebas de módulos (tests/mod_*_test.php).
+ *  - E_ALL con cada notice/deprecation convertido en fallo
+ *  - stubs del framework (_tr, getParameter, paloNetwork) en un directorio temporal
+ *  - FakePaloDB: la interfaz paloDB sobre un PDO SQLite en memoria
+ *  - stub del runner de helper que registra el argv de issabel-helper
+ * Los archivos temporales viven en sys_get_temp_dir(), fuera del repositorio.
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 set_error_handler(function ($no, $str, $file, $line) {
-    if (!(error_reporting() & $no)) return FALSE;   // @-suppressed
+    if (!(error_reporting() & $no)) return FALSE;   // suprimido con @
     throw new ErrorException($str, 0, $no, $file, $line);
 });
 
@@ -32,7 +32,7 @@ function finish()
     exit($failures ? 1 : 0);
 }
 
-// Scratch dir with framework stubs resolvable as "libs/..." through include_path
+// Directorio temporal con stubs del framework resolubles como "libs/..." mediante include_path
 $MOD_TMP = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-modtest-'.getmypid();
 @mkdir("$MOD_TMP/libs", 0700, TRUE);
 file_put_contents("$MOD_TMP/libs/paloSantoNetwork.class.php", <<<'PHP'
@@ -61,7 +61,7 @@ if (!function_exists('getParameter')) {
     }
 }
 
-/** paloDB look-alike over SQLite (same return conventions as paloDB). */
+/** Equivalente de paloDB sobre SQLite (mismas convenciones de retorno que paloDB). */
 class FakePaloDB
 {
     public $conn;
@@ -119,7 +119,7 @@ class FakePaloDB
     }
 }
 
-/** Install a recording helper runner. $answers maps "joined argv" => array(rc, lines). */
+/** Instala un runner de helper que registra. $answers asocia "argv unido" => array(rc, líneas). */
 $HELPER_CALLS = array();
 function stub_helper(array $answers = array())
 {

@@ -22,11 +22,11 @@
   $Id: index.php,v 1.1 2010-12-18 05:12:06 Bruno Macias bmacias@palosanto.com Exp $ */
 function _moduleContent(&$smarty, $module_name)
 {
-    //include issabel framework
+    //incluir el framework de issabel
     include_once "libs/paloSantoGrid.class.php";
     include_once "libs/paloSantoForm.class.php";
 
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/$module_name/libs/paloSantoAccessAudit.class.php";
 
@@ -37,7 +37,7 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -89,8 +89,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     $oGrid  = new paloSantoGrid($smarty);
     $oGrid->setTitle(_tr("Audit"));
     $oGrid->setIcon("modules/$module_name/images/security_audit.png");
-    $oGrid->pagingShow(true); // show paging section.
-    $oGrid->enableExport();   // enable export.
+    $oGrid->pagingShow(true); // mostrar la sección de paginación.
+    $oGrid->enableExport();   // habilitar la exportación.
     $oGrid->setNameFile_Export(_tr("Access audit"));
     $isExport = $oGrid->isExportAction();
 

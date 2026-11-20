@@ -25,13 +25,13 @@
 require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
 
 class paloSantoPortService {
-    var $_DB;       // Reference to the active DB
-    var $errMsg;    // Variable where the errors are stored
+    var $_DB;       // Referencia a la BD activa
+    var $errMsg;    // Variable donde se almacenan los errores
 
     /**
-     * Constructor of the class, receives as a parameter the database, which is stored in the class variable $_DB
+     * Constructor de la clase, recibe como parámetro la base de datos, que se guarda en la variable de clase $_DB
      *  .
-     * @param string    $pDB     object of the class paloDB    
+     * @param string    $pDB     objeto de la clase paloDB    
      */
     function __construct(&$pDB)
     {
@@ -55,10 +55,10 @@ class paloSantoPortService {
     /*HERE YOUR FUNCTIONS*/
 
     /**
-     * Validates a port definition as entered in the GUI. port2 is the
-     * optional end of a TCP/UDP range.
+     * Valida una definición de puerto tal como se ingresa en la GUI. port2 es el
+     * extremo final opcional de un rango TCP/UDP.
      *
-     * @return string   '' when valid, otherwise the error message
+     * @return string   '' cuando es válida, en otro caso el mensaje de error
      */
     function validatePort($name, $protocol, $port1, $port2, $type, $code, $protocol_number)
     {
@@ -94,12 +94,12 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that returns the number of ports (data) in the database
+     * Función que devuelve el número de puertos (datos) en la base de datos
      *  .
-     * @param string    $field_type        string that indicates the filter applying (by name or by protocol)
-     * @param string    $field_pattern     string that has the pattern of the filter
+     * @param string    $field_type        cadena que indica el filtro aplicado (por nombre o por protocolo)
+     * @param string    $field_pattern     cadena que contiene el patrón del filtro
      *
-     * @return integer  0 in case of an error or the number of ports in the database
+     * @return integer  0 en caso de error o el número de puertos en la base de datos
      */
     function ObtainNumPuertos($field_type, $field_pattern)
     {
@@ -127,14 +127,14 @@ class paloSantoPortService {
     }
 
      /**
-     * Function that returns an array with all the ports available in the database
+     * Función que devuelve un array con todos los puertos disponibles en la base de datos
      *
-     * @param integer    $limit             Value to limit the result of the query
-     * @param integer    $offset            Value for the offset of the query
-     * @param string     $field_type        string that indicates the filter applying (by name or by protocol)
-     * @param string     $field_pattern     string that has the pattern of the filter
+     * @param integer    $limit             Valor para limitar el resultado de la consulta
+     * @param integer    $offset            Valor del desplazamiento de la consulta
+     * @param string     $field_type        cadena que indica el filtro aplicado (por nombre o por protocolo)
+     * @param string     $field_pattern     cadena que contiene el patrón del filtro
      *
-     * @return array   empty if an error occurs or the data with the ports
+     * @return array   vacío si ocurre un error o los datos de los puertos
      */
     function ObtainPuertos($limit, $offset, $field_type, $field_pattern)
     {
@@ -163,17 +163,17 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that saves a new port into the database
+     * Función que guarda un puerto nuevo en la base de datos
      *
-     * @param string     $name              Name of the protocol to be saved
-     * @param string     $protocol          Type of protocol to be saved (TCP, UDP, ICMP, IP)
-     * @param string     $port              Number of the port (only for TCP or UDP)
-     * @param string     $type              Type of protocol ICMP (only for ICMP)
-     * @param string     $code              Code of protocol ICMP (only for ICMP)
-     * @param string     $protocol_number   Number of the protocol IP (only for IP)
-     * @param string     $comment           A comment about the port to be saved
+     * @param string     $name              Nombre del protocolo a guardar
+     * @param string     $protocol          Tipo de protocolo a guardar (TCP, UDP, ICMP, IP)
+     * @param string     $port              Número del puerto (solo para TCP o UDP)
+     * @param string     $type              Tipo de protocolo ICMP (solo para ICMP)
+     * @param string     $code              Código del protocolo ICMP (solo para ICMP)
+     * @param string     $protocol_number   Número del protocolo IP (solo para IP)
+     * @param string     $comment           Un comentario sobre el puerto a guardar
      *
-     * @return bool      false if an error occurs or true if the port is correctly saved
+     * @return bool      false si ocurre un error o true si el puerto se guarda correctamente
      */
     function savePuertos($name, $protocol, $port, $type, $code, $protocol_number, $comment)
     {
@@ -199,18 +199,18 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that updates the data of an existing port
+     * Función que actualiza los datos de un puerto existente
      *
-     * @param string     $id                id of the port to be updated
-     * @param string     $name              New name to be set in the port
-     * @param string     $protocol          New protocol to be set in the port
-     * @param string     $port              New number of port to be set in the port (only for TCP or UDP)
-     * @param string     $type              New type of port to be set (only for ICMP)
-     * @param string     $code              New code of port to be set (only for ICMP)
-     * @param string     $protocol_number   New ip protocol number to be set (only for IP)
-     * @param string     $comment           New comment to be set in the port
+     * @param string     $id                id del puerto a actualizar
+     * @param string     $name              Nuevo nombre a asignar al puerto
+     * @param string     $protocol          Nuevo protocolo a asignar al puerto
+     * @param string     $port              Nuevo número de puerto a asignar (solo para TCP o UDP)
+     * @param string     $type              Nuevo tipo de puerto a asignar (solo para ICMP)
+     * @param string     $code              Nuevo código de puerto a asignar (solo para ICMP)
+     * @param string     $protocol_number   Nuevo número de protocolo IP a asignar (solo para IP)
+     * @param string     $comment           Nuevo comentario a asignar
      *
-     * @return bool      false if an error occurs or true if the port is correctly updated
+     * @return bool      false si ocurre un error o true si el puerto se actualiza correctamente
      */
     function updatePuertos($id, $name, $protocol, $port, $type, $code, $protocol_number, $comment, &$desactivated)
     {
@@ -286,16 +286,16 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that indicates if a port is already saved in the database
+     * Función que indica si un puerto ya está guardado en la base de datos
      *
-     * @param string     $protocol          Protocol to be compared
-     * @param string     $port              Port to be compared (only for TCP or UDP)
-     * @param string     $type              Type of port to be compared (only for ICMP)
-     * @param string     $code              Code of port to be compared (only for ICMP)
-     * @param string     $protocol_number   ip protocol number to be compared (only for IP)
-     * @param string     $id_except         id to be compared
+     * @param string     $protocol          Protocolo a comparar
+     * @param string     $port              Puerto a comparar (solo para TCP o UDP)
+     * @param string     $type              Tipo de puerto a comparar (solo para ICMP)
+     * @param string     $code              Código de puerto a comparar (solo para ICMP)
+     * @param string     $protocol_number   Número de protocolo ip a comparar (solo para IP)
+     * @param string     $id_except         id a comparar
      * 
-     * @return bool      false the port does not exist or true if the port is already in the database
+     * @return bool      false si el puerto no existe o true si ya está en la base de datos
      */
     function hasPuerto($protocol, $port, $type, $code, $protocol_number, &$name, $id_except = 0)
     {
@@ -323,11 +323,11 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that searches in the database an existing port
+     * Función que busca en la base de datos un puerto existente
      *
-     * @param string     $id                id of the port to be searched
+     * @param string     $id                id del puerto a buscar
      *
-     * @return mixed     false if an error occurs or an array with all the data of the port
+     * @return mixed     false si ocurre un error o un array con todos los datos del puerto
      */
     function loadPuerto($id)
     {
@@ -344,11 +344,11 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that deletes a port of the database
+     * Función que elimina un puerto de la base de datos
      *
-     * @param string     $id                id of the port to be deleted
+     * @param string     $id                id del puerto a eliminar
      *
-     * @return bool      false if an error occurs or true if the port is correctly deleted
+     * @return bool      false si ocurre un error o true si el puerto se elimina correctamente
      */
     function deletePuerto($id)
     {
@@ -365,9 +365,9 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that searches all the number of ports TCP or UDP in the database
+     * Función que busca todos los números de puerto TCP o UDP en la base de datos
      *
-     * @return array      an empty array if an error occurs or an array with the data of the number of ports TCP or UDP if everything is fine
+     * @return array      un array vacío si ocurre un error o un array con los datos de los números de puerto TCP o UDP si todo va bien
      */
     function getTCPortNumbers()
     {
@@ -392,9 +392,9 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that searches all the types for the protocol ICMP available in the database
+     * Función que busca todos los tipos del protocolo ICMP disponibles en la base de datos
      *
-     * @return array      an empty array if an error occurs or an array with the data of the type of the protocol ICMP if everything is fine
+     * @return array      un array vacío si ocurre un error o un array con los datos del tipo del protocolo ICMP si todo va bien
      */
     function getICMPType()
     {
@@ -408,9 +408,9 @@ class paloSantoPortService {
     }
 
     /**
-     * Function that searches all the IP protocol_numbers available in the database
+     * Función que busca todos los protocol_numbers de IP disponibles en la base de datos
      *
-     * @return array      an empty array if an error occurs or an array with the data of the IP protocol_number if everything is fine
+     * @return array      un array vacío si ocurre un error o un array con los datos del protocol_number de IP si todo va bien
      */
     function getIPProtNumber()
     {

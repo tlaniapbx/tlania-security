@@ -41,14 +41,14 @@ function _moduleContent(&$smarty, $module_name)
     global $arrConfModule;
     $arrConf = array_merge($arrConf, $arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir = dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir = (isset($arrConf['templates_dir'])) ? $arrConf['templates_dir'] : 'themes';
     $local_templates_dir = "$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    // Deleting a user's authorizations and applying port changes must be a POST with the session token
+    // Borrar las autorizaciones de un usuario y aplicar cambios de puertos deben ser un POST con el token de sesión
     $csrfError = secCsrfGuard(isset($_POST['delete']) || isset($_POST['apply']));
     if (!is_null($csrfError)) {
         $smarty->assign("mb_title", _tr("ERROR"));
@@ -186,7 +186,7 @@ function addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $
         	}
         }
         // Ingresar la autorización de los puertos nuevos (on a failed deletion
-        // the form is shown again with the error, like a failed insertion)
+        // el formulario se muestra de nuevo con el error, como una inserción fallida)
         if ($bExito) foreach ($listaNuevosPuertos as $id_port) {
         	if (in_array($id_port, $listaIdPuertos) && !isset($portauths[$id_port])) {
         		$id_nueva_auth = $pk->insertAuthorization($id_user, $id_port);

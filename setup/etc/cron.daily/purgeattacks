@@ -1,6 +1,6 @@
 #!/bin/bash
-# Purge fail2ban attack records older than one day. attacks.db belongs to
-# asterisk, so the purge runs as asterisk (root never writes that file).
+# Elimina los registros de ataques de fail2ban con más de un día. attacks.db pertenece a
+# asterisk, por lo que la limpieza se ejecuta como asterisk (root nunca escribe ese archivo).
 DB=/var/www/db/attacks.db
 [ -f "$DB" ] || exit 0
 exec /usr/bin/setsid -w /usr/sbin/runuser -u asterisk -- /usr/bin/sqlite3 "$DB" "DELETE FROM attacks WHERE datetime < date('now','-1 days')"

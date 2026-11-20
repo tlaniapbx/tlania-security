@@ -1,16 +1,16 @@
 <?php
 /*
- * CSRF protection of the sec_* modules: every state-changing action must be
- * a POST that carries the session token (sec_csrf field or X-CSRF-Token
- * header). For each action a request without the token, with a wrong token,
- * or as a GET (even with the right token) is refused with HTTP 403 and
- * reaches no backend call that changes state; the same request with the
- * valid token reaches the backend. Read-only actions keep working without a
- * token. Each request runs the real module code in its own process
- * (tests/mod_csrf_runner.inc.php) with the backend replaced by recording
- * null objects. Let's Encrypt (installcert.php) is a standalone endpoint
- * checked the same way.
- * Run: php tests/mod_csrf_test.php   (exit 1 on any failure)
+ * Protección CSRF de los módulos sec_*: toda acción que cambia estado debe ser
+ * un POST que lleve el token de sesión (campo sec_csrf o encabezado X-CSRF-Token).
+ * Para cada acción, una solicitud sin token, con un token incorrecto,
+ * o como GET (incluso con el token correcto) se rechaza con HTTP 403 y
+ * no llega a ninguna llamada backend que cambie estado; la misma solicitud con el
+ * token válido llega al backend. Las acciones de solo lectura siguen funcionando sin
+ * token. Cada solicitud ejecuta el código real del módulo en su propio proceso
+ * (tests/mod_csrf_runner.inc.php) con el backend reemplazado por objetos
+ * nulos que registran. Let's Encrypt (installcert.php) es un endpoint independiente
+ * comprobado de la misma forma.
+ * Ejecutar: php tests/mod_csrf_test.php   (salida 1 ante cualquier fallo)
  */
 $ROOT = dirname(__DIR__);
 $failures = 0;
@@ -45,9 +45,9 @@ function hit(array $r, array $markers)
 }
 
 /*
- * Actions: label => array(module, request, markers[, returns])
- *  request: get/post parameters (method POST unless the action is GET-only)
- *  markers: backend calls that only the state-changing handler makes
+ * Acciones: etiqueta => array(module, request, markers[, returns])
+ *  request: parámetros get/post (método POST salvo que la acción sea solo GET)
+ *  markers: llamadas backend que solo hace el handler que cambia estado
  */
 $ACTIONS = array(
     // ---- sec_rules (AJAX, rawmode)
@@ -82,7 +82,7 @@ $ACTIONS = array(
     'sec_fb_admin jail save' => array('sec_fb_admin', array('post' => array('save' => 'Save', 'mode' => 'edit', 'idtemp' => '2',
         'maxretry' => '5', 'bantime' => '10', 'ignoreip' => '127.0.0.1', 'enabled' => 'on')),
         array('IssabelF2BService::updateJail'), array('IssabelF2BService::normalizeIgnoreIp' => '127.0.0.1')),
-    // ---- sec_fb_banned (unban runs issabel-helper directly: the handler's message proves it ran)
+    // ---- sec_fb_banned (unban ejecuta issabel-helper directamente: el mensaje del handler prueba que se ejecutó)
     'sec_fb_banned unban' => array('sec_fb_banned', array('post' => array('delete' => 'Unban', '1' => 'on')), array('@mb_message:Unbanned correctly')),
     // ---- sec_ports
     'sec_ports save' => array('sec_ports', array('post' => array('save' => 'Save', 'mode' => 'new', 'name' => 'GUITESTp',
@@ -151,7 +151,7 @@ foreach ($ACTIONS as $label => $a) {
     $base = array('module' => $module, 'get' => isset($req['get']) ? $req['get'] : array(),
         'post' => isset($req['post']) ? $req['post'] : array(), 'returns' => (object)$returns);
 
-    // the valid request reaches the backend (proves the markers are right)
+    // la solicitud válida llega al backend (prueba que los markers son correctos)
     $r = run_case($base + array('method' => 'POST', 'token' => 'valid'));
     $ok = !is_null(marker_hit($r, $markers)) && $r['code'] != 403;
     check($ok, "$label: POST with the session token proceeds".($ok || is_null($r['fatal']) ? '' : " (fatal: {$r['fatal']})"));
@@ -171,14 +171,14 @@ foreach ($ACTIONS as $label => $a) {
         if ($how['method'] == 'GET') { $c['get'] = array_merge($c['get'], $c['post']); $c['post'] = array(); }
         $r = run_case($c);
         $m = marker_hit($r, $markers);
-        // Port knocking reads its state-changing fields from $_POST only: a GET is not an action there
+        // Port knocking lee sus campos que cambian estado solo desde $_POST: un GET no es una acción ahí
         $need403 = !($how['method'] == 'GET' && strpos($module, 'sec_portknock_') === 0);
         check((!$need403 || $r['code'] == 403) && is_null($m), "$label: $what is refused".($need403 ? ' with 403' : '').
             " and changes nothing".($r['code'] == 403 || !$need403 ? '' : " (HTTP {$r['code']})").(is_null($m) ? '' : " (reached $m)"));
     }
 }
 
-// ------------------------------------------------ refusal answers the module's normal error
+// el rechazo responde el error normal del módulo
 $r = run_case(array('module' => 'sec_rules', 'method' => 'POST', 'token' => 'none',
     'post' => array('menu' => 'sec_rules', 'rawmode' => 'yes', 'activatefirewall' => '1'), 'get' => array(), 'returns' => (object)array()));
 $j = json_decode($r['out'], TRUE);
@@ -194,7 +194,7 @@ check(isset($r['assigns']['mb_message']) && strpos($r['assigns']['mb_message'], 
     && in_array('paloSantoGrid::fetchGrid', $r['calls'], TRUE),
     'form module refusal shows the error in mb_message over its normal list');
 
-// ------------------------------------------------ read-only actions need no token
+// las acciones de solo lectura no necesitan token
 $READONLY = array(
     'sec_rules getRules'       => array('sec_rules', array('menu' => 'sec_rules', 'rawmode' => 'yes', 'action' => 'getRules'), 'paloSantoRules::ObtainRules'),
     'sec_rules isexecute'      => array('sec_rules', array('menu' => 'sec_rules', 'rawmode' => 'yes', 'action' => 'isexecute'), 'paloSantoRules::isExecutedInSystem'),
@@ -209,7 +209,7 @@ foreach ($READONLY as $label => $a) {
     check($r['code'] != 403 && in_array($a[2], $r['calls'], TRUE), "$label: read-only GET without token still works");
 }
 
-// ------------------------------------------------ pages carry the token for the browser
+// las páginas llevan el token para el navegador
 $r = run_case(array('module' => 'sec_ports', 'method' => 'GET', 'token' => 'none', 'get' => array(), 'post' => array(),
     'returns' => (object)array('paloSantoGrid::fetchGrid' => "<form class='x' method=\"POST\" action='?menu=sec_ports'><input name='a'></form>")));
 check(strpos($r['out'], "method=\"POST\" action='?menu=sec_ports'><input type='hidden' name='sec_csrf' value='".str_repeat('ab', 32)."' />") !== FALSE,
@@ -217,7 +217,7 @@ check(strpos($r['out'], "method=\"POST\" action='?menu=sec_ports'><input type='h
 check(strpos($r['out'], 'var sec_csrf = "'.str_repeat('ab', 32).'"') !== FALSE && strpos($r['out'], "setRequestHeader('X-CSRF-Token'") !== FALSE,
     'module page publishes the token and adds it to its AJAX requests');
 
-// ------------------------------------------------ JS/templates send state changes as POST
+// JS/plantillas envían los cambios de estado como POST
 $js = file_get_contents("$ROOT/modules/sec_rules/themes/default/js/javascript.js");
 check(!preg_match('/action=(Activate|Desactivate)/', $js) && substr_count($js, "type : 'POST',\n            data : { menu: 'sec_rules', action: '") == 2,
     'sec_rules JS enables/disables rules with POST');
@@ -225,7 +225,7 @@ $tpl = file_get_contents("$ROOT/modules/sec_geoip_map/themes/default/map.tpl");
 check(!preg_match('/\$\.get\([^)]*(block|unblock|noneblock)=/', $tpl) && preg_match_all('/\$\.post\( "index\.php", \{ menu: "sec_geoip_map", rawmode: "yes", (noneblock|unblock|block): iso2 \}/', $tpl) == 3,
     'sec_geoip_map blocks/unblocks/delists countries with POST');
 
-// ------------------------------------------------ Let's Encrypt endpoint (standalone script)
+// endpoint de Let's Encrypt (script independiente)
 $LE = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-le-'.getmypid();
 @mkdir($LE, 0700, TRUE);
 $TOKEN = str_repeat('cd', 32);
@@ -260,7 +260,7 @@ function le_case(array $c)
     return $out;
 }
 foreach (array('renew' => array('renew' => '1'), 'new certificate' => array('domain' => 'pbx.example.com', 'email' => 'a@example.com')) as $what => $post) {
-    // Without certbot installed the endpoint answers LE_NO_CERTBOT once past the guard
+    // Sin certbot instalado, el endpoint responde LE_NO_CERTBOT una vez superada la guarda
     $ok = le_case(array('method' => 'POST', 'post' => $post + array('sec_csrf' => $TOKEN)));
     check(strpos($ok, 'security token') === FALSE && strpos($ok, 'POST request') === FALSE && $ok !== '',
         "letsencrypt $what: POST with the session token proceeds");

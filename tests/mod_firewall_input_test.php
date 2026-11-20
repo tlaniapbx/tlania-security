@@ -1,10 +1,10 @@
 <?php
 /*
- * Firewall input validation used by sec_rules / sec_ports / sec_whitelist /
- * sec_geoip_map: accept/reject tables for the shared validators, rule
- * validation (paloSantoRules::validateRule) and port validation
+ * Validación de entrada del firewall usada por sec_rules / sec_ports / sec_whitelist /
+ * sec_geoip_map: tablas de aceptar/rechazar para los validadores compartidos, validación
+ * de reglas (paloSantoRules::validateRule) y validación de puertos
  * (paloSantoPortService::validatePort).
- * Run: php tests/mod_firewall_input_test.php   (exit 1 on any failure)
+ * Ejecutar: php tests/mod_firewall_input_test.php   (salida 1 ante cualquier fallo)
  */
 require __DIR__.'/mod_bootstrap.inc.php';
 
@@ -154,15 +154,15 @@ $v = base_rule(array('ip_source' => '', 'mask_source' => ''));
 $pRules->validateRule($v);
 check($v['ip_source'] === '0.0.0.0' && $v['mask_source'] === '0', 'validateRule maps empty address to any');
 
-// saveRule stores the IPv6 rule exactly, through prepared statements
+// saveRule guarda la regla IPv6 exactamente, mediante sentencias preparadas
 $v = base_rule(array('ip_source' => '2001:db8::5', 'mask_source' => '64'));
 check($pRules->validateRule($v) === '' && $pRules->saveRule($v) == TRUE, 'saveRule stores a validated IPv6 rule');
 $row = $db->getFirstRowQuery("SELECT * FROM filter ORDER BY id DESC LIMIT 1", TRUE);
 check($row['ip_source'] === '2001:db8::/64' && $row['ip_destiny'] === '0.0.0.0/0' && $row['dport'] === '1' && $row['target'] === 'ACCEPT', 'stored IPv6 row has canonical source and any destination');
 
-// A new rule goes before the final catch-all REJECT/DROP of its own chain, not
-// after it: appended at the end (upstream behaviour) an ACCEPT rule never matched
-// until the user reordered it (found on a real server).
+// Una regla nueva va antes del REJECT/DROP final catch-all de su propia cadena, no
+// después: agregada al final (comportamiento upstream) una regla ACCEPT nunca coincidía
+// hasta que el usuario la reordenaba (detectado en un servidor real).
 $db2 = rules_db();
 $p2 = new paloSantoRules($db2);
 $p2->updateStructure();
@@ -182,8 +182,8 @@ $p2->validateRule($v); $p2->saveRule($v);
 $last = $db2->getFirstRowQuery("SELECT traffic, rule_order FROM filter ORDER BY rule_order DESC LIMIT 1", TRUE);
 check($last['traffic'] === 'OUTPUT' && (int)$last['rule_order'] === 5, 'a chain without a catch-all still appends at the end', json_encode($last));
 
-// A REJECT limited to one interface is not the chain's catch-all: rules added
-// after it must stay after it (review finding)
+// Un REJECT limitado a una interfaz no es el catch-all de la cadena: las reglas agregadas
+// después de él deben quedar después (hallazgo de la revisión)
 $db3 = rules_db(); $p3 = new paloSantoRules($db3); $p3->updateStructure();
 $db3->exec("INSERT INTO filter(traffic,eth_in,eth_out,ip_source,ip_destiny,protocol,target,rule_order,activated,state) VALUES
     ('INPUT','eth1','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',1,1,''), ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',2,1,'')");
@@ -192,7 +192,7 @@ $o3 = $db3->fetchTable("SELECT eth_in, protocol, rule_order FROM filter ORDER BY
 check(array_column($o3, 'eth_in') === array('eth1', 'ANY', 'ANY') && $o3[1]['protocol'] === 'TCP',
     'interface-scoped REJECT is not taken as the catch-all', json_encode($o3));
 
-// resort() no longer touches an undefined file handle (fatal on PHP 8)
+// resort() ya no toca un manejador de archivo no definido (fatal en PHP 8)
 $threw = FALSE;
 try { $pRules->resort(array(array('newPosition' => 0, 'oldPosition' => 0))); } catch (Throwable $e) { $threw = $e->getMessage(); }
 check($threw === FALSE, 'resort runs without errors'.($threw ? ": $threw" : ''));

@@ -32,7 +32,7 @@ require_once "libs/paloSantoNetwork.class.php";
 
 function _moduleContent(&$smarty, $module_name)
 {
-    //include module files
+    //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/$module_name/libs/paloSantoRules.class.php";
 
@@ -44,7 +44,7 @@ function _moduleContent(&$smarty, $module_name)
 
     $arrConf = array_merge($arrConf,$arrConfModule);
 
-    //folder path for custom templates
+    //ruta de las plantillas personalizadas
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
@@ -55,7 +55,7 @@ function _moduleContent(&$smarty, $module_name)
     //actions
     $accion = getAction();
 
-    // Every action that changes rules or the firewall must be a POST with the session token
+    // Toda acción que cambia reglas o el firewall debe ser un POST con el token de sesión
     $csrfError = secCsrfGuard(rulesActionChangesState($accion, (string)getParameter('action')));
     if (!is_null($csrfError)) {
         header('Content-Type: application/json; charset=utf-8');
@@ -100,12 +100,12 @@ function _moduleContent(&$smarty, $module_name)
     return $content;
 }
 
-/* Does the request ($accion from getAction(), raw "action" parameter) change state? */
+/* ¿La solicitud ($accion de getAction(), parámetro "action" sin procesar) cambia el estado? */
 function rulesActionChangesState($accion, $rawAction)
 {
     if (in_array($accion, array('save', 'sort', 'deleterules', 'activatefirewall', 'desactivatefirewall'), TRUE))
         return TRUE;
-    // Rule enable/disable is handled by the report view
+    // La activación/desactivación de reglas la gestiona la vista del reporte
     return $accion == 'report' && in_array($rawAction, array('Activate', 'Desactivate'), TRUE);
 }
 
@@ -236,7 +236,7 @@ function createFieldForm($pDB,$arrValues = array())
     $hideNic=array();
     foreach($arrInterfacetmp as $dev=>$name) {
         if(preg_match("/\./",$dev)) {
-            // if vlan, hide parent/real nic
+            // si es vlan, ocultar la nic padre/real
             $parts = preg_split("/\./",$dev);
             $hideNic[] = $parts[0];
         } else if(preg_match("/^dummy/",$dev)) {

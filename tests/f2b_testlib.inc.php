@@ -1,13 +1,13 @@
 <?php
 /*
- * Shared helpers of the fail2ban (f2b_*) and portknock (pk_*) tests.
+ * Helpers compartidos de las pruebas de fail2ban (f2b_*) y portknock (pk_*).
  *
- * The root helpers call absolute paths (/usr/sbin/nft, /usr/bin/fail2ban-client,
- * /var/www/db/...). A Sandbox copies a helper into a scratch directory with
- * those paths replaced by stubs that record their argv (and stdin), so the
- * tests need no root, network, nft kernel access or docker.
+ * Los helpers root llaman a rutas absolutas (/usr/sbin/nft, /usr/bin/fail2ban-client,
+ * /var/www/db/...). Un Sandbox copia un helper en un directorio temporal con
+ * esas rutas reemplazadas por stubs que registran su argv (y stdin), de modo que las
+ * pruebas no necesitan root, red, acceso al kernel nft ni docker.
  *
- * TEST_REPO=<dir> runs the tests against another checkout (RED on the base).
+ * TEST_REPO=<dir> ejecuta las pruebas contra otro checkout (RED sobre la base).
  */
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
@@ -60,9 +60,9 @@ class Sandbox
         touch($this->log);
     }
 
-    /* Stub binary: records "name\0arg1\0arg2...\n" (and its stdin, see
-     * stdinOf()), prints <name>.out, exits with <name>.rc. With
-     * $passthrough it then runs the arguments after "--" (runuser). */
+    /* Binario stub: registra "name\0arg1\0arg2...\n" (y su stdin, ver
+     * stdinOf()), imprime <name>.out, sale con <name>.rc. Con
+     * $passthrough ejecuta luego los argumentos posteriores a "--" (runuser). */
     function stub($name, $passthrough = FALSE)
     {
         $path = "$this->dir/bin/$name";
@@ -83,21 +83,21 @@ class Sandbox
 
     function stubOutput($name, $out) { file_put_contents("$this->dir/bin/$name.out", $out); }
     function stubExit($name, $rc) { file_put_contents("$this->dir/bin/$name.rc", "$rc"); }
-    // stdin of the call number $i of calls() (0-based)
+    // stdin de la llamada número $i de calls() (desde 0)
     function stdinOf($i)
     {
         $f = "$this->dir/stdin.".($i + 1);
         return is_file($f) ? file_get_contents($f) : NULL;
     }
 
-    // Copy a helper replacing quoted literal paths ('...' => '...')
+    // Copia un helper reemplazando rutas literales entre comillas ('...' => '...')
     function helper($src, array $replace)
     {
         if (!is_file($src)) return NULL;
         $code = file_get_contents($src);
         foreach ($replace as $from => $to) {
-            // Never run a helper that would call the real command (e.g. an old
-            // version using the path inside a shell string)
+            // Nunca ejecutar un helper que llamaría al comando real (p. ej. una versión
+            // antigua que usa la ruta dentro de una cadena de shell)
             if (strpos($code, "'$from'") === FALSE && strpos($code, $from) !== FALSE) {
                 echo "INFO: ".basename($src)." uses $from in a form the test cannot stub; not run\n";
                 return NULL;
@@ -110,7 +110,7 @@ class Sandbox
         return $dst;
     }
 
-    // Recorded calls: list of argv arrays (argv[0] = stub name)
+    // Llamadas registradas: lista de arrays argv (argv[0] = nombre del stub)
     function calls()
     {
         $calls = array();
@@ -125,7 +125,7 @@ class Sandbox
     }
 }
 
-// Run php <script> args...; returns array(exit status, stdout, stderr)
+// Ejecuta php <script> args...; devuelve array(estado de salida, stdout, stderr)
 function runPhp($script, array $args, $stdin = NULL)
 {
     if (is_null($script)) return array(255, '', 'missing script');
@@ -139,8 +139,8 @@ function runPhp($script, array $args, $stdin = NULL)
     return array(proc_close($p), $out, $err);
 }
 
-/* Minimal fail2ban (Python configparser) reader: [section], "key = value",
- * '#'/';' comment lines, indented continuation lines joined with "\n". */
+/* Lector mínimo de fail2ban (configparser de Python): [section], "key = value",
+ * líneas de comentario '#'/';', líneas de continuación con sangría unidas con "\n". */
 function parseF2bConf($file)
 {
     if (!is_file($file)) return FALSE;

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Daily Let's Encrypt renewal: "certbot renew" (a no-op until the certificate
-# is due) and refresh of /etc/asterisk/keys/asterisk.pem, through the root
-# helper (argv only). asterisk.pem and Asterisk are only touched when the
+# Renovación diaria de Let's Encrypt: "certbot renew" (no hace nada hasta que el certificado
+# vence) y actualización de /etc/asterisk/keys/asterisk.pem, mediante el helper
+# root (solo argv). asterisk.pem y Asterisk solo se tocan cuando
 # certificate changed.
 [ -f /etc/letsencrypt/values ] || exit 0
 [ -x /usr/bin/certbot ] || exit 0

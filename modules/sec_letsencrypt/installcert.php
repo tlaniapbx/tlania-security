@@ -12,11 +12,11 @@
 */
 
 /*
- * AJAX endpoint of the Let's Encrypt module (administrators only):
- *  POST renew=1                         renew the certificate
- *  POST domain, email[, staging]        request a new certificate
- * Both require the session CSRF token (X-CSRF-Token header or sec_csrf field).
- * Answers JSON {domain, email, result}; "0" when a field is empty.
+ * Endpoint AJAX del módulo Let's Encrypt (solo administradores):
+ *   POST renew=1                         renueva el certificado
+ *   POST domain, email[, staging]        solicita un certificado nuevo
+ * Ambos requieren el token CSRF de sesión (encabezado X-CSRF-Token o campo sec_csrf).
+ * Responde JSON {domain, email, result}; "0" cuando un campo está vacío.
  */
 include("/var/www/html/libs/misc.lib.php");
 include("/var/www/html/configs/default.conf.php");
@@ -41,14 +41,14 @@ if (!$pACL->isUserAdministratorGroup($issabel_user)) {
 
 header('Content-Type: application/json');
 
-// Renew and new certificate both change the system: POST with the session token
+// Renovar y solicitar un certificado nuevo cambian el sistema: POST con el token de sesión
 $csrfError = secCsrfGuard(TRUE);
 if (!is_null($csrfError)) {
     echo json_encode(array('domain' => '', 'email' => '', 'result' => htmlspecialchars($csrfError, ENT_QUOTES, 'UTF-8')));
     exit;
 }
 
-// certbot is only Recommends: answer cleanly when it is missing
+// certbot es solo Recommends: responder limpiamente cuando falta
 if (!le_certbot_installed()) {
     echo json_encode(array('domain' => '', 'email' => '', 'result' => htmlspecialchars(LE_NO_CERTBOT, ENT_QUOTES, 'UTF-8')));
     exit;
@@ -61,7 +61,7 @@ if (isset($_POST['renew'])) {
     exit;
 }
 
-// Install a new certificate
+// Instala un certificado nuevo
 $domainIn = (isset($_POST['domain']) && is_string($_POST['domain'])) ? trim($_POST['domain']) : '';
 $emailIn  = (isset($_POST['email']) && is_string($_POST['email'])) ? trim($_POST['email']) : '';
 if ($domainIn === '' || $emailIn === '') {
@@ -80,7 +80,7 @@ if (is_null($domain) || is_null($email)) {
 }
 $staging = le_staging_requested($_POST);
 
-// certbot needs a ServerName in ssl.conf
+// certbot necesita un ServerName en ssl.conf
 le_run(array(LE_HELPER, 'ssl_certbot',
     le_has_server_name('/etc/httpd/conf.d/ssl.conf') ? 'editservername' : 'insertservername', $domain));
 
@@ -92,7 +92,7 @@ if ($ret != 0) {
 
 le_run(array(LE_HELPER, 'ssl_certbot', 'writevars', $email, $domain));
 
-// The certificate is for $domain: make it the host name of the system.
+// El certificado es para $domain: convertirlo en el nombre de host del sistema.
 $pNet = new paloNetwork();
 $arrNetwork = $pNet->obtener_configuracion_red();
 if (is_array($arrNetwork)) {

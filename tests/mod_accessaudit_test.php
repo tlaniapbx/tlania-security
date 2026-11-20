@@ -1,14 +1,14 @@
 <?php
 /*
- * sec_accessaudit without the reports package: the class loads, reports a
- * clear message and the page never reaches a fatal "class not found".
- * With a parser present, log lines are parsed and the search highlight is
+ * sec_accessaudit sin el paquete reports: la clase se carga, informa un
+ * mensaje claro y la página nunca llega a un fatal "class not found".
+ * Con un parser presente, las líneas de log se analizan y el resaltado de búsqueda se
  * HTML-escaped.
- * Run: php tests/mod_accessaudit_test.php   (exit 1 on any failure)
+ * Ejecutar: php tests/mod_accessaudit_test.php   (salida 1 ante cualquier fallo)
  */
 require __DIR__.'/mod_bootstrap.inc.php';
 
-// No modules/asterisk_log in this tree: LogParser_Full is missing
+// No hay modules/asterisk_log en este árbol: falta LogParser_Full
 $threw = FALSE;
 try {
     require_once 'modules/sec_accessaudit/libs/paloSantoAccessAudit.class.php';
@@ -21,8 +21,8 @@ check(isset($a) && $a->errMsg === 'The audit log viewer needs the Asterisk log m
 check(isset($a) && $a->ObtainNumAccessLogs('2026-01-01') === array(0) && $a->ObtainAccessLogs(100, 0, '2026-01-01') === array(),
     'queries degrade to empty results');
 
-// With a parser: a fake LogParser_Full fed from an array of lines
-if (TRUE) {   // conditional: declared only after the missing-parser checks
+// Con un parser: un LogParser_Full falso alimentado desde un array de líneas
+if (TRUE) {   // condicional: se declara solo tras las comprobaciones de parser ausente
 class LogParser_Full
 {
     public $lines; public $i = 0;

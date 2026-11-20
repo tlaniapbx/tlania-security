@@ -23,7 +23,7 @@
   $Id: paloSantoAccessAudit.class.php, Thu 20 May 2021 03:45:02 PM EDT, nicolas@issabel.com
 */
 
-// LogParser_Full ships with the Asterisk log module of issabel-reports
+// LogParser_Full viene con el módulo de log de Asterisk de issabel-reports
 define('ISSABEL_ACCESSAUDIT_PARSER', 'modules/asterisk_log/libs/LogParser_Full.class.php');
 if (!class_exists('LogParser_Full', FALSE) && stream_resolve_include_path(ISSABEL_ACCESSAUDIT_PARSER) !== FALSE)
     include_once ISSABEL_ACCESSAUDIT_PARSER;

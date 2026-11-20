@@ -1,10 +1,10 @@
 <?php
 /*
- * sec_whitelist, sec_geoip_map and sec_geoip_key: the PHP 8 constructor, the
- * IPv4/IPv6/CIDR validation, the exact issabel-helper argv and the rule that
- * the helper is never called for invalid input. Output filtering of the map
- * data (country lists, fail2ban JSON, attacks) is checked too.
- * Run: php tests/mod_whitelist_geoip_test.php   (exit 1 on any failure)
+ * sec_whitelist, sec_geoip_map y sec_geoip_key: el constructor de PHP 8, la
+ * validación IPv4/IPv6/CIDR, el argv exacto de issabel-helper y la regla de que
+ * el helper nunca se llama con entrada inválida. También se comprueba el filtrado de salida
+ * de los datos del mapa (listas de países, JSON de fail2ban, ataques).
+ * Ejecutar: php tests/mod_whitelist_geoip_test.php   (salida 1 ante cualquier fallo)
  */
 require __DIR__.'/mod_bootstrap.inc.php';
 
@@ -45,7 +45,7 @@ check($wl->deletewhitelist('2001:db8::/64') === TRUE, 'deletewhitelist succeeds'
 check($HELPER_CALLS === array(array('/usr/bin/issabel-helper', 'fwconfig', '--remove_wl=2001:db8::/64')),
     'deletewhitelist calls fwconfig --remove_wl as argv');
 
-// legacy junk row: removed from the DB, never passed to the helper
+// fila basura heredada: eliminada de la BD, nunca pasada al helper
 $db->genQuery('INSERT INTO whitelist (ip_address, note) VALUES (?, ?)', array('1.2.3.4 -j DROP', ''));
 stub_helper();
 $wl->deletewhitelist('1.2.3.4 -j DROP');

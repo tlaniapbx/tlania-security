@@ -52,10 +52,10 @@ class paloSantoAdvancedSecuritySettings{
     
     function changeIssabelPBXPassword($ipbx_password, $arrConf)
     {
-      // No transaction: ALTER USER commits implicitly in MariaDB (a PDO
-      // commit()/rollBack() afterwards throws). When a step fails, the
-      // earlier ones are undone with the values read before starting, so
-      // MariaDB and the configuration files never disagree.
+      // Sin transacción: ALTER USER confirma implícitamente en MariaDB (un
+      // commit()/rollBack() de PDO posterior lanza una excepción). Cuando un paso falla, los
+      // anteriores se deshacen con los valores leídos antes de empezar, de modo que
+      // MariaDB y los archivos de configuración nunca queden en desacuerdo.
       $row = $this->_DB->getFirstRowQuery("SELECT password_sha1 FROM ampusers WHERE username = 'admin'", TRUE);
       $oldHash = (is_array($row) && isset($row['password_sha1'])) ? (string)$row['password_sha1'] : NULL;
       $oldDbPassword = $this->currentDatabasePassword();
@@ -78,7 +78,7 @@ class paloSantoAdvancedSecuritySettings{
       return $result;
     }
 
-    /* Password of asteriskuser in the issabelPBX configuration, or NULL. */
+    /* Contraseña de asteriskuser en la configuración de issabelPBX, o NULL. */
     private function currentDatabasePassword()
     {
         $sFile = isset($this->arrConf['ipbx_conf']) ? $this->arrConf['ipbx_conf'] : '/etc/issabelpbx.conf';
@@ -109,7 +109,7 @@ class paloSantoAdvancedSecuritySettings{
     
    private function createAsteriskUser($ipbx_password)
    {
-        // The password travels as a bound parameter, never inside the SQL.
+        // La contraseña viaja como parámetro enlazado, nunca dentro del SQL.
         $query = "ALTER USER 'asteriskuser'@'localhost' IDENTIFIED BY ?";
 
         $result=$this->_DB->genQuery($query, array($ipbx_password));
@@ -120,8 +120,8 @@ class paloSantoAdvancedSecuritySettings{
    }
     
    private function updateConfFiles($ipbx_password,$arrConf){
-        // The password goes to the helper on stdin, not on its command line
-        // (visible to every local user in the process list).
+        // La contraseña llega al helper por stdin, no por su línea de comandos
+        // (visible para todos los usuarios locales en la lista de procesos).
         list($retval, $output) = static::runHelper(
             array('/usr/bin/issabel-helper', 'setadminpwd', '--stdin'), $ipbx_password."\n");
         $arrResult = array(
@@ -150,8 +150,8 @@ class paloSantoAdvancedSecuritySettings{
    }
 
     /**
-     * Anonymous SIP is a chan_sip setting (allowguest): it does not apply on
-     * Asterisk 21+ (PJSIP only), where chan_sip.so is not installed.
+     * Anonymous SIP es un ajuste de chan_sip (allowguest): no aplica en
+     * Asterisk 21+ (solo PJSIP), donde chan_sip.so no está instalado.
      */
     static function isAnonymousSIPApplicable()
     {
@@ -185,13 +185,13 @@ class paloSantoAdvancedSecuritySettings{
     }
 
     /**
-     * Run a program with an argv array (no shell); $stdin is written to its
-     * standard input. Returns array(exit code, output lines incl. stderr).
+     * Ejecuta un programa con un array argv (sin shell); $stdin se escribe en su
+     * entrada estándar. Devuelve array(código de salida, líneas de salida incl. stderr).
      */
     static function runHelper(array $argv, $stdin = '')
     {
         $pipes = NULL;
-        $proc = @proc_open($argv, array(   // missing program: FALSE, exit 127
+        $proc = @proc_open($argv, array(   // programa inexistente: FALSE, salida 127
             0 => array('pipe', 'r'),
             1 => array('pipe', 'w'),
             2 => array('pipe', 'w'),

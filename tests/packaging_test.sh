@@ -1,7 +1,7 @@
 #!/bin/bash
-# Static packaging checks for issabel-security on EL10 (AlmaLinux 10, dnf,
-# systemd, nftables). Usage: bash tests/packaging_test.sh   (exits 1 on any FAIL)
-# SEC_TEST_ROOT=/path/to/tree runs the same checks against another tree.
+# Comprobaciones estáticas de empaquetado de issabel-security en EL10 (AlmaLinux 10, dnf,
+# systemd, nftables). Uso: bash tests/packaging_test.sh   (sale con 1 ante cualquier FAIL)
+# SEC_TEST_ROOT=/path/to/tree ejecuta las mismas comprobaciones contra otro árbol.
 set -u
 
 REPO=${SEC_TEST_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
@@ -11,12 +11,12 @@ PRIV=$REPO/setup/usr/share/issabel/privileged
 fails=0
 pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
-# check "description" command...: PASS when the command succeeds
+# check "description" command...: PASS cuando el comando tiene éxito
 check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
-# refute "description" command...: PASS when the command fails (pattern absent)
+# refute "description" command...: PASS cuando el comando falla (patrón ausente)
 refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
 
-# Spec without %changelog (history may mention removed things).
+# Spec sin %changelog (el historial puede mencionar cosas eliminadas).
 BODY=$(mktemp)
 trap 'rm -f "$BODY"' EXIT
 sed '/^%changelog/,$d' "$SPEC" > "$BODY"
@@ -33,7 +33,7 @@ for pkg in nftables fail2ban-server fail2ban-sendmail issabel-reports util-linux
 done
 check "spec: Requires issabel-framework >= 5.0.0-11" grep -Eq "${REQ}issabel-framework >= 5\.0\.0-11" "$BODY"
 check "spec: Requires issabel-pbx >= 5.0.0-6" grep -Eq "${REQ}issabel-pbx >= 5\.0\.0-6" "$BODY"
-# certbot: uninstallable on AlmaLinux 10.2 today (EPEL pyOpenSSL needs cryptography >= 49)
+# certbot: no instalable hoy en AlmaLinux 10.2 (pyOpenSSL de EPEL necesita cryptography >= 49)
 for pkg in issabel-portknock php-pecl-geoip certbot python3-certbot-apache; do
     refute "spec: $pkg is not a hard Requires" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
     check "spec: $pkg is Recommends" grep -Eq "^Recommends:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
@@ -67,10 +67,10 @@ check "spec: changelog entry 5.0.0-4" grep -Eq '^\* .* - 5\.0\.0-4$' "$SPEC"
 check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
 check "spec: Requires(post) findutils (jail.d audit)" grep -Eq '^Requires\(post\):[[:space:]]*findutils$' "$BODY"
 
-# el8 made jail.d group-writable by asterisk: %post quarantines every jail.d
-# entry that is not root-owned or is group/other-writable (issabel.conf is
-# fixed above it). Run the scriptlet block on a scratch directory: as a
-# non-root user every file here counts as "not root-owned".
+# el8 hizo jail.d escribible por el grupo asterisk: %post pone en cuarentena cada entrada de jail.d
+# que no sea de root o sea escribible por grupo/otros (issabel.conf está
+# fijado arriba). Ejecutar el bloque del scriptlet en un directorio temporal: como
+# usuario no root, todo archivo de aquí cuenta como "no propiedad de root".
 AUDIT=$(sed -n '/^# BEGIN jail.d audit/,/^# END jail.d audit/p' <<<"$POST")
 check "spec: %post has the jail.d audit block" test -n "$AUDIT"
 JD=$(mktemp -d)
@@ -107,7 +107,7 @@ check "%files: privileged helpers root 0755" grep -Eq '^%attr\(0755, root, root\
 check "%install: units installed from setup/usr/lib/systemd/system" grep -q 'setup/usr/lib/systemd/system/\*' "$BODY"
 check "%install: libexec installed" grep -q 'setup/usr/libexec/\*' "$BODY"
 
-# --- setup scripts and helpers ---
+# --- scripts de configuración y helpers ---
 for f in checkFields compareVersion updateDatabase reloadIssabelconf; do
     check "setup/$f removed (installer.php does it)" test ! -e "$REPO/setup/$f"
 done
@@ -129,8 +129,8 @@ check "renewssl: uses the ssl_certbot helper" grep -q '/usr/share/issabel/privil
 echo
 if [ $fails -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
 
-# Every .lang file compiles: a parse error in one is a fatal error for every
-# page of its module in that language (PHP 8 throws ParseError from include)
+# Todo archivo .lang compila: un error de sintaxis en uno es un fatal para cada
+# página de su módulo en ese idioma (PHP 8 lanza ParseError desde include)
 for f in $(find "$REPO/modules" -name '*.lang'); do
     check "lang compiles: ${f#$REPO/}" php -l "$f"
 done

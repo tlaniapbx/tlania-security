@@ -25,7 +25,7 @@ func main() {
 	var password string
 	var servicios string
 
-	// Parse command-line arguments
+	// Analiza los argumentos de la línea de comandos
 	flag.StringVar(&serverIP, "serverIP", "servidor.issabel", "Server IP address")
 	flag.IntVar(&serverPort, "serverPort", 12343, "Server port")
 	flag.StringVar(&user, "user", "admin", "User")
@@ -84,8 +84,8 @@ func GetAESEncrypted(plaintext string, mkey string) (string, error) {
   key := fmt.Sprintf("%x", key1)
   iv := fmt.Sprintf("%x", iv1)
 
-	// PKCS7 always adds padding (a full block when the length is a multiple
-	// of 16), as openssl_decrypt on the server expects
+	// PKCS7 siempre agrega relleno (un bloque completo cuando la longitud es múltiplo
+	// de 16), como espera openssl_decrypt en el servidor
 	plainTextBlock := padPKCS7([]byte(plaintext), aes.BlockSize)
 	block, err := aes.NewCipher([]byte(key))
 
@@ -116,13 +116,13 @@ func GetMD5Hash(text string) string {
 
 func generateKeyAndIV(text string) ([]byte, []byte, error) {
 
-    // Hash the text to generate pseudorandom bytes
+    // Aplica un hash al texto para generar bytes pseudoaleatorios
     hashed := sha256.Sum256([]byte(text))
 
-    // Take the first 32 bytes for the key
+    // Toma los primeros 32 bytes para la clave
     key := hashed[:aes.BlockSize]
 
-    // Take 16 bytes for the IV
+    // Toma 16 bytes para el IV
     iv := hashed[aes.BlockSize:aes.BlockSize+8]
 
     return key, iv, nil
