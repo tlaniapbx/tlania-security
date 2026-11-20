@@ -245,66 +245,66 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-17
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-17
 - Portuguese (br) sec_advanced_settings br.lang had a PHP syntax error: every page of the
   module failed in that language on PHP 8.
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-16
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-16
 - Firewall: SUBMISSION (TCP 587) port and ACCEPT rule before the catch-all, for
   the authenticated mail submission of issabel-email (fail2ban postfix-sasl
   already watches it).
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-15
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-15
 - Port knocking users: a failed deletion shows the form with the error (the
   page was blank).
 - Let's Encrypt help: one domain, as the form accepts.
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-14
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-14
 - Advanced settings: when a step of the database password change fails, the
   earlier steps are undone (MariaDB and the configuration files no longer
   end up with different passwords).
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-13
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-13
 - Firewall upgrades add the SIP-TCP 5060 and SIP-TLS 5061 ports and their
   ACCEPT rules (only new installations had them).
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-12
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-12
 - issabel-portknock-validate/-cleanup (root) no longer open acl.db or
   iptables.db, which asterisk owns: the queries run in a child as asterisk.
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-11
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-11
 - Firewall: a REJECT/DROP limited to one interface is not the catch-all.
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-10
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-10
 - Firewall: a new rule is placed before the final catch-all REJECT/DROP of
   its chain (appended after it, it never matched until reordered).
 
-* Thu Nov 19 2026 Issabel modernization <noreply@localhost> - 5.0.0-9
+* Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-9
 - issabel-f2b-nft runs PHP with the CLI opcache off: confined in fail2ban_t
   under SELinux, the opcache shared memory was denied, PHP died and no
   fail2ban ban ever reached nftables.
 
-* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-8
+* Wed Nov 18 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-8
 - Weak keys: the secret UPDATE compares the device id as text; with a PJSIP
   trunk in the sip table MariaDB (strict mode) refused it ("Truncated
   incorrect DECIMAL value: 'pjsip-1'").
 
-* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-7
+* Wed Nov 18 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-7
 - issabel-portknock-validate refuses a user whose md5_password is empty or
   not 32 hex characters (exit 5, as an unknown user): the framework keeps
   the MD5 only for portknock users, and an empty value would have made
   sha256('') the AES key.
 
-* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-6
+* Wed Nov 18 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-6
 - jQuery 3: sec_rules toastr binds with .on() instead of .hover()/.click()
   (no jquery-migrate warning).
 
-* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-5
+* Wed Nov 18 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-5
 - jQuery 3: jquery.ibutton replaced by an on/off switch; sec_rules Chosen
   and DataTables patched for jQuery 3; module JS ported to jQuery 3.
 - Requires issabel-framework >= 5.0.0-11 (jQuery 3.7.1, jQuery UI 1.14.2).
 
-* Wed Nov 18 2026 Issabel modernization <noreply@localhost> - 5.0.0-4
+* Wed Nov 18 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-4
 - fail2ban: jails banning the same address share its nftables element
   per jail (action passes <name>; root-only /run/issabel-f2b-nft): an
   unban from one jail keeps the others' bans and the element lasts as
@@ -319,7 +319,7 @@ systemctl daemon-reload >/dev/null 2>&1 || :
   never by root inside the asterisk-owned /etc/asterisk/keys.
 - Requires php-process; Requires(post) findutils.
 
-* Sun Nov 15 2026 Issabel modernization <noreply@localhost> - 5.0.0-3
+* Sun Nov 15 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-3
 - Firewall: the whitelist and fail2ban sets come before the conntrack
   accept in the input chain, so a ban also cuts established flows;
   DHCPv6 replies (fe80::/10 udp 547 -> 546) accepted; ::/0 means any IPv6
@@ -333,7 +333,7 @@ systemctl daemon-reload >/dev/null 2>&1 || :
   in the asterisk jail; DB password change without a transaction around
   ALTER USER; English "Wrong Mask".
 
-* Sun Nov 15 2026 Issabel modernization <noreply@localhost> - 5.0.0-2
+* Sun Nov 15 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-2
 - EL10 packaging: Requires nftables instead of iptables, iptables-services
   and ipset-service; issabel-framework >= 5.0.0-6, issabel-pbx >= 5.0.0-6,
   issabel-system >= 5.0.0-7, issabel-reports, util-linux, php-cli, php-pdo,
