@@ -3,7 +3,7 @@
 Summary: Tlania Security
 Name: tlania-security
 Version: 5.0.0
-Release: 18
+Release: 19
 License: GPL-2.0-only AND GPL-3.0-or-later
 Group:   Applications/System
 Source0: tlania-%{modname}-%{version}.tar.gz
@@ -38,7 +38,7 @@ Requires: tlania-system >= 5.0.0-7
 Requires: tlania-reports
 
 # Firewall: conjunto de reglas nftables nativo (tabla inet tlania) cargado por fwconfig
-# e tlania-firewall.service; iptables-services, ipset-service y
+# y tlania-firewall.service; iptables-services, ipset-service y
 # xtables-addons (xt_geoip) no existen en EL10.
 Requires: nftables
 # fail2ban (EPEL) con la acción nftables-tlania
@@ -75,6 +75,9 @@ Recommends: tlania-portknock
 Recommends: certbot
 Recommends: python3-certbot-apache
 
+# D5: reemplaza al paquete issabel-security en la actualización
+Obsoletes: issabel-security < %{version}-%{release}
+Provides: issabel-security = %{version}-%{release}
 Obsoletes: elastix-security
 Obsoletes: issabel-geoip_key
 Provides: issabel-geoip_key
@@ -161,7 +164,7 @@ if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.
 fi
 
 # la configuración de fail2ban es de root: el paquete el8 hacía jail.d escribible por grupo
-# por asterisk e tlania.conf propiedad de asterisk (una vía de ejecución de comandos como root).
+# por asterisk y tlania.conf propiedad de asterisk (una vía de ejecución de comandos como root).
 # El banaction viene de jail.d/tlania.conf, no de un bloque en jail.local.
 chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/tlania.conf 2>/dev/null || :
 chmod 0755 /etc/fail2ban/jail.d 2>/dev/null || :
@@ -245,6 +248,9 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-19
+- Renamed from issabel-security; part of Tlania 1.0.
+
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-18
 - GeoIP map: the browser no longer asks ipwhois.app for the location of the
   server; fwconfig --homecountry looks the public addresses of the local

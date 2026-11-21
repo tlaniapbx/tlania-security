@@ -61,7 +61,13 @@ check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POS
 check "spec: enables tlania-firewall.service" grep -q 'systemctl enable tlania-firewall.service' <<<"$POST"
 refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
 PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
-check "spec: Release 18" grep -Eq '^Release:[[:space:]]*18$' "$SPEC"
+check "spec: Release 19" grep -Eq '^Release:[[:space:]]*19$' "$SPEC"
+check "spec: changelog entry 5.0.0-19 (rename)" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-19$' "$SPEC"
+check "spec: rename entry text" grep -Fqx -- '- Renamed from issabel-security; part of Tlania 1.0.' "$SPEC"
+# D5: el paquete reemplaza a issabel-security en la actualización
+check "spec: Obsoletes issabel-security < %{version}-%{release}" grep -Eqx 'Obsoletes:[[:space:]]*issabel-security < %\{version\}-%\{release\}' "$BODY"
+check "spec: Provides issabel-security = %{version}-%{release}" grep -Eqx 'Provides:[[:space:]]*issabel-security = %\{version\}-%\{release\}' "$BODY"
+check "spec: keeps Obsoletes elastix-security" grep -Eqx 'Obsoletes:[[:space:]]*elastix-security' "$BODY"
 check "spec: changelog entry 5.0.0-7" grep -Eq '^\* .* - 5\.0\.0-7$' "$SPEC"
 check "spec: changelog entry 5.0.0-4" grep -Eq '^\* .* - 5\.0\.0-4$' "$SPEC"
 check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
