@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 18
+Release: 18.1
 License: GPL-2.0-only AND GPL-3.0-or-later
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -210,6 +210,9 @@ if [ $1 -eq 2 ]; then #upgrade
 fi
 
 %preun
+# Tlania bridge (T7.2): skip the uninstall actions while tlania-migrate-from-issabel --prepare
+# marks the move to the tlania-* package that obsoletes this one (it keeps this state)
+[ -e /var/lib/tlania/migrating ] && exit 0
 if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
   systemctl --no-reload disable --now issabel-portknock.service >/dev/null 2>&1 || :
   systemctl --no-reload disable issabel-firewall.service >/dev/null 2>&1 || :
@@ -245,6 +248,12 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-18.1
+- Bridge release before the move to Tlania 0.1.0 alpha: while
+  /var/lib/tlania/migrating exists (tlania-migrate-from-issabel --prepare)
+  %%preun keeps issabel-firewall/issabel-portknock enabled, the inet issabel nftables table and the security menus
+  when the tlania-* package obsoletes this one. A plain erase still cleans up.
+
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-18
 - GeoIP map: the browser no longer asks ipwhois.app for the location of the
   server; fwconfig --homecountry looks the public addresses of the local
