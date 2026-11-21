@@ -24,10 +24,10 @@
 global $arrLangModule;
 $arrLangModule=array(
 "Advanced Security Settings"                       => "Conf. Avanzada",
-"Enable direct access (Non-embedded) to IssabelPBX"   => "Habilitar acceso directo (No embebido) a IssabelPBX",
+"Enable direct access (Non-embedded) to TlaniaPBX"   => "Habilitar acceso directo (No embebido) a TlaniaPBX",
 "Change Password"                                  => "Cambiar Contraseña",
 "Enable access"                                    => "Habilitar accesos",
-"Database and Web Administration IssabelPBX Password" => "Contraseña Base de Datos y Administración Web IssabelPBX",
+"Database and Web Administration TlaniaPBX Password" => "Contraseña Base de Datos y Administración Web TlaniaPBX",
 "Password Confirmation"                            => "Confirmación de la Contraseña",
 "Password and confirmation do not match!"          => "Contraseña y confirmación no coinciden!",
 "The following fields are required"                => "Los siguientes campos son requeridos",
@@ -35,18 +35,18 @@ $arrLangModule=array(
 "Information"                                      => "Información",
 "Password has been updated."                       => "La contraseña ha sido actualizada.",
 "Password has not been updated."                   => "La contraseña no ha sido actualizada.",
-"Access direct to IssabelPBX has been enabled."       => "El acceso directo a IssabelPBX ha sido habilitado.",
-"Access direct to IssabelPBX has not been enabled."   => "El acceso directo a IssabelPBX no ha sido habilitado.",
-"Access direct to IssabelPBX has been disabled."      => "El acceso directo a IssabelPBX ha sido deshabilitado.",
-"Access direct to IssabelPBX has not been disabled."  => "El acceso directo a IssabelPBX no ha sido deshabilitado.",
+"Access direct to TlaniaPBX has been enabled."       => "El acceso directo a TlaniaPBX ha sido habilitado.",
+"Access direct to TlaniaPBX has not been enabled."   => "El acceso directo a TlaniaPBX no ha sido habilitado.",
+"Access direct to TlaniaPBX has been disabled."      => "El acceso directo a TlaniaPBX ha sido deshabilitado.",
+"Access direct to TlaniaPBX has not been disabled."  => "El acceso directo a TlaniaPBX no ha sido deshabilitado.",
 " But the following files have been modified: "    => " Pero los siguientes archivos han sido modificados: ",
 "Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>." => 
 "La contraseña solamente puede contener caracteres alfanuméricos, espacios en blanco o los siguientes símbolos: .&-@=_!<>.",
 "Advice"                                           => "Aviso",
 "Unauthorized"                                     => "No Autorizado",
 "You are not authorized to access this page."      => "Usted no está autorizado para acceder a esta página.",
-"Enable direct access (Non-embedded) to IssabelPBX in \"Security >> Advanced Security Settings\" menu." 
-						   => "Habilite el acceso directo (No embebido) a IssabelPBX en el menú \"Seguridad >> Configuraciones de Seguridad Avanzada\".",
+"Enable direct access (Non-embedded) to TlaniaPBX in \"Security >> Advanced Security Settings\" menu." 
+						   => "Habilite el acceso directo (No embebido) a TlaniaPBX en el menú \"Seguridad >> Configuraciones de Seguridad Avanzada\".",
 'Enable anonymous SIP calls' => 'Activar llamadas SIP anónimas',
 'Anonymous SIP calls are now enabled.' => 'Las llamadas SIP anónimas han sido activadas',
 'Anonymous SIP calls are now disabled.' => 'Las llamadas SIP anónimas han sido desactivadas',

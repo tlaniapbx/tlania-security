@@ -1,7 +1,7 @@
 <?php
 /*
  * sec_whitelist, sec_geoip_map y sec_geoip_key: el constructor de PHP 8, la
- * validación IPv4/IPv6/CIDR, el argv exacto de issabel-helper y la regla de que
+ * validación IPv4/IPv6/CIDR, el argv exacto de tlania-helper y la regla de que
  * el helper nunca se llama con entrada inválida. También se comprueba el filtrado de salida
  * de los datos del mapa (listas de países, JSON de fail2ban, ataques).
  * Ejecutar: php tests/mod_whitelist_geoip_test.php   (salida 1 ante cualquier fallo)
@@ -9,12 +9,12 @@
 require __DIR__.'/mod_bootstrap.inc.php';
 
 require_once 'modules/sec_ports/libs/paloSantoSecurityHelper.class.php';
-require_once 'modules/sec_whitelist/libs/Issabelwhitelist.class.php';
+require_once 'modules/sec_whitelist/libs/Tlaniawhitelist.class.php';
 
 // ------------------------------------------------------------ whitelist
 $db = new FakePaloDB();
-$wl = new Issabelwhitelist($db);
-check($wl->_DB === $db, 'Issabelwhitelist constructor runs on PHP 8 (keeps the DB)');
+$wl = new Tlaniawhitelist($db);
+check($wl->_DB === $db, 'Tlaniawhitelist constructor runs on PHP 8 (keeps the DB)');
 $threw = FALSE;
 try { $wl->checkTable(); } catch (Throwable $e) { $threw = $e->getMessage(); }
 check($threw === FALSE, 'checkTable creates the whitelist table'.($threw ? ": $threw" : ''));
@@ -27,14 +27,14 @@ foreach ($reject as $ip) check($wl->validateIpOrMask($ip) !== '', 'whitelist rej
 
 stub_helper();
 check($wl->savewhitelist('2001:DB8::1:5/64', 'office v6') === TRUE, 'savewhitelist IPv6 CIDR succeeds');
-check($HELPER_CALLS === array(array('/usr/bin/issabel-helper', 'fwconfig', '--add_wl=2001:db8::/64')),
+check($HELPER_CALLS === array(array('/usr/bin/tlania-helper', 'fwconfig', '--add_wl=2001:db8::/64')),
     'savewhitelist calls fwconfig --add_wl with the normalized network as one argv element');
 $row = $db->getFirstRowQuery('SELECT * FROM whitelist', TRUE);
 check($row['ip_address'] === '2001:db8::/64' && $row['note'] === 'office v6', 'savewhitelist stores the normalized network');
 
 stub_helper();
 check($wl->savewhitelist('10.0.0.1;reboot', 'x') !== TRUE, 'savewhitelist refuses an invalid address');
-check(count($HELPER_CALLS) == 0, 'invalid address never reaches issabel-helper');
+check(count($HELPER_CALLS) == 0, 'invalid address never reaches tlania-helper');
 check($db->getFirstRowQuery('SELECT COUNT(*) FROM whitelist')[0] == 1, 'invalid address is not stored');
 
 stub_helper(array('fwconfig --add_wl=10.1.1.1' => array(1, array('fail'))));
@@ -42,7 +42,7 @@ check($wl->savewhitelist('10.1.1.1', '') === FALSE, 'savewhitelist reports a hel
 
 stub_helper();
 check($wl->deletewhitelist('2001:db8::/64') === TRUE, 'deletewhitelist succeeds');
-check($HELPER_CALLS === array(array('/usr/bin/issabel-helper', 'fwconfig', '--remove_wl=2001:db8::/64')),
+check($HELPER_CALLS === array(array('/usr/bin/tlania-helper', 'fwconfig', '--remove_wl=2001:db8::/64')),
     'deletewhitelist calls fwconfig --remove_wl as argv');
 
 // fila basura heredada: eliminada de la BD, nunca pasada al helper
@@ -54,8 +54,8 @@ check($db->getFirstRowQuery('SELECT COUNT(*) FROM whitelist WHERE ip_address = ?
     'deletewhitelist removes the invalid stored row');
 
 // ------------------------------------------------------------ geoip map
-require_once 'modules/sec_geoip_map/libs/issabelGeoIPMap.class.php';
-$M = 'issabelGeoIPMap';
+require_once 'modules/sec_geoip_map/libs/tlaniaGeoIPMap.class.php';
+$M = 'tlaniaGeoIPMap';
 
 $acts = array(
     'block'     => '--block_country=CN',
@@ -65,7 +65,7 @@ $acts = array(
 foreach ($acts as $action => $opt) {
     stub_helper();
     $r = $M::countryAction($action, 'CN');
-    check($r[0] === TRUE && $HELPER_CALLS === array(array('/usr/bin/issabel-helper', 'fwconfig', $opt)),
+    check($r[0] === TRUE && $HELPER_CALLS === array(array('/usr/bin/tlania-helper', 'fwconfig', $opt)),
         "geoip $action builds argv fwconfig $opt");
 }
 foreach (array('cn', 'CHN', "CN\n", "CN'; DROP TABLE filter;--", '', 'C1') as $bad) {
@@ -106,11 +106,11 @@ check(strpos($json, '<') === FALSE && strpos($json, '>') === FALSE && strpos($js
 check(json_decode($json, TRUE)['k'] === '</script><script>alert(1)</script>', 'jsonForScript round-trips the value');
 
 // ------------------------------------------------------------ geoip key
-require_once 'modules/sec_geoip_key/libs/issabelGeoIP_KEY.class.php';
-$K = new issabelGeoIP_KEY();
+require_once 'modules/sec_geoip_key/libs/tlaniaGeoIP_KEY.class.php';
+$K = new tlaniaGeoIP_KEY();
 foreach (array('abcDEF0123456789', 'AbCdEf_0123456789abcdefghij_mmk') as $k) {
     stub_helper();
-    check($K->saveKey($k) === TRUE && $HELPER_CALLS === array(array('/usr/bin/issabel-helper', 'manage_geoip_key', 'save', $k)),
+    check($K->saveKey($k) === TRUE && $HELPER_CALLS === array(array('/usr/bin/tlania-helper', 'manage_geoip_key', 'save', $k)),
         'geoip key '.json_encode($k).' is saved through argv');
 }
 foreach (array('', 'abc', 'key with space', 'abc;reboot', '$(id)abcdef', "abcdef\n", str_repeat('a', 65), 'abc`id`def') as $k) {

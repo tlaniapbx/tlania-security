@@ -1,14 +1,14 @@
 <?php
 /*
- * Pruebas de los helpers root de issabel-security a cargo del trabajo de
+ * Pruebas de los helpers root de tlania-security a cargo del trabajo de
  * empaquetado / certificados (no necesitan root, red ni Asterisk):
- *   setup/usr/share/issabel/privileged/ssl_certbot
- *   setup/usr/share/issabel/privileged/manage_geoip_key
- *   setup/usr/share/issabel/privileged/anonymoussip
- *   setup/usr/share/issabel/privileged/setadminpwd
+ *   setup/usr/share/tlania/privileged/ssl_certbot
+ *   setup/usr/share/tlania/privileged/manage_geoip_key
+ *   setup/usr/share/tlania/privileged/anonymoussip
+ *   setup/usr/share/tlania/privileged/setadminpwd
  *
  * Cada helper se ejecuta en un proceso PHP hijo mediante un pequeño runner que establece
- * $GLOBALS['ISSABEL_PRIV_PATHS'] (archivos bajo un directorio raíz falso, programas
+ * $GLOBALS['TLANIA_PRIV_PATHS'] (archivos bajo un directorio raíz falso, programas
  * simulados) y llama a la función main del helper. Los programas simulados registran su
  * argv y stdin (JSON, una llamada por línea) y responden desde un mapa de fixtures.
  *
@@ -19,7 +19,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
 $ROOT = getenv('SEC_TEST_ROOT') ? rtrim(getenv('SEC_TEST_ROOT'), '/') : dirname(__DIR__);
-$PRIV = "$ROOT/setup/usr/share/issabel/privileged";
+$PRIV = "$ROOT/setup/usr/share/tlania/privileged";
 $failures = 0;
 $passes = 0;
 
@@ -42,7 +42,7 @@ function rrmdir($d)
 }
 
 // ---------------------------------------------------------------- scratch
-$tmp = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-helpers-test-'.getmypid();
+$tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-helpers-test-'.getmypid();
 rrmdir($tmp);
 mkdir($tmp, 0700, TRUE);
 $bin = "$tmp/bin";
@@ -90,7 +90,7 @@ set_error_handler(function ($no, $str, $file, $line) {
     return FALSE;
 });
 $spec = json_decode(getenv('RUN_SPEC'), TRUE);
-$GLOBALS['ISSABEL_PRIV_PATHS'] = $spec['paths'];
+$GLOBALS['TLANIA_PRIV_PATHS'] = $spec['paths'];
 $argv = $spec['argv'];
 $_SERVER['argv'] = $argv;
 $argc = count($argv);
@@ -392,7 +392,7 @@ echo "--- anonymoussip\n";
 $ar = "$tmp/anonroot";
 mkdir("$ar/modules", 0755, TRUE);
 $AS = array('chan_sip' => array("$ar/modules/chan_sip.so"), 'sip_general' => "$ar/sip_general_additional.conf",
-    'issabel_conf' => "$ar/issabel.conf", 'asterisk' => "$ar/no-asterisk", 'mysql_dsn' => 'sqlite::memory:');
+    'tlania_conf' => "$ar/tlania.conf", 'asterisk' => "$ar/no-asterisk", 'mysql_dsn' => 'sqlite::memory:');
 $as = function (array $argv) use ($AS) { return run_helper('anonymoussip', 'as_main', $argv, $AS); };
 list($rc, $out) = $as(array('--enable'));
 check($rc == 2 && strpos($out, 'not applicable') !== FALSE && !file_exists("$ar/sip_general_additional.conf"),
@@ -422,7 +422,7 @@ $pr = "$tmp/pwdroot";
 mkdir("$pr/etc/asterisk", 0755, TRUE);
 file_put_contents("$pr/etc/amportal.conf", "AMPDBUSER=asteriskuser\nAMPDBPASS=oldpass\nAMPDBHOST=localhost\n");
 chmod("$pr/etc/amportal.conf", 0640);
-file_put_contents("$pr/etc/issabelpbx.conf", "<?php\n\$amp_conf['AMPDBUSER'] = 'asteriskuser';\n\$amp_conf['AMPDBPASS'] = 'oldpass';\n");
+file_put_contents("$pr/etc/tlaniapbx.conf", "<?php\n\$amp_conf['AMPDBUSER'] = 'asteriskuser';\n\$amp_conf['AMPDBPASS'] = 'oldpass';\n");
 file_put_contents("$pr/etc/asterisk/res_odbc_additional.conf", "[asterisk]\nusername=>asteriskuser\npassword=>oldpass\n\n[asteriskcdrdb]\npassword=>oldpass\n");
 $SP = array('etc' => "$pr/etc", 'asterisk_etc' => "$pr/etc/asterisk");
 $sp = function (array $argv, $stdin = '') use ($SP) { return run_helper('setadminpwd', 'sp_main', $argv, $SP, $stdin); };
@@ -432,7 +432,7 @@ check(file_get_contents("$pr/etc/amportal.conf") === "AMPDBUSER=asteriskuser\nAM
 check((fileperms("$pr/etc/amportal.conf") & 0777) == 0640, 'amportal.conf: mode preserved');
 check(file_get_contents("$pr/etc/asterisk/res_odbc_additional.conf") === "[asterisk]\nusername=>asteriskuser\npassword=>new Pass_1!\n\n[asteriskcdrdb]\npassword=>new Pass_1!\n",
     'res_odbc_additional.conf: every password=> replaced');
-check(strpos(file_get_contents("$pr/etc/issabelpbx.conf"), "\$amp_conf['AMPDBPASS'] = 'new Pass_1!';") !== FALSE, 'issabelpbx.conf: AMPDBPASS replaced');
+check(strpos(file_get_contents("$pr/etc/tlaniapbx.conf"), "\$amp_conf['AMPDBPASS'] = 'new Pass_1!';") !== FALSE, 'tlaniapbx.conf: AMPDBPASS replaced');
 check(strpos($out, 'CHANGED amportal.conf') !== FALSE && strpos($out, 'cdr_mysql') === FALSE && strpos($out, 'cbmysql') === FALSE,
     'missing cbmysql.conf/cdr_mysql.conf skipped');
 $snap = file_get_contents("$pr/etc/amportal.conf");

@@ -38,6 +38,6 @@ $arrLangModule=array(
 "Message"=>"Message",
 "Type"=>"Type",
 "Source"=>"Source",
-"The audit log viewer needs the Asterisk log module (issabel-reports package), which is not installed" => "The audit log viewer needs the Asterisk log module (issabel-reports package), which is not installed",
+"The audit log viewer needs the Asterisk log module (tlania-reports package), which is not installed" => "The audit log viewer needs the Asterisk log module (tlania-reports package), which is not installed",
 );
 ?>

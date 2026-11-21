@@ -26,7 +26,7 @@ func main() {
 	var servicios string
 
 	// Analiza los argumentos de la línea de comandos
-	flag.StringVar(&serverIP, "serverIP", "servidor.issabel", "Server IP address")
+	flag.StringVar(&serverIP, "serverIP", "servidor.tlania", "Server IP address")
 	flag.IntVar(&serverPort, "serverPort", 12343, "Server port")
 	flag.StringVar(&user, "user", "admin", "User")
 	flag.StringVar(&password, "password", "password", "Password")

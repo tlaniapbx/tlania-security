@@ -25,7 +25,7 @@
 
 /*
  * Helper privilegiado: llamadas anónimas de chan_sip (allowguest en
- * sip_general_additional.conf y la tabla sipsettings de issabelPBX).
+ * sip_general_additional.conf y la tabla sipsettings de tlaniaPBX).
  *
  *  --enable        establece allowguest=yes
  *  --disable       establece allowguest=no
@@ -33,7 +33,7 @@
  *  --status        imprime "enabled", "disabled" o "not applicable"
  *
  * Asterisk 21+ no tiene chan_sip: en un sistema solo PJSIP el ajuste no
- * aplica (las llamadas PJSIP anónimas las gobierna issabelPBX), no se
+ * aplica (las llamadas PJSIP anónimas las gobierna tlaniaPBX), no se
  * escribe nada, --status y --conddisable imprimen "not applicable" y salen con 0,
  * --enable/--disable lo imprimen y salen con 2.
  */
@@ -47,12 +47,12 @@ function as_path($key)
     static $defaults = array(
         'chan_sip'     => array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so'),
         'sip_general'  => '/etc/asterisk/sip_general_additional.conf',
-        'issabel_conf' => '/etc/issabel.conf',
+        'tlania_conf' => '/etc/tlania.conf',
         'asterisk'     => '/usr/sbin/asterisk',
         'mysql_dsn'    => 'mysql:host=localhost;dbname=asterisk',
     );
-    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
-        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
+        return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
     return $defaults[$key];
 }
 
@@ -148,7 +148,7 @@ function as_set_anonymous($bEnable, $bExplicitSet)
         return 1;
     }
 
-    // issabelPBX regenera sip_general_additional.conf a partir de sipsettings
+    // tlaniaPBX regenera sip_general_additional.conf a partir de sipsettings
     as_update_sipsettings($bEnable);
     return as_reload_chan_sip() ? 0 : 1;
 }
@@ -188,7 +188,7 @@ function as_replace_file($path, $content, $mode, $uid, $gid)
 function as_update_sipsettings($bEnable)
 {
     $sMysqlRootPass = NULL;
-    $lines = @file(as_path('issabel_conf'));
+    $lines = @file(as_path('tlania_conf'));
     foreach (($lines === FALSE) ? array() : $lines as $s) {
         if (preg_match('/^mysqlrootpwd\s*=\s*(.+)$/', trim($s), $regs)) {
             $sMysqlRootPass = $regs[1];

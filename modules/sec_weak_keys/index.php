@@ -20,7 +20,7 @@
   | The Initial Developer of the Original Code is PaloSanto Solutions    |
   +----------------------------------------------------------------------+
   $Id: index.php,v 1.1 2010-12-21 09:08:11 Alberto Santos asantos@palosanto.com Exp $ */
-//incluir el framework de issabel
+//incluir el framework de tlania
 require_once "libs/paloSantoForm.class.php";
 require_once "libs/misc.lib.php";
 

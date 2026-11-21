@@ -56,8 +56,8 @@
 
 define('ACL_DB', '/var/www/db/acl.db');
 define('IPTABLES_DB', '/var/www/db/iptables.db');
-define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
-define('STATE_DIR', '/run/issabel-portknock');
+define('FWCONFIG', '/usr/share/tlania/privileged/fwconfig');
+define('STATE_DIR', '/run/tlania-portknock');
 define('KNOCK_WINDOW', 300);
 
 /* acl.db e iptables.db pertenecen a asterisk, en un directorio donde asterisk puede
@@ -66,7 +66,7 @@ define('KNOCK_WINDOW', 300);
 if (isset($argv[1]) && $argv[1] === '--db') exit(db_worker(array_slice($argv, 2)));
 
 if (count($argv) != 5) {
-    fputs(STDERR, "Usage: issabel-portknock-validate eth-in source-ip username base64payload\n");
+    fputs(STDERR, "Usage: tlania-portknock-validate eth-in source-ip username base64payload\n");
     exit(2);
 }
 

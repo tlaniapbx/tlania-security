@@ -110,19 +110,19 @@ class paloSantoPortKnockInterfaces
         return TRUE;
     }
     
-    // Nombre de interfaz Linux (misma regla que issabel-portknock-launcher)
+    // Nombre de interfaz Linux (misma regla que tlania-portknock-launcher)
     static function validInterface($eth_in)
     {
         return is_string($eth_in) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,14}$/D', $eth_in);
     }
 
-    /* Reinicia issabel-portknock.service para que los listeners sigan a portknock_eth.
+    /* Reinicia tlania-portknock.service para que los listeners sigan a portknock_eth.
      * generic-cloexec (framework, permitido por sudoers) ejecuta
-     * systemctl restart issabel-portknock.service; array argv, sin shell. */
+     * systemctl restart tlania-portknock.service; array argv, sin shell. */
     static function restartService()
     {
         $p = proc_open(array('sudo', '-n', '-u', 'root', '/sbin/service', 'generic-cloexec',
-            'issabel-portknock', 'restart'),
+            'tlania-portknock', 'restart'),
             array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'w'),
                   2 => array('file', '/dev/null', 'w')), $pipes);
         return (is_resource($p) && proc_close($p) == 0);

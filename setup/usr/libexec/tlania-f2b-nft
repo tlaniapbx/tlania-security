@@ -13,14 +13,14 @@
 */
 
 /*
- * Backend de la acción de fail2ban nftables-issabel (action.d/nftables-issabel.conf).
+ * Backend de la acción de fail2ban nftables-tlania (action.d/nftables-tlania.conf).
  * fail2ban lo ejecuta como root. Cada argumento se valida y cada comando
  * se ejecuta con un array argv (sin shell).
  *
- *  start | check       Crea la tabla inet issabel y los sets f2b_v4/f2b_v6
+ *  start | check       Crea la tabla inet tlania y los sets f2b_v4/f2b_v6
  *                      si faltan ("add" es idempotente). No se crean cadenas
  *                      ni se vacía nada: las cadenas pertenecen a
- *                      fwconfig (issabel-firewall.service), que conserva los
+ *                      fwconfig (tlania-firewall.service), que conserva los
  *                      elementos de estos sets entre recargas.
  *  ban IP BANTIME [JAIL]
  *                      Agrega IP a f2b_v4 o f2b_v6 con "timeout BANTIMEs"
@@ -43,8 +43,8 @@ define('RUNUSER', '/usr/sbin/runuser');
 define('GEOIPLOOKUP', '/usr/bin/geoiplookup');
 define('ATTACKS_DB', '/var/www/db/attacks.db');
 define('DB_USER', 'asterisk');
-define('NFT_TABLE', 'issabel');
-define('STATE_DIR', '/run/issabel-f2b-nft');
+define('NFT_TABLE', 'tlania');
+define('STATE_DIR', '/run/tlania-f2b-nft');
 
 exit(main(array_slice($argv, 1)));
 
@@ -84,7 +84,7 @@ function main(array $args)
 
 function usage()
 {
-    fwrite(STDERR, "Usage: issabel-f2b-nft start|check|ban IP BANTIME [JAIL]|unban IP [JAIL]\n");
+    fwrite(STDERR, "Usage: tlania-f2b-nft start|check|ban IP BANTIME [JAIL]|unban IP [JAIL]\n");
     return 2;
 }
 

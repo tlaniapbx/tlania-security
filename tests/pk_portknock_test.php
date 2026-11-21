@@ -1,23 +1,23 @@
 <?php
 /*
- * Port knocking: issabel-portknock.service y su launcher (un
- * udp-portknock por interfaz validada, solo argv), issabel-portknock-validate
- * e issabel-portknock-cleanup (entrada validada, SQL preparado, fwconfig
+ * Port knocking: tlania-portknock.service y su launcher (un
+ * udp-portknock por interfaz validada, solo argv), tlania-portknock-validate
+ * e tlania-portknock-cleanup (entrada validada, SQL preparado, fwconfig
  * mediante argv), el archivo cron y el script SysV eliminado.
  *
  * Uso: php tests/pk_portknock_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
-$LAUNCHER = "$REPO/setup/usr/libexec/issabel-portknock-launcher";
-$VALIDATE = "$REPO/setup/usr/bin/issabel-portknock-validate";
-$CLEANUP = "$REPO/setup/usr/bin/issabel-portknock-cleanup";
-$UNIT = "$REPO/setup/usr/lib/systemd/system/issabel-portknock.service";
+$LAUNCHER = "$REPO/setup/usr/libexec/tlania-portknock-launcher";
+$VALIDATE = "$REPO/setup/usr/bin/tlania-portknock-validate";
+$CLEANUP = "$REPO/setup/usr/bin/tlania-portknock-cleanup";
+$UNIT = "$REPO/setup/usr/lib/systemd/system/tlania-portknock.service";
 
 /* --- packaging files -------------------------------------------------- */
-ok(!file_exists("$REPO/setup/etc/rc.d/init.d/issabel-portknock"), 'SysV init script removed');
+ok(!file_exists("$REPO/setup/etc/rc.d/init.d/tlania-portknock"), 'SysV init script removed');
 $unit = is_file($UNIT) ? parseF2bConf($UNIT) : array();
-ok(isset($unit['Service']['ExecStart']) && $unit['Service']['ExecStart'] === '/usr/libexec/issabel-portknock-launcher',
+ok(isset($unit['Service']['ExecStart']) && $unit['Service']['ExecStart'] === '/usr/libexec/tlania-portknock-launcher',
     'unit ExecStart is the launcher');
 ok(isset($unit['Service']['Type'], $unit['Service']['RemainAfterExit'], $unit['Service']['KillMode'])
     && $unit['Service']['Type'] === 'oneshot' && $unit['Service']['RemainAfterExit'] === 'yes'
@@ -25,9 +25,9 @@ ok(isset($unit['Service']['Type'], $unit['Service']['RemainAfterExit'], $unit['S
     'unit is oneshot + RemainAfterExit with KillMode=control-group (stop kills the daemonized listeners)');
 ok(isset($unit['Install']['WantedBy']) && $unit['Install']['WantedBy'] === 'multi-user.target', 'unit WantedBy=multi-user.target');
 ok(isset($unit['Unit']['ConditionFileIsExecutable']) && $unit['Unit']['ConditionFileIsExecutable'] === '/usr/sbin/udp-portknock',
-    'unit ConditionFileIsExecutable=/usr/sbin/udp-portknock (skipped, not failed, without issabel-portknock)');
-$cron = (string)@file_get_contents("$REPO/setup/etc/cron.d/issabel-portknock.cron");
-ok(preg_match('/^0 \* \* \* \* root \/usr\/bin\/issabel-portknock-cleanup\n\z/m', $cron) === 1,
+    'unit ConditionFileIsExecutable=/usr/sbin/udp-portknock (skipped, not failed, without tlania-portknock)');
+$cron = (string)@file_get_contents("$REPO/setup/etc/cron.d/tlania-portknock.cron");
+ok(preg_match('/^0 \* \* \* \* root \/usr\/bin\/tlania-portknock-cleanup\n\z/m', $cron) === 1,
     'cron.d entry: root, absolute path, no arguments, newline-terminated');
 $purge = (string)@file_get_contents("$REPO/setup/etc/cron.daily/purgeattacks");
 ok(strpos($purge, '/usr/sbin/runuser -u asterisk -- /usr/bin/sqlite3') !== FALSE, 'purgeattacks runs sqlite3 as asterisk');
@@ -50,7 +50,7 @@ $script = $sb->helper($LAUNCHER, array(
     '/usr/sbin/udp-portknock'   => $upk,
     '/sys/class/net'            => "$sb->dir/net",
 ));
-ok(!is_null($script), 'launcher /usr/libexec/issabel-portknock-launcher exists');
+ok(!is_null($script), 'launcher /usr/libexec/tlania-portknock-launcher exists');
 
 $pdo = new PDO("sqlite:$db");
 $pdo->exec('CREATE TABLE portknock_eth (eth_in varchar(15) NOT NULL, udp_port integer NOT NULL)');
@@ -67,8 +67,8 @@ $sb->reset();
 list($rc, , $err) = runPhp($script, array());
 ok($rc === 0, 'launcher exits 0 when at least one listener started');
 ok($sb->calls() === array(
-    array('udp-portknock', '-i', 'ens3.10', '-p', '41000', '-s', '/usr/bin/issabel-portknock-validate'),
-    array('udp-portknock', '-i', 'eth0', '-p', '40000', '-s', '/usr/bin/issabel-portknock-validate')),
+    array('udp-portknock', '-i', 'ens3.10', '-p', '41000', '-s', '/usr/bin/tlania-portknock-validate'),
+    array('udp-portknock', '-i', 'eth0', '-p', '40000', '-s', '/usr/bin/tlania-portknock-validate')),
     'one udp-portknock argv per valid existing interface; hostile names and ports skipped');
 ok(!file_exists('/tmp/pwned'), 'no shell interpretation of interface names');
 ok(strpos($err, 'missing0 does not exist') !== FALSE, 'interfaces absent from the system are reported');
@@ -85,7 +85,7 @@ list($rc) = runPhp($script, array());
 ok($rc === 1, 'listener failing to start: exit 1');
 $pdo = NULL;
 
-// udp-portknock no instalado (issabel-portknock es solo Recommends): advertencia, salida 0
+// udp-portknock no instalado (tlania-portknock es solo Recommends): advertencia, salida 0
 $sb2 = new Sandbox('launcher-nobin');
 mkdir("$sb2->dir/net");
 mkdir("$sb2->dir/net/eth0");
@@ -111,8 +111,8 @@ $ipt = "$sb->dir/iptables.db";
 $script = $sb->helper($VALIDATE, array(
     '/var/www/db/acl.db'        => $acl,
     '/var/www/db/iptables.db'   => $ipt,
-    '/usr/share/issabel/privileged/fwconfig' => $fw,
-    '/run/issabel-portknock' => "$sb->dir/run-pk",
+    '/usr/share/tlania/privileged/fwconfig' => $fw,
+    '/run/tlania-portknock' => "$sb->dir/run-pk",
 ));
 $a = new PDO("sqlite:$acl");
 $a->exec('CREATE TABLE acl_user (id integer primary key, name varchar(50), description varchar(180), md5_password varchar(50), extension varchar(20))');
@@ -210,7 +210,7 @@ $sb = new Sandbox('cleanup');
 $fw = $sb->stub('fwconfig');
 $script = $sb->helper($CLEANUP, array(
     '/var/www/db/iptables.db'   => $ipt,
-    '/usr/share/issabel/privileged/fwconfig' => $fw,
+    '/usr/share/tlania/privileged/fwconfig' => $fw,
 ));
 $p->exec("INSERT INTO portknock_user_current_rule (eth_in, ip_source, id_portknock_auth, rule_start) VALUES ('eth0', '198.51.100.1', 10, '2000-01-01 00:00:00')");
 list($rc) = runPhp($script, array());

@@ -4,7 +4,7 @@
  *  - E_ALL con cada notice/deprecation convertido en fallo
  *  - stubs del framework (_tr, getParameter, paloNetwork) en un directorio temporal
  *  - FakePaloDB: la interfaz paloDB sobre un PDO SQLite en memoria
- *  - stub del runner de helper que registra el argv de issabel-helper
+ *  - stub del runner de helper que registra el argv de tlania-helper
  * Los archivos temporales viven en sys_get_temp_dir(), fuera del repositorio.
  */
 error_reporting(E_ALL);
@@ -33,7 +33,7 @@ function finish()
 }
 
 // Directorio temporal con stubs del framework resolubles como "libs/..." mediante include_path
-$MOD_TMP = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-modtest-'.getmypid();
+$MOD_TMP = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-modtest-'.getmypid();
 @mkdir("$MOD_TMP/libs", 0700, TRUE);
 file_put_contents("$MOD_TMP/libs/paloSantoNetwork.class.php", <<<'PHP'
 <?php

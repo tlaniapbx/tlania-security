@@ -25,8 +25,8 @@
 function _moduleContent(&$smarty, $module_name) {
     //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
-    include_once "modules/$module_name/libs/issabelAttacks.class.php";
-    include_once "modules/$module_name/libs/issabelGeoIPMap.class.php";
+    include_once "modules/$module_name/libs/tlaniaAttacks.class.php";
+    include_once "modules/$module_name/libs/tlaniaGeoIPMap.class.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
 
     $lang=get_language();
@@ -65,27 +65,27 @@ function _moduleContent(&$smarty, $module_name) {
         case 'block':
         case 'unblock':
         case 'noneblock':
-            $r = issabelGeoIPMap::countryAction($action, (string)getParameter($action));
+            $r = tlaniaGeoIPMap::countryAction($action, (string)getParameter($action));
             $return = $r[1];
             break;
         case 'f2b':
-            $return = issabelGeoIPMap::filterF2bJson(issabelGeoIPMap::helperLine('--listfail2banblocked'));
+            $return = tlaniaGeoIPMap::filterF2bJson(tlaniaGeoIPMap::helperLine('--listfail2banblocked'));
             break;
         case 'homecountry':
-            $return = issabelGeoIPMap::filterHomeCountry(issabelGeoIPMap::helperLine('--homecountry'));
+            $return = tlaniaGeoIPMap::filterHomeCountry(tlaniaGeoIPMap::helperLine('--homecountry'));
             break;
         case 'pass':
-            $return = issabelGeoIPMap::filterCountryList(issabelGeoIPMap::helperLine('--listgeopass'));
+            $return = tlaniaGeoIPMap::filterCountryList(tlaniaGeoIPMap::helperLine('--listgeopass'));
             break;
         case 'blocked':
-            $return = issabelGeoIPMap::filterCountryList(issabelGeoIPMap::helperLine('--listgeoblocked'));
+            $return = tlaniaGeoIPMap::filterCountryList(tlaniaGeoIPMap::helperLine('--listgeoblocked'));
             break;
         case 'getattacks':
             $pDB     = new paloDB($arrConf['dsn_conn_database']);
-            $pAttack = new issabelAttacks($pDB);
-            $result = issabelGeoIPMap::filterAttacks($pAttack->getAttacks());
+            $pAttack = new tlaniaAttacks($pDB);
+            $result = tlaniaGeoIPMap::filterAttacks($pAttack->getAttacks());
             header('Content-type: application/json; charset=utf-8');
-            echo issabelGeoIPMap::jsonForScript($result);
+            echo tlaniaGeoIPMap::jsonForScript($result);
             return '';
         default:
             break;
@@ -98,9 +98,9 @@ function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $a
     $lang = (string)get_language();
     if (!preg_match('/^[a-z]{2}$/D', $lang)) $lang = 'en';
     $smarty->assign("lang",strtoupper($lang));
-    $smarty->assign("LANG_JSON", issabelGeoIPMap::jsonForScript((object)$arrLang));
+    $smarty->assign("LANG_JSON", tlaniaGeoIPMap::jsonForScript((object)$arrLang));
     $smarty->assign('module_name', $module_name);
-    $smarty->assign('GEOIP_UNAVAILABLE', issabelGeoIPMap::geoipAvailable()
+    $smarty->assign('GEOIP_UNAVAILABLE', tlaniaGeoIPMap::geoipAvailable()
         ? '' : _tr('GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available'));
     $content = $smarty->fetch("$local_templates_dir/map.tpl");
     return $content.secCsrfScript();

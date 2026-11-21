@@ -12,9 +12,9 @@
 */
 
 /*
- * Control de fail2ban para la interfaz web. Se ejecuta como root mediante issabel-helper;
+ * Control de fail2ban para la interfaz web. Se ejecuta como root mediante tlania-helper;
  * cada argumento se valida y los comandos se ejecutan con arrays argv (sin shell).
- * Este helper es el único que escribe /etc/fail2ban/jail.d/issabel.conf, que
+ * Este helper es el único que escribe /etc/fail2ban/jail.d/tlania.conf, que
  * permanece con dueño root 0644.
  *
  *  status JAIL               Direcciones bloqueadas de JAIL, separadas por espacio
@@ -24,13 +24,13 @@
  *  start | stop              Habilita e inicia / deshabilita y detiene fail2ban
  *  setjail TARGET [--enabled=0|1] [--maxretry=N] [--bantime=SECONDS]
  *          [--findtime=SECONDS] [--ignoreip=LIST]
- *                            Actualiza los jails de TARGET en jail.d/issabel.conf,
+ *                            Actualiza los jails de TARGET en jail.d/tlania.conf,
  *                            luego recarga fail2ban cuando está en ejecución. TARGET es
  *                            un grupo de jails de la interfaz web (asterisk, sshd,
  *                            postfix, apache, cyrus) o un nombre de jail. LIST son
  *                            direcciones IPv4/IPv6 o CIDRs separados por espacios o
  *                            comas (puede estar vacía).
- *  migrate                   Apunta cada jail a la acción nftables-issabel,
+ *  migrate                   Apunta cada jail a la acción nftables-tlania,
  *                            elimina los ajustes de puerto obsoletos de la acción
  *                            iptables, da a [asterisk] una única instancia de acción
  *                            y deja el archivo con dueño root 0644.
@@ -38,8 +38,8 @@
 
 define('FAIL2BAN_CLIENT', '/usr/bin/fail2ban-client');
 define('SYSTEMCTL', '/usr/bin/systemctl');
-define('JAIL_FILE', '/etc/fail2ban/jail.d/issabel.conf');
-define('BANACTION', 'nftables-issabel');
+define('JAIL_FILE', '/etc/fail2ban/jail.d/tlania.conf');
+define('BANACTION', 'nftables-tlania');
 
 // Grupos de jails que muestra la interfaz web (tabla jails de fail2ban.db) => jails
 $JAIL_GROUPS = array(
@@ -49,7 +49,7 @@ $JAIL_GROUPS = array(
     'apache'    =>  array('apache-auth', 'apache-badbots', 'apache-botsearch',
                           'apache-fakegooglebot', 'apache-modsecurity', 'apache-nohome',
                           'apache-noscript', 'apache-overflows', 'apache-shellshock',
-                          'issabel-gui'),
+                          'tlania-gui'),
     'cyrus'     =>  array('cyrus-imap'),
 );
 
@@ -237,7 +237,7 @@ function setJail(array $args)
     if (is_null($ini)) return 1;
     $changed = 0;
     foreach ($jails as $jail) {
-        // Solo los jails que configura Issabel; un grupo puede listar jails no presentes
+        // Solo los jails que configura Tlania; un grupo puede listar jails no presentes
         if (!isset($ini['index'][$jail])) continue;
         foreach ($values as $key => $value) setValue($ini, $jail, $key, $value);
         $changed++;

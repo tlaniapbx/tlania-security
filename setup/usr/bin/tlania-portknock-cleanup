@@ -32,7 +32,7 @@
  * TODO: ¿debe implementarse configuración del tiempo de expiración de regla?
  */
 define('IPTABLES_DB', '/var/www/db/iptables.db');
-define('FWCONFIG', '/usr/share/issabel/privileged/fwconfig');
+define('FWCONFIG', '/usr/share/tlania/privileged/fwconfig');
 
 load_default_timezone();
 

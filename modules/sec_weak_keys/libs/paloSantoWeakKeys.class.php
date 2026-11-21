@@ -55,7 +55,7 @@ class paloSantoWeakKeys {
 
     /**
      * Dispositivos con secret: los dispositivos chan_sip y PJSIP lo guardan en la tabla
-     * sip (issabelPBX core_devices_addsip(), palabra clave 'secret'), los dispositivos
+     * sip (tlaniaPBX core_devices_addsip(), palabra clave 'secret'), los dispositivos
      * IAX2 en la tabla iax. Devuelve la consulta UNION y sus parámetros.
      */
     private function _secretsQuery($filter_field, $filter_value)

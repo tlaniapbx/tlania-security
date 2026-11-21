@@ -4,14 +4,14 @@
  * de la CLI (opcache.enable_cli=1) necesita memoria compartida que fail2ban_t puede no
  * poder bloquear/mapear, por lo que PHP moría ("Cannot create lock - Permission denied") y ningún bloqueo
  * llegaba a nft (detectado en un servidor AlmaLinux 10 real). */
-$__helper = file(dirname(__DIR__).'/setup/usr/libexec/issabel-f2b-nft');
+$__helper = file(dirname(__DIR__).'/setup/usr/libexec/tlania-f2b-nft');
 if (trim($__helper[0]) !== '#!/usr/bin/php -dopcache.enable_cli=0') {
-    echo "FAIL: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n"; exit(1);
+    echo "FAIL: tlania-f2b-nft runs PHP without the CLI opcache (shebang)\n"; exit(1);
 }
-echo "PASS: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n";
+echo "PASS: tlania-f2b-nft runs PHP without the CLI opcache (shebang)\n";
 /*
- * Acción de fail2ban nftables-issabel (action.d/nftables-issabel.conf) y su
- * backend root /usr/libexec/issabel-f2b-nft: los comandos nft generados para
+ * Acción de fail2ban nftables-tlania (action.d/nftables-tlania.conf) y su
+ * backend root /usr/libexec/tlania-f2b-nft: los comandos nft generados para
  * bloqueos y desbloqueos IPv4/IPv6, las definiciones idempotentes de tabla/sets del
  * contrato de firewall compartido (D2), la validación de argumentos y el registro
  * attacks.db seguro frente a SQL.
@@ -20,23 +20,23 @@ echo "PASS: issabel-f2b-nft runs PHP without the CLI opcache (shebang)\n";
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
-$ACTION = "$REPO/setup/etc/fail2ban/action.d/nftables-issabel.conf";
-$BACKEND = "$REPO/setup/usr/libexec/issabel-f2b-nft";
-$D2_SETS = "add table inet issabel\n".
-    "add set inet issabel f2b_v4 { type ipv4_addr; flags timeout; }\n".
-    "add set inet issabel f2b_v6 { type ipv6_addr; flags timeout; }\n";
+$ACTION = "$REPO/setup/etc/fail2ban/action.d/nftables-tlania.conf";
+$BACKEND = "$REPO/setup/usr/libexec/tlania-f2b-nft";
+$D2_SETS = "add table inet tlania\n".
+    "add set inet tlania f2b_v4 { type ipv4_addr; flags timeout; }\n".
+    "add set inet tlania f2b_v6 { type ipv6_addr; flags timeout; }\n";
 
 /* --- action file ------------------------------------------------------ */
-ok(!file_exists("$REPO/setup/etc/fail2ban/action.d/iptables-multiport-issabel.conf"),
-    'iptables-multiport-issabel action is gone');
+ok(!file_exists("$REPO/setup/etc/fail2ban/action.d/iptables-multiport-tlania.conf"),
+    'iptables-multiport-tlania action is gone');
 $ini = parseF2bConf($ACTION);
-ok(is_array($ini) && isset($ini['Definition']), 'nftables-issabel.conf parses with a [Definition] section');
+ok(is_array($ini) && isset($ini['Definition']), 'nftables-tlania.conf parses with a [Definition] section');
 $def = is_array($ini) && isset($ini['Definition']) ? $ini['Definition'] : array();
 $expect = array(
-    'actionstart'   => '/usr/libexec/issabel-f2b-nft start',
-    'actioncheck'   => '/usr/libexec/issabel-f2b-nft check',
-    'actionban'     => '/usr/libexec/issabel-f2b-nft ban <ip> <bantime> <name>',
-    'actionunban'   => '/usr/libexec/issabel-f2b-nft unban <ip> <name>',
+    'actionstart'   => '/usr/libexec/tlania-f2b-nft start',
+    'actioncheck'   => '/usr/libexec/tlania-f2b-nft check',
+    'actionban'     => '/usr/libexec/tlania-f2b-nft ban <ip> <bantime> <name>',
+    'actionunban'   => '/usr/libexec/tlania-f2b-nft unban <ip> <name>',
     'actionstop'    => '',
 );
 foreach ($expect as $k => $v) {
@@ -60,9 +60,9 @@ $script = $sb->helper($BACKEND, array(
     '/usr/sbin/runuser'     => $runuser,
     '/usr/bin/geoiplookup'  => $geo,
     '/var/www/db/attacks.db'=> $db,
-    '/run/issabel-f2b-nft'  => $stateDir,
+    '/run/tlania-f2b-nft'  => $stateDir,
 ));
-ok(!is_null($script), 'backend /usr/libexec/issabel-f2b-nft exists');
+ok(!is_null($script), 'backend /usr/libexec/tlania-f2b-nft exists');
 
 // fail2ban sustituye las etiquetas de la línea de comandos de la acción
 function actionArgs($line, array $tags)
@@ -103,8 +103,8 @@ $sb->reset();
 $sb->stubOutput('geoiplookup', "GeoIP Country Edition: US, United States\n");
 list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '203.0.113.5', 'bantime' => '43200', 'name' => 'sshd')));
 $calls = nftCalls($sb);
-ok($rc === 0 && array_values($calls) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v4', '{ 203.0.113.5 timeout 43200s }')),
-    'ban IPv4: nft add element inet issabel f2b_v4 { 203.0.113.5 timeout 43200s }');
+ok($rc === 0 && array_values($calls) === array(array('add', 'element', 'inet', 'tlania', 'f2b_v4', '{ 203.0.113.5 timeout 43200s }')),
+    'ban IPv4: nft add element inet tlania f2b_v4 { 203.0.113.5 timeout 43200s }');
 $all = $sb->calls();
 $ru = array_values(array_filter($all, function ($c) { return $c[0] == 'runuser'; }));
 ok(count($ru) == 1 && array_slice($ru[0], 1, 3) === array('-u', 'asterisk', '--')
@@ -114,21 +114,21 @@ ok(count($ru) == 1 && array_slice($ru[0], 1, 3) === array('-u', 'asterisk', '--'
 // ban IPv6 permanente (bantime -1), entrada en mayúsculas normalizada
 $sb->reset();
 list($rc) = runPhp($script, actionArgs(isset($def['actionban']) ? $def['actionban'] : '', array('ip' => '2001:DB8:0::7', 'bantime' => '-1', 'name' => 'sshd')));
-ok($rc === 0 && array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v6', '{ 2001:db8::7 }')),
+ok($rc === 0 && array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'tlania', 'f2b_v6', '{ 2001:db8::7 }')),
     'ban IPv6 with bantime -1: f2b_v6 element without timeout');
 
 // bantime.increment puede entregar un float
 $sb->reset();
 runPhp($script, array('ban', '198.51.100.1', '600.5'));
-ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v4', '{ 198.51.100.1 timeout 601s }')),
+ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'tlania', 'f2b_v4', '{ 198.51.100.1 timeout 601s }')),
     'fractional bantime is rounded up to whole seconds');
 
 // unban
 foreach (array(array('203.0.113.5', 'f2b_v4', '203.0.113.5'), array('2001:db8::7', 'f2b_v6', '2001:db8::7')) as $u) {
     $sb->reset();
     list($rc) = runPhp($script, actionArgs(isset($def['actionunban']) ? $def['actionunban'] : '', array('ip' => $u[0], 'name' => 'sshd')));
-    ok($rc === 0 && array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'issabel', $u[1], "{ {$u[2]} }")),
-        "unban {$u[0]}: nft destroy element inet issabel {$u[1]}");
+    ok($rc === 0 && array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'tlania', $u[1], "{ {$u[2]} }")),
+        "unban {$u[0]}: nft destroy element inet tlania {$u[1]}");
 }
 
 // Los jails comparten un elemento de set por dirección: desbloquearla desde un jail conserva
@@ -141,36 +141,36 @@ function rewriteOf(Sandbox $sb)
 }
 $sb->reset();
 runPhp($script, array('ban', '198.51.100.20', '600', 'asterisk'));
-ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'issabel', 'f2b_v4', '{ 198.51.100.20 timeout 600s }')),
+ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'tlania', 'f2b_v4', '{ 198.51.100.20 timeout 600s }')),
     'shared ban: first jail adds the element');
 $sb->reset();
 list($rc) = runPhp($script, array('ban', '198.51.100.20', '43200', 'sshd'));
 $t = rewriteOf($sb);
-ok($rc === 0 && preg_match('/^destroy element inet issabel f2b_v4 \{ 198\.51\.100\.20 \}\nadd element inet issabel f2b_v4 \{ 198\.51\.100\.20 timeout (4319[0-9]|43200)s \}\n\z/', (string)$t),
+ok($rc === 0 && preg_match('/^destroy element inet tlania f2b_v4 \{ 198\.51\.100\.20 \}\nadd element inet tlania f2b_v4 \{ 198\.51\.100\.20 timeout (4319[0-9]|43200)s \}\n\z/', (string)$t),
     'shared ban: a longer ban of a second jail extends the element in one nft transaction');
 $sb->reset();
 list($rc) = runPhp($script, array('unban', '198.51.100.20', 'asterisk'));
 $t = rewriteOf($sb);
-ok($rc === 0 && preg_match('/^destroy element inet issabel f2b_v4 \{ 198\.51\.100\.20 \}\nadd element inet issabel f2b_v4 \{ 198\.51\.100\.20 timeout (4319[0-9]|43200)s \}\n\z/', (string)$t),
+ok($rc === 0 && preg_match('/^destroy element inet tlania f2b_v4 \{ 198\.51\.100\.20 \}\nadd element inet tlania f2b_v4 \{ 198\.51\.100\.20 timeout (4319[0-9]|43200)s \}\n\z/', (string)$t),
     'shared ban: unban from asterisk keeps the sshd ban (element re-added with its remaining time)');
 $sb->reset();
 list($rc) = runPhp($script, array('unban', '198.51.100.20', 'sshd'));
-ok($rc === 0 && array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'issabel', 'f2b_v4', '{ 198.51.100.20 }')),
+ok($rc === 0 && array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'tlania', 'f2b_v4', '{ 198.51.100.20 }')),
     'shared ban: unban from the last jail removes the element');
 $sb->reset();
 runPhp($script, array('ban', '2001:db8::20', '-1', 'asterisk'));
 runPhp($script, array('ban', '2001:db8::20', '600', 'sshd'));
 $t = rewriteOf($sb);
-ok($t === NULL && count(nftCalls($sb)) == 2 && strpos((string)$sb->stdinOf(array_keys(nftCalls($sb))[1]), "add element inet issabel f2b_v6 { 2001:db8::20 }\n") !== FALSE,
+ok($t === NULL && count(nftCalls($sb)) == 2 && strpos((string)$sb->stdinOf(array_keys(nftCalls($sb))[1]), "add element inet tlania f2b_v6 { 2001:db8::20 }\n") !== FALSE,
     'shared ban: a permanent ban stays permanent when another jail bans for less');
 $sb->reset();
 runPhp($script, array('unban', '2001:db8::20', 'asterisk'));
 $t = rewriteOf($sb);
-ok(preg_match('/add element inet issabel f2b_v6 \{ 2001:db8::20 timeout (59[0-9]|600)s \}\n\z/', (string)$t) === 1,
+ok(preg_match('/add element inet tlania f2b_v6 \{ 2001:db8::20 timeout (59[0-9]|600)s \}\n\z/', (string)$t) === 1,
     'shared ban: unban of the permanent jail leaves the other jail\'s timed ban');
 $sb->reset();
 runPhp($script, array('unban', '2001:db8::20'));
-ok(array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'issabel', 'f2b_v6', '{ 2001:db8::20 }')),
+ok(array_values(nftCalls($sb)) === array(array('destroy', 'element', 'inet', 'tlania', 'f2b_v6', '{ 2001:db8::20 }')),
     'unban without a jail name (old action file) removes the element');
 ok(is_dir($stateDir) && (fileperms($stateDir) & 0777) === 0700 && count(glob("$stateDir/*")) == 0,
     'ban state directory is 0700 and empty once every ban is lifted');

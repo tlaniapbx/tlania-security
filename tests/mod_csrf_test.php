@@ -71,18 +71,18 @@ $ACTIONS = array(
         'desactivatefirewall' => '1')), array('paloSantoRules::flushRules', 'paloSantoRules::setFirstTime')),
     // ---- sec_geoip_map (AJAX, rawmode)
     'sec_geoip_map block' => array('sec_geoip_map', array('post' => array('menu' => 'sec_geoip_map', 'rawmode' => 'yes', 'block' => 'AQ')),
-        array('issabelGeoIPMap::countryAction')),
+        array('tlaniaGeoIPMap::countryAction')),
     'sec_geoip_map unblock (whitelist)' => array('sec_geoip_map', array('post' => array('menu' => 'sec_geoip_map', 'rawmode' => 'yes', 'unblock' => 'AQ')),
-        array('issabelGeoIPMap::countryAction')),
+        array('tlaniaGeoIPMap::countryAction')),
     'sec_geoip_map noneblock (delist)' => array('sec_geoip_map', array('post' => array('menu' => 'sec_geoip_map', 'rawmode' => 'yes', 'noneblock' => 'AQ')),
-        array('issabelGeoIPMap::countryAction')),
+        array('tlaniaGeoIPMap::countryAction')),
     // ---- sec_fb_admin
-    'sec_fb_admin start' => array('sec_fb_admin', array('post' => array('start' => '1')), array('IssabelF2BService::runHelper')),
-    'sec_fb_admin stop' => array('sec_fb_admin', array('post' => array('stop' => '1')), array('IssabelF2BService::runHelper')),
+    'sec_fb_admin start' => array('sec_fb_admin', array('post' => array('start' => '1')), array('TlaniaF2BService::runHelper')),
+    'sec_fb_admin stop' => array('sec_fb_admin', array('post' => array('stop' => '1')), array('TlaniaF2BService::runHelper')),
     'sec_fb_admin jail save' => array('sec_fb_admin', array('post' => array('save' => 'Save', 'mode' => 'edit', 'idtemp' => '2',
         'maxretry' => '5', 'bantime' => '10', 'ignoreip' => '127.0.0.1', 'enabled' => 'on')),
-        array('IssabelF2BService::updateJail'), array('IssabelF2BService::normalizeIgnoreIp' => '127.0.0.1')),
-    // ---- sec_fb_banned (unban ejecuta issabel-helper directamente: el mensaje del handler prueba que se ejecutó)
+        array('TlaniaF2BService::updateJail'), array('TlaniaF2BService::normalizeIgnoreIp' => '127.0.0.1')),
+    // ---- sec_fb_banned (unban ejecuta tlania-helper directamente: el mensaje del handler prueba que se ejecutó)
     'sec_fb_banned unban' => array('sec_fb_banned', array('post' => array('delete' => 'Unban', '1' => 'on')), array('@mb_message:Unbanned correctly')),
     // ---- sec_ports
     'sec_ports save' => array('sec_ports', array('post' => array('save' => 'Save', 'mode' => 'new', 'name' => 'GUITESTp',
@@ -92,12 +92,12 @@ $ACTIONS = array(
         array('paloSantoPortService::isPortInService' => FALSE)),
     // ---- sec_whitelist
     'sec_whitelist save' => array('sec_whitelist', array('post' => array('save' => 'Save', 'mode' => 'new', 'ip_address' => '192.0.2.88',
-        'note' => 'x')), array('Issabelwhitelist::savewhitelist'), array('Issabelwhitelist::getwhitelistByIp' => FALSE)),
+        'note' => 'x')), array('Tlaniawhitelist::savewhitelist'), array('Tlaniawhitelist::getwhitelistByIp' => FALSE)),
     'sec_whitelist delete' => array('sec_whitelist', array('post' => array('delete' => 'Delete', 'ips' => array('192.0.2.88'))),
-        array('Issabelwhitelist::deletewhitelist')),
+        array('Tlaniawhitelist::deletewhitelist')),
     // ---- sec_geoip_key
     'sec_geoip_key save' => array('sec_geoip_key', array('post' => array('save_new' => 'Save', 'key' => 'abcdef0123456789')),
-        array('issabelGeoIP_KEY::saveKey')),
+        array('tlaniaGeoIP_KEY::saveKey')),
     // ---- sec_weak_keys
     'sec_weak_keys save' => array('sec_weak_keys', array('post' => array('save' => 'Save', 'Extension' => '1001', 'Current_Secret' => '1001',
         'New_Secret' => 'GuiTestStr0ngKey9', 'Confirm_New_Secret' => 'GuiTestStr0ngKey9')),
@@ -105,14 +105,14 @@ $ACTIONS = array(
     // ---- sec_advanced_settings
     'sec_advanced_settings ipbx frontend' => array('sec_advanced_settings', array('post' => array('rawmode' => 'yes',
         'action' => 'update_status_ipbx_frontend', 'new_status_ipbx_frontend' => '1')),
-        array('paloSantoAdvancedSecuritySettings::updateStatusIssabelPBXFrontend')),
+        array('paloSantoAdvancedSecuritySettings::updateStatusTlaniaPBXFrontend')),
     'sec_advanced_settings anonymous sip' => array('sec_advanced_settings', array('post' => array('rawmode' => 'yes',
         'action' => 'update_status_anonymous_sip', 'new_status_anonymous_sip' => '1')),
         array('paloSantoAdvancedSecuritySettings::updateStatusAnonymousSIP')),
     'sec_advanced_settings password' => array('sec_advanced_settings', array('post' => array('update_advanced_security_settings' => 'Save',
         'status_ipbx_frontend' => 'on', 'oldstatus_ipbx_frontend' => '1', 'ipbx_password' => 'GuiTest.Pw1',
         'ipbx_confirm_passwrod' => 'GuiTest.Pw1')),
-        array('paloSantoAdvancedSecuritySettings::changeIssabelPBXPassword', 'paloSantoAdvancedSecuritySettings::updateStatusIssabelPBXFrontend')),
+        array('paloSantoAdvancedSecuritySettings::changeTlaniaPBXPassword', 'paloSantoAdvancedSecuritySettings::updateStatusTlaniaPBXFrontend')),
     // ---- sec_portknock_if
     'sec_portknock_if unprotect' => array('sec_portknock_if', array('post' => array('unprotect' => '1', 'eth_in' => 'eth0')),
         array('paloSantoPortKnockInterfaces::removeProtectedInterface'),
@@ -199,8 +199,8 @@ $READONLY = array(
     'sec_rules getRules'       => array('sec_rules', array('menu' => 'sec_rules', 'rawmode' => 'yes', 'action' => 'getRules'), 'paloSantoRules::ObtainRules'),
     'sec_rules isexecute'      => array('sec_rules', array('menu' => 'sec_rules', 'rawmode' => 'yes', 'action' => 'isexecute'), 'paloSantoRules::isExecutedInSystem'),
     'sec_rules edit form'      => array('sec_rules', array('menu' => 'sec_rules', 'rawmode' => 'yes', 'action' => 'edit', 'id' => '3'), 'paloSantoRules::getRule'),
-    'sec_geoip_map blocked'    => array('sec_geoip_map', array('rawmode' => 'yes', 'blocked' => '1'), 'issabelGeoIPMap::helperLine'),
-    'sec_fb_admin view'        => array('sec_fb_admin', array('action' => 'view', 'id' => '2'), 'IssabelF2BService::loadJail'),
+    'sec_geoip_map blocked'    => array('sec_geoip_map', array('rawmode' => 'yes', 'blocked' => '1'), 'tlaniaGeoIPMap::helperLine'),
+    'sec_fb_admin view'        => array('sec_fb_admin', array('action' => 'view', 'id' => '2'), 'TlaniaF2BService::loadJail'),
     'sec_ports list'           => array('sec_ports', array(), 'paloSantoGrid::fetchGrid'),
     'sec_portknock_if setport form' => array('sec_portknock_if', array('action' => 'setport', 'eth_in' => 'eth0'), 'paloForm::fetchForm'),
 );
@@ -226,20 +226,20 @@ check(!preg_match('/\$\.get\([^)]*(block|unblock|noneblock)=/', $tpl) && preg_ma
     'sec_geoip_map blocks/unblocks/delists countries with POST');
 
 // endpoint de Let's Encrypt (script independiente)
-$LE = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-le-'.getmypid();
+$LE = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-le-'.getmypid();
 @mkdir($LE, 0700, TRUE);
 $TOKEN = str_repeat('cd', 32);
 file_put_contents("$LE/prepend.php", '<?php
 error_reporting(E_ALL & ~E_WARNING);
-$arrConf = array("issabel_dsn" => array("acl" => "fake://acl"));
+$arrConf = array("tlania_dsn" => array("acl" => "fake://acl"));
 class paloDB { function __construct($d) {} }
 class paloACL { function __construct($d) {} function isUserAdministratorGroup($u) { return TRUE; } }
 class paloNetwork { function obtener_configuracion_red() { echo "MUTATION:network\n"; return FALSE; } }
 session_save_path('.var_export($LE, TRUE).');
-session_name("issabelSession");
+session_name("tlaniaSession");
 session_id("csrftest");
 session_start();
-$_SESSION = array("issabel_user" => "admin", "sec_csrf" => '.var_export($TOKEN, TRUE).');
+$_SESSION = array("tlania_user" => "admin", "sec_csrf" => '.var_export($TOKEN, TRUE).');
 session_write_close();
 $c = json_decode(getenv("LE_CASE"), TRUE);
 $_SERVER["REQUEST_METHOD"] = $c["method"];

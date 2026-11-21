@@ -24,7 +24,7 @@
 */
 
 /*
- * Helper privilegiado: guarda la nueva contraseña de base de datos de issabelPBX
+ * Helper privilegiado: guarda la nueva contraseña de base de datos de tlaniaPBX
  * (asteriskuser) en los archivos de configuración que la contienen. La cuenta
  * MariaDB en sí la cambia la GUI mediante PDO con un parámetro enlazado.
  *
@@ -45,8 +45,8 @@ function sp_path($key)
         'etc'          => '/etc',
         'asterisk_etc' => '/etc/asterisk',
     );
-    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
-        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
+        return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
     return $defaults[$key];
 }
 
@@ -90,7 +90,7 @@ function sp_key_value_files()
         array("$ast/res_mysql.conf",               'dbpass'),
         array("$ast/cbmysql.conf",                 'password'),
         array("$ast/cdr_mysql.conf",               'password'),
-        // generado por el core de issabelPBX a partir de AMPDBPASS (res_odbc, CDR/CEL)
+        // generado por el core de tlaniaPBX a partir de AMPDBPASS (res_odbc, CDR/CEL)
         array("$ast/res_odbc_additional.conf",     'password'),
     );
 }
@@ -108,10 +108,10 @@ function sp_update_all($password)
         $bExito = sp_report($file, $r) && $bExito;
     }
 
-    // issabelpbx.conf (y el freepbx.conf de FreePBX 2.11) son código PHP:
+    // tlaniapbx.conf (y el freepbx.conf de FreePBX 2.11) son código PHP:
     // $amp_conf['AMPDBPASS'] = '...';  La lista de permitidos no tiene comillas ni
     // barras invertidas, así que el valor es seguro dentro de comillas simples.
-    foreach (array('freepbx.conf', 'issabelpbx.conf') as $name) {
+    foreach (array('freepbx.conf', 'tlaniapbx.conf') as $name) {
         $file = sp_path('etc')."/$name";
         if (!$bExito || (!file_exists($file) && !is_link($file))) continue;
         $r = sp_rewrite($file, function ($content) use ($password) {

@@ -26,16 +26,16 @@ include_once("/var/www/html/libs/paloSantoNetwork.class.php");
 include_once(__DIR__."/libs/letsencrypt.lib.php");
 include_once(__DIR__."/../sec_ports/libs/paloSantoSecurityCsrf.lib.php");
 
-session_name("issabelSession");
+session_name("tlaniaSession");
 session_start();
 
-$pDB  = new paloDB($arrConf["issabel_dsn"]["acl"]);
+$pDB  = new paloDB($arrConf["tlania_dsn"]["acl"]);
 $pACL = new paloACL($pDB);
-$issabel_user = isset($_SESSION["issabel_user"]) ? $_SESSION["issabel_user"] : "";
+$tlania_user = isset($_SESSION["tlania_user"]) ? $_SESSION["tlania_user"] : "";
 
 session_commit();
 
-if (!$pACL->isUserAdministratorGroup($issabel_user)) {
+if (!$pACL->isUserAdministratorGroup($tlania_user)) {
     die();
 }
 

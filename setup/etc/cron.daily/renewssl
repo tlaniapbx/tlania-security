@@ -5,4 +5,4 @@
 # certificate changed.
 [ -f /etc/letsencrypt/values ] || exit 0
 [ -x /usr/bin/certbot ] || exit 0
-exec /usr/share/issabel/privileged/ssl_certbot renewcertificate >/dev/null
+exec /usr/share/tlania/privileged/ssl_certbot renewcertificate >/dev/null

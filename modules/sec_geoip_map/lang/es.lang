@@ -26,7 +26,7 @@ $arrLangModule=array(
 "blockedLegend"=>"Atacantes bloqueados por Fail2ban",
 "GeoIP Map" => "Mapa GeoIP",
 "{0}: Stopped attack from {1}" => "{0}: Ataque rechazado de {1}",
-"My Issabel" => "Mi Issabel",
+"My Tlania" => "Mi Tlania",
 "GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available" => "Datos GeoIP no instalados: las reglas por país no se aplican hasta que estén disponibles los datos GeoLite2 de países",
 );
 ?>

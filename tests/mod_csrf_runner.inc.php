@@ -54,7 +54,7 @@ class SecStub implements ArrayAccess, Countable, IteratorAggregate
 class SecNull extends SecStub { }
 
 // ------------------------------------------------------------ framework stubs
-$STUBDIR = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-csrftest-'.getmypid();
+$STUBDIR = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-csrftest-'.getmypid();
 function stubFile($STUBDIR, $rel, array $classes)
 {
     @mkdir(dirname("$STUBDIR/$rel"), 0700, TRUE);
@@ -104,7 +104,7 @@ function getParameter($p)
 
 $arrConf = array(
     'theme' => 'default', 'templates_dir' => 'themes',
-    'issabel_dsn' => array('acl' => 'fake://acl', 'settings' => 'fake://settings'),
+    'tlania_dsn' => array('acl' => 'fake://acl', 'settings' => 'fake://settings'),
     'dsn_conn_database' => 'fake://iptables', 'dsn_conn_database_countries' => 'fake://countries',
 );
 $arrLang = array();

@@ -1,9 +1,9 @@
 <?php
 /*
  * sec_weak_keys sobre PJSIP (S6): la auditoría lista dispositivos sip, pjsip e iax2
- * con su secret (issabelPBX guarda los secrets de pjsip en la tabla sip,
+ * con su secret (tlaniaPBX guarda los secrets de pjsip en la tabla sip,
  * palabra clave 'secret'), los conteos coinciden con las filas listadas, el filtro funciona, y un
- * secret nuevo para un dispositivo pjsip se escribe donde lo escribe issabelPBX.
+ * secret nuevo para un dispositivo pjsip se escribe donde lo escribe tlaniaPBX.
  * Usa un fixture SQLite detrás de la interfaz paloDB.
  * Ejecutar: php tests/mod_weak_keys_test.php   (salida 1 ante cualquier fallo)
  */

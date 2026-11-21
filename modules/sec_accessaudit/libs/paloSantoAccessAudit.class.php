@@ -23,10 +23,10 @@
   $Id: paloSantoAccessAudit.class.php, Thu 20 May 2021 03:45:02 PM EDT, nicolas@issabel.com
 */
 
-// LogParser_Full viene con el módulo de log de Asterisk de issabel-reports
-define('ISSABEL_ACCESSAUDIT_PARSER', 'modules/asterisk_log/libs/LogParser_Full.class.php');
-if (!class_exists('LogParser_Full', FALSE) && stream_resolve_include_path(ISSABEL_ACCESSAUDIT_PARSER) !== FALSE)
-    include_once ISSABEL_ACCESSAUDIT_PARSER;
+// LogParser_Full viene con el módulo de log de Asterisk de tlania-reports
+define('TLANIA_ACCESSAUDIT_PARSER', 'modules/asterisk_log/libs/LogParser_Full.class.php');
+if (!class_exists('LogParser_Full', FALSE) && stream_resolve_include_path(TLANIA_ACCESSAUDIT_PARSER) !== FALSE)
+    include_once TLANIA_ACCESSAUDIT_PARSER;
 
 class paloSantoAccessaudit{
     var $_DB;
@@ -36,9 +36,9 @@ class paloSantoAccessaudit{
     function __construct()
     {
         if (class_exists('LogParser_Full')) {
-            $this->astLog = new LogParser_Full("/var/log/issabel","audit");
+            $this->astLog = new LogParser_Full("/var/log/tlania","audit");
         } else {
-            $this->errMsg = _tr('The audit log viewer needs the Asterisk log module (issabel-reports package), which is not installed');
+            $this->errMsg = _tr('The audit log viewer needs the Asterisk log module (tlania-reports package), which is not installed');
         }
     }
 

@@ -51,8 +51,8 @@ function gk_path($key)
         'unzip'    => '/usr/bin/unzip',
         'url'      => 'https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country-CSV&suffix=zip&license_key=',
     );
-    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
-        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
+        return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
     return $defaults[$key];
 }
 

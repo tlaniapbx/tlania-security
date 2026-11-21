@@ -20,7 +20,7 @@ require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
  * (salida del helper y filas de attacks.db) para que solo códigos de país, conteos, horas
  * y direcciones lleguen al navegador.
  */
-class issabelGeoIPMap
+class tlaniaGeoIPMap
 {
     const ACTIONS = array(
         'block'     => '--block_country',

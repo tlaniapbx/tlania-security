@@ -5,7 +5,7 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-	<p>The option "Firewall" of the menu "Security" in Issabel allows building firewall rules to control the packets that send and receive the Issabel Server.</p>
+	<p>The option "Firewall" of the menu "Security" in Tlania allows building firewall rules to control the packets that send and receive the Tlania Server.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/hlp_firewallrules1.png" border="0" />
         <p>Figure 1</p></div>
         <br />

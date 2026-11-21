@@ -24,5 +24,5 @@
 
     $arrConfModule['module_name']       = 'sec_whitelist';
     $arrConfModule['templates_dir']     = 'themes';
-    $arrConfModule['dsn_conn_database'] = "sqlite3:///$arrConf[issabel_dbdir]/iptables.db";
+    $arrConfModule['dsn_conn_database'] = "sqlite3:///$arrConf[tlania_dbdir]/iptables.db";
 ?>

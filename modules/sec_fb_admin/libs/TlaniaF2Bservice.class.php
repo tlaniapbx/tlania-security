@@ -17,14 +17,14 @@
   | limitations under the License.                                       |
   +----------------------------------------------------------------------+
 */
-class IssabelF2BService {
+class TlaniaF2BService {
     var $_DB;       // Referencia a la BD activa
     var $errMsg;    // Variable donde se almacenan los errores
 
     // Grupos de jails de la tabla jails; fb_client los asigna a jails de fail2ban
     static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus');
 
-    // Whitelist por defecto de cada jail, como en /etc/fail2ban/jail.d/issabel.conf
+    // Whitelist por defecto de cada jail, como en /etc/fail2ban/jail.d/tlania.conf
     const DEFAULT_IGNOREIP = '127.0.0.1 ::1';
 
     /**
@@ -193,7 +193,7 @@ class IssabelF2BService {
         return (count($list) <= 100) ? implode(' ', $list) : NULL;
     }
 
-    /* Escribe los jails de la base de datos en /etc/fail2ban/jail.d/issabel.conf
+    /* Escribe los jails de la base de datos en /etc/fail2ban/jail.d/tlania.conf
      * mediante fb_client (root), que recarga fail2ban cuando está en ejecución.
      * Los tiempos de bloqueo se guardan en horas. Con $id solo se escribe ese jail. */
     function F2BUpdateJails(&$pDB, $id = NULL) {
@@ -216,10 +216,10 @@ class IssabelF2BService {
         return $bExito;
     }
 
-    // Ejecuta fb_client mediante issabel-helper (array argv, sin shell)
+    // Ejecuta fb_client mediante tlania-helper (array argv, sin shell)
     static function runHelper(array $args)
     {
-        $cmd = array_merge(array('/usr/bin/issabel-helper', 'fb_client'), $args);
+        $cmd = array_merge(array('/usr/bin/tlania-helper', 'fb_client'), $args);
         $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'),
             1 => array('file', '/dev/null', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
         if (!is_resource($p)) return 127;

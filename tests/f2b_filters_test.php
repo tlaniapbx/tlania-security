@@ -1,6 +1,6 @@
 <?php
 /*
- * Filtros de fail2ban asterisk-ami e issabel-gui contra las líneas de log de ejemplo
+ * Filtros de fail2ban asterisk-ami e tlania-gui contra las líneas de log de ejemplo
  * guardadas dentro de cada filtro ("# MATCH: line" / "# NOMATCH: line", tomadas de
  * Asterisk 24.0.0 y del escritor de audit.log del framework).
  *
@@ -15,7 +15,7 @@ require __DIR__.'/f2b_testlib.inc.php';
 
 $FILTERS = array(
     'asterisk-ami'  => array('203.0.113.5', '2001:db8::5', '198.51.100.7'),
-    'issabel-gui'   => array('203.0.113.9', '2001:db8::9', '198.51.100.9', '203.0.113.10'),
+    'tlania-gui'   => array('203.0.113.9', '2001:db8::9', '198.51.100.9', '203.0.113.10'),
 );
 
 function samples($file, $kind)

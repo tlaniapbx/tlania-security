@@ -228,7 +228,7 @@ function listPortKnockCurrentAuths(&$smarty, $module_name, $local_templates_dir,
 
     include_once "libs/paloSantoACL.class.php";
 
-    $pACL = new paloACL($arrConf['issabel_dsn']['acl']);
+    $pACL = new paloACL($arrConf['tlania_dsn']['acl']);
     $pk = new paloSantoPortKnockInterfaces($pDB);
     
     $oGrid  = new paloSantoGrid($smarty);

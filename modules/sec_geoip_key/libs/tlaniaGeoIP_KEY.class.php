@@ -28,7 +28,7 @@ require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
  * manage_geoip_key. La clave se valida aquí y se pasa como un único elemento
  * argv (sin shell); el helper la valida de nuevo.
  */
-class issabelGeoIP_KEY{
+class tlaniaGeoIP_KEY{
     var $errMsg = '';
 
     function __construct()

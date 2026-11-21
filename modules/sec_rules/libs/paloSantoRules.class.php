@@ -860,7 +860,7 @@ class paloSantoRules {
         }
 
         if(!$this->isActive()) {
-            // si la cadena principal ISSABEL no está presente, advertir al usuario
+            // si la cadena principal TLANIA no está presente, advertir al usuario
             $ret = true;
         }
         return $ret;

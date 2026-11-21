@@ -26,5 +26,5 @@
 
     $arrConfModule['module_name']       = 'sec_geoip_map';
     $arrConfModule['templates_dir']     = 'themes';
-    $arrConfModule['dsn_conn_database'] = "sqlite3:///$arrConf[issabel_dbdir]/attacks.db";
+    $arrConfModule['dsn_conn_database'] = "sqlite3:///$arrConf[tlania_dbdir]/attacks.db";
 ?>

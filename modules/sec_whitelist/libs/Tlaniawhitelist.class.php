@@ -25,7 +25,7 @@
 require_once "modules/sec_ports/libs/paloSantoFirewallInput.class.php";
 require_once "modules/sec_ports/libs/paloSantoSecurityHelper.class.php";
 
-class Issabelwhitelist{
+class Tlaniawhitelist{
     var $_DB;
     var $errMsg;
 

@@ -32,7 +32,7 @@ function attempt($name, callable $f)
     }
 }
 
-$tmp = rtrim(sys_get_temp_dir(), '/').'/issabel-sec-setup-test-'.getmypid();
+$tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-setup-test-'.getmypid();
 @mkdir($tmp, 0700, TRUE);
 
 // ===================================================================== installer.php
@@ -44,7 +44,7 @@ attempt('installer', function () use ($ROOT, $tmp) {
     check(function_exists('securityInstall'), 'installer.php defines securityInstall() and runs nothing when included');
     $db = "$tmp/db";
     mkdir($db, 0700);
-    // iptables.db tal como la deja issabel-dbprocess, sin las columnas heredadas
+    // iptables.db tal como la deja tlania-dbprocess, sin las columnas heredadas
     $pdo = new PDO("sqlite:$db/iptables.db");
     $pdo->exec('CREATE TABLE filter (id integer primary key, rule_order integer)');
     $pdo->exec('CREATE TABLE tmp_execute (id integer primary key, exec_in_sys integer not null)');
@@ -75,7 +75,7 @@ attempt('installer', function () use ($ROOT, $tmp) {
 $src = file_get_contents("$ROOT/setup/installer.php");
 check(!preg_match('/(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen|proc_open)\s*\(|`/', $src), 'installer.php runs no shell commands');
 check(strpos($src, '/tmp') === FALSE, 'installer.php does not use /tmp');
-foreach (array('checkFields', 'compareVersion', 'updateDatabase', 'reloadIssabelconf') as $f)
+foreach (array('checkFields', 'compareVersion', 'updateDatabase', 'reloadTlaniaconf') as $f)
     check(!file_exists("$ROOT/setup/$f"), "setup/$f replaced by installer.php");
 
 // ===================================================================== sec_letsencrypt
@@ -90,9 +90,9 @@ attempt('letsencrypt lib', function () use ($ROOT, $tmp) {
         check(is_null(le_valid_email($bad)), 'email rejected: '.json_encode($bad));
     check(le_staging_requested(array('staging' => '1')) === TRUE && le_staging_requested(array()) === FALSE &&
         le_staging_requested(array('staging' => array('x'))) === FALSE, 'staging is a boolean');
-    check(le_newcert_argv('a@b.co', 'x.example.com', TRUE) == array('/usr/bin/issabel-helper', 'ssl_certbot', 'newcertificate', 'a@b.co', 'x.example.com', 'staging'),
+    check(le_newcert_argv('a@b.co', 'x.example.com', TRUE) == array('/usr/bin/tlania-helper', 'ssl_certbot', 'newcertificate', 'a@b.co', 'x.example.com', 'staging'),
         'newcertificate argv with staging');
-    check(le_newcert_argv('a@b.co', 'x.example.com', FALSE) == array('/usr/bin/issabel-helper', 'ssl_certbot', 'newcertificate', 'a@b.co', 'x.example.com'),
+    check(le_newcert_argv('a@b.co', 'x.example.com', FALSE) == array('/usr/bin/tlania-helper', 'ssl_certbot', 'newcertificate', 'a@b.co', 'x.example.com'),
         'newcertificate argv without staging');
     file_put_contents("$tmp/values", "domain=x.example.com\nemail=a@b.co\n");
     check(le_read_values("$tmp/values") == array('domain' => 'x.example.com', 'email' => 'a@b.co'), 'values file read');
@@ -158,9 +158,9 @@ class TxFakeDB
 attempt('password change without a transaction around ALTER USER', function () {
     $db = new TxFakeDB();
     $p = new paloSantoAdvancedSecuritySettings(array(), $db);
-    $r = $p->changeIssabelPBXPassword('Secret-123', array());   // helper issabel-helper ausente aquí: el paso 3 falla
+    $r = $p->changeTlaniaPBXPassword('Secret-123', array());   // helper tlania-helper ausente aquí: el paso 3 falla
     check(is_array($r) && in_array('ALTER', $db->log, TRUE) && !in_array('COMMIT', $db->log, TRUE) && !in_array('ROLLBACK', $db->log, TRUE),
-        'changeIssabelPBXPassword runs UPDATE + ALTER USER without commit()/rollBack() (no PDOException after the implicit commit)');
+        'changeTlaniaPBXPassword runs UPDATE + ALTER USER without commit()/rollBack() (no PDOException after the implicit commit)');
 });
 $idx = file_get_contents("$ROOT/modules/sec_advanced_settings/index.php");
 $m = NULL;

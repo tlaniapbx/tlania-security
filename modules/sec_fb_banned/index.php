@@ -66,10 +66,10 @@ function _moduleContent(&$smarty, $module_name)
     return secCsrfDecorate($content);
 }
 
-// Ejecuta fb_client mediante issabel-helper (array argv, sin shell); devuelve su stdout
+// Ejecuta fb_client mediante tlania-helper (array argv, sin shell); devuelve su stdout
 function fb_client_run(array $args, &$retorno)
 {
-    $cmd = array_merge(array('/usr/bin/issabel-helper', 'fb_client'), $args);
+    $cmd = array_merge(array('/usr/bin/tlania-helper', 'fb_client'), $args);
     $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'),
         1 => array('pipe', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
     if (!is_resource($p)) {
@@ -84,7 +84,7 @@ function fb_client_run(array $args, &$retorno)
 
 function fail2ban_rejected()
 {
-    $jails  = array('sshd', 'asterisk', 'asterisk-ami', 'apache-auth', 'issabel-gui',
+    $jails  = array('sshd', 'asterisk', 'asterisk-ami', 'apache-auth', 'tlania-gui',
                     'postfix', 'postfix-sasl');
     $id = 0;
     $rejected = array();

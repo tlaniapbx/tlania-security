@@ -29,6 +29,6 @@ $arrLangModule=array(
 	"attackLegend" => "Атаку в реальному часі вдалося уникнути",
 	"blockedLegend" => "Зловмисники заблоковані за допомогою Fail2ban",
 	"{0}: Stopped attack from {1}" => "{0}: Зупинено атаку з боку {1}",
-	"My Issabel" => "Мій Сервер Issabel",
+	"My Tlania" => "Мій Сервер Tlania",
 );
 ?>

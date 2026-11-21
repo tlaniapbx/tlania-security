@@ -1,12 +1,12 @@
-# Issabel firewall: loads table inet issabel (nftables) from
+# Tlania firewall: loads table inet tlania (nftables) from
 # /var/www/db/iptables.db at boot. With the firewall disabled in the web
 # interface only the fail2ban drop path is installed. Stopping the unit
 # leaves the rules in place; use the web interface (fwconfig --flush) to
 # disable the firewall. While firewalld is active only the fail2ban drop
-# path is installed (the Issabel rules are not loaded) and a warning is
+# path is installed (the Tlania rules are not loaded) and a warning is
 # logged.
 [Unit]
-Description=Issabel firewall (nftables table inet issabel)
+Description=Tlania firewall (nftables table inet tlania)
 DefaultDependencies=no
 Wants=network-pre.target
 After=local-fs.target firewalld.service
@@ -16,8 +16,8 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/share/issabel/privileged/fwconfig --boot
-ExecReload=/usr/share/issabel/privileged/fwconfig --boot
+ExecStart=/usr/share/tlania/privileged/fwconfig --boot
+ExecReload=/usr/share/tlania/privileged/fwconfig --boot
 
 [Install]
 WantedBy=multi-user.target

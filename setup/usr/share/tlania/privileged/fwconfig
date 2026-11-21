@@ -22,32 +22,32 @@
   | Original Code developer is PaloSanto Solutions.                      |
   +----------------------------------------------------------------------+
 
-  Backend del firewall de Issabel: nftables nativo (tabla inet issabel).
+  Backend del firewall de Tlania: nftables nativo (tabla inet tlania).
 
   El modelo de reglas permanece en /var/www/db/iptables.db (filter, port, whitelist,
   portknock_*, tmp_execute); este helper lo convierte en un único ruleset de nft y
   lo carga de forma atómica con `nft -f`. Estructura (contrato compartido con la
-  acción de fail2ban nftables-issabel):
+  acción de fail2ban nftables-tlania):
 
-    table inet issabel
+    table inet tlania
       set whitelist_v4 / whitelist_v6   (interval)        propiedad de este script
       set f2b_v4 / f2b_v6               (timeout)         propiedad de fail2ban:
                                          se declaran con `add set`, nunca
                                          se vacían ni se eliminan aquí
       set geoip_<cc>_v4 / _v6           (interval)        propiedad de este script
       chain input/forward/output        (base, filter, policy accept)
-      chain issabel_input/_forward/_output, geoip
+      chain tlania_input/_forward/_output, geoip
 
     input: @whitelist accept -> @f2b drop -> ct established,related accept
            -> iif lo accept -> ICMPv6 neighbour discovery accept -> DHCPv6
-           replies accept -> jump geoip -> jump issabel_input (reglas de iptables.db).
+           replies accept -> jump geoip -> jump tlania_input (reglas de iptables.db).
            Los bloqueos van antes del accept de conntrack para que un bloqueo
            también corte los flujos ya establecidos de la dirección bloqueada.
 
   Con el firewall deshabilitado (--flush, o tmp_execute.first_time = 1) la
   tabla conserva solo las reglas drop de f2b para que fail2ban siga funcionando. La misma
   tabla solo-f2b se instala con --load/--boot mientras firewalld está en ejecución
-  (firewalld mantiene su propia tabla; las reglas de Issabel no se cargan entonces):
+  (firewalld mantiene su propia tabla; las reglas de Tlania no se cargan entonces):
   --load termina con código 1, --boot termina con 0 y una advertencia.
 
   Familias de direcciones de una regla: una dirección vacía, "ANY" y 0.0.0.0/0 significan
@@ -65,7 +65,7 @@
   ninguna (servidor detrás de NAT) o no hay datos GeoIP (Tlania T3.8).
 */
 
-define('FW_T', 'inet issabel');     // familia y nombre de la tabla
+define('FW_T', 'inet tlania');     // familia y nombre de la tabla
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     exit(fw_main($_SERVER['argv']));
@@ -77,7 +77,7 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
 
 /**
  * Rutas de programas y datos. Las pruebas las sobrescriben mediante
- * $GLOBALS['ISSABEL_PRIV_PATHS'] (solo en modo biblioteca, nunca desde el
+ * $GLOBALS['TLANIA_PRIV_PATHS'] (solo en modo biblioteca, nunca desde el
  * entorno).
  */
 function fw_path($key)
@@ -89,7 +89,7 @@ function fw_path($key)
         'geoip_dir'     => '/usr/share/GeoIP/GeoLite2-Country-CSV',
         'run_dir'       => '/run',
     );
-    if (isset($GLOBALS['ISSABEL_PRIV_PATHS'][$key])) return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    if (isset($GLOBALS['TLANIA_PRIV_PATHS'][$key])) return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
     return $defaults[$key];
 }
 
@@ -136,7 +136,7 @@ function fw_main(array $argv)
     $options = array(
         'flush'                 => FALSE,   // firewall apagado: conserva solo la ruta drop de fail2ban
         'load'                  => FALSE,   // carga todas las reglas desde la base de datos
-        'boot'                  => FALSE,   // issabel-firewall.service: --load, tabla solo-f2b ante errores de BD
+        'boot'                  => FALSE,   // tlania-firewall.service: --load, tabla solo-f2b ante errores de BD
         'isactive'              => FALSE,
         'save_wl'               => FALSE,
         'isactivegeoip'         => FALSE,
@@ -587,12 +587,12 @@ function fw_geoip_lookup(array $ips)
 /**
  * Direcciones globales (públicas) de las interfaces de este equipo: sin
  * privadas, CGNAT, loopback, enlace local ni rangos reservados. Las pruebas las
- * fijan con $GLOBALS['ISSABEL_PRIV_ADDRS'] (solo en modo biblioteca).
+ * fijan con $GLOBALS['TLANIA_PRIV_ADDRS'] (solo en modo biblioteca).
  */
 function fw_public_addresses()
 {
-    if (isset($GLOBALS['ISSABEL_PRIV_ADDRS'])) {
-        $list = $GLOBALS['ISSABEL_PRIV_ADDRS'];
+    if (isset($GLOBALS['TLANIA_PRIV_ADDRS'])) {
+        $list = $GLOBALS['TLANIA_PRIV_ADDRS'];
     } else {
         $list = array();
         $ifs = function_exists('net_get_interfaces') ? @net_get_interfaces() : FALSE;
@@ -628,7 +628,7 @@ function fw_action_homecountry()
 
 function fw_chain_for($traffic)
 {
-    $map = array('INPUT' => 'issabel_input', 'OUTPUT' => 'issabel_output', 'FORWARD' => 'issabel_forward');
+    $map = array('INPUT' => 'tlania_input', 'OUTPUT' => 'tlania_output', 'FORWARD' => 'tlania_forward');
     $t = strtoupper(trim((string)$traffic));
     return isset($map[$t]) ? $map[$t] : NULL;
 }
@@ -900,9 +900,9 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
 {
     $t = FW_T;
     $warn = array();
-    $own = array('issabel_input', 'issabel_forward', 'issabel_output', 'geoip');
+    $own = array('tlania_input', 'tlania_forward', 'tlania_output', 'geoip');
 
-    $body = array('issabel_input' => array(), 'issabel_forward' => array(), 'issabel_output' => array());
+    $body = array('tlania_input' => array(), 'tlania_forward' => array(), 'tlania_output' => array());
     $geoRows = array();
     foreach ($rules as $r) {
         if (strtoupper(trim((string)$r['protocol'])) == 'GEOIP') {
@@ -944,9 +944,9 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
     $l[] = "add rule $t input icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept";
     $l[] = "add rule $t input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept";   // respuestas DHCPv6
     $l[] = "add rule $t input jump geoip";
-    $l[] = "add rule $t input jump issabel_input";
-    $l[] = "add rule $t forward jump issabel_forward";
-    $l[] = "add rule $t output jump issabel_output";
+    $l[] = "add rule $t input jump tlania_input";
+    $l[] = "add rule $t forward jump tlania_forward";
+    $l[] = "add rule $t output jump tlania_output";
     foreach ($geoRules as $g) $l[] = "add rule $t geoip $g";
     foreach ($body as $chain => $list) {
         foreach ($list as $rule) $l[] = "add rule $t $chain $rule";
@@ -962,7 +962,7 @@ function fw_generate_active(array $rules, array $ports, array $whitelist, array 
 function fw_generate_flush(array $staleSets)
 {
     $t = FW_T;
-    $own = array('issabel_input', 'issabel_forward', 'issabel_output', 'geoip');
+    $own = array('tlania_input', 'tlania_forward', 'tlania_output', 'geoip');
     $l = fw_ruleset_head();
     foreach ($own as $c) $l[] = "add chain $t $c";
     $l[] = fw_interval_set_decl('whitelist_v4', 4);
@@ -1022,7 +1022,7 @@ function fw_apply($text)
     $base = rtrim(fw_path('run_dir'), '/');
     $dir = NULL;
     for ($i = 0; $i < 5 && is_null($dir); $i++) {
-        $d = $base.'/issabel-fwconfig.'.bin2hex(random_bytes(8));
+        $d = $base.'/tlania-fwconfig.'.bin2hex(random_bytes(8));
         if (@mkdir($d, 0700)) $dir = $d;
     }
     if (is_null($dir)) {
@@ -1064,11 +1064,11 @@ function fw_nft_json(array $args)
 
 function fw_nft_chain_exists($chain)
 {
-    $items = fw_nft_json(array('list', 'chain', 'inet', 'issabel', $chain));
+    $items = fw_nft_json(array('list', 'chain', 'inet', 'tlania', $chain));
     if (is_null($items)) return FALSE;
     foreach ($items as $it) {
         if (isset($it['chain']['name']) && $it['chain']['name'] === $chain
-            && isset($it['chain']['table']) && $it['chain']['table'] === 'issabel') return TRUE;
+            && isset($it['chain']['table']) && $it['chain']['table'] === 'tlania') return TRUE;
     }
     return FALSE;
 }
@@ -1088,7 +1088,7 @@ function fw_json_set_refs($node, array &$refs)
  */
 function fw_nft_geoip_rules()
 {
-    $items = fw_nft_json(array('list', 'chain', 'inet', 'issabel', 'geoip'));
+    $items = fw_nft_json(array('list', 'chain', 'inet', 'tlania', 'geoip'));
     $r = array();
     if (is_null($items)) return NULL;
     foreach ($items as $it) {
@@ -1120,10 +1120,10 @@ function fw_live_geoip_sets()
     return array_keys($sets);
 }
 
-// Direcciones almacenadas en un set de la tabla inet issabel.
+// Direcciones almacenadas en un set de la tabla inet tlania.
 function fw_nft_set_elements($set)
 {
-    $items = fw_nft_json(array('list', 'set', 'inet', 'issabel', $set));
+    $items = fw_nft_json(array('list', 'set', 'inet', 'tlania', $set));
     $r = array();
     if (is_null($items)) return $r;
     foreach ($items as $it) {
@@ -1149,7 +1149,7 @@ function fw_firewalld_active()
 
 /**
  * firewalld en ejecución: instala solo la ruta drop de fail2ban (tabla propia, funciona
- * junto a firewalld) e informa que las reglas de Issabel no están
+ * junto a firewalld) e informa que las reglas de Tlania no están
  * cargadas. Devuelve NULL si firewalld no está activo; en otro caso el resultado
  * de la acción: FALSE para --load (las reglas pedidas no se cargaron),
  * TRUE para --boot si la tabla solo-f2b se cargó (la unidad no debe fallar).
@@ -1157,9 +1157,9 @@ function fw_firewalld_active()
 function fw_firewalld_fallback($boot)
 {
     if (!fw_firewalld_active()) return NULL;
-    fw_err(($boot ? 'WARNING' : 'ERR').": firewalld is active. The Issabel firewall manages nftables directly and ".
-        "cannot run together with firewalld: the Issabel firewall rules are not loaded, only the fail2ban ".
-        "drop rules (table inet issabel). Stop and disable firewalld (systemctl disable --now firewalld) and retry.\n");
+    fw_err(($boot ? 'WARNING' : 'ERR').": firewalld is active. The Tlania firewall manages nftables directly and ".
+        "cannot run together with firewalld: the Tlania firewall rules are not loaded, only the fail2ban ".
+        "drop rules (table inet tlania). Stop and disable firewalld (systemctl disable --now firewalld) and retry.\n");
     $ok = fw_apply(fw_generate_flush(fw_live_geoip_sets()));
     return $boot ? $ok : FALSE;
 }
@@ -1200,11 +1200,11 @@ function fw_action_flush()
 
 function fw_action_isactive()
 {
-    if (fw_nft_chain_exists('issabel_input')) {
-        echo "ISSABEL FIREWALL enabled\n";
+    if (fw_nft_chain_exists('tlania_input')) {
+        echo "TLANIA FIREWALL enabled\n";
         return TRUE;
     }
-    echo "ISSABEL FIREWALL disabled\n";
+    echo "TLANIA FIREWALL disabled\n";
     return FALSE;
 }
 
@@ -1262,7 +1262,7 @@ function fw_action_whitelist($op, $addr)
         fw_err("ERR: failed to read the whitelist - ".$e->getMessage()."\n");
         return FALSE;
     }
-    if (!fw_nft_chain_exists('issabel_input')) {
+    if (!fw_nft_chain_exists('tlania_input')) {
         // firewall no activo: nada que actualizar, el próximo --load usa la base de datos
         return TRUE;
     }

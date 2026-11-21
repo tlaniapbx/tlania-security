@@ -22,5 +22,5 @@
 
     $arrConfModule['module_name']       = 'fb_jails';
     $arrConfModule['templates_dir']     = 'themes';
-    $arrConfModule['dsn_conn_database'] = "sqlite3:///$arrConf[issabel_dbdir]/iptables.db";
+    $arrConfModule['dsn_conn_database'] = "sqlite3:///$arrConf[tlania_dbdir]/iptables.db";
 ?>

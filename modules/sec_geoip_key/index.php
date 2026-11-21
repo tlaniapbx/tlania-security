@@ -21,7 +21,7 @@
   +----------------------------------------------------------------------+
   $Id: index.php, Thu 13 May 2021 06:21:48 PM EDT, German Venturino german@issabel.com
 */
-//incluir el framework de issabel
+//incluir el framework de tlania
 include_once "libs/paloSantoForm.class.php";
 
 function _moduleContent(&$smarty, $module_name)
@@ -29,9 +29,9 @@ function _moduleContent(&$smarty, $module_name)
     //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
-    include_once "modules/$module_name/libs/issabelGeoIP_KEY.class.php";
+    include_once "modules/$module_name/libs/tlaniaGeoIP_KEY.class.php";
 
-    //incluir el archivo de idioma según la configuración de issabel
+    //incluir el archivo de idioma según la configuración de tlania
     //si el archivo de idioma no existe, incluir el idioma por defecto (en)
     $lang=get_language();
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
@@ -99,7 +99,7 @@ function viewFormGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $
 
 function saveNewGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $pGeoIP_KEY = new issabelGeoIP_KEY();
+    $pGeoIP_KEY = new tlaniaGeoIP_KEY();
     $arrFormGeoIP_KEY = createFieldForm();
     $oForm = new paloForm($smarty,$arrFormGeoIP_KEY);
 
@@ -131,7 +131,7 @@ function saveNewGeoIP_KEY($smarty, $module_name, $local_templates_dir, &$pDB, $a
 function createFieldForm()
 {
     if (!isset($_POST['key'])) {
-        $pGeoIP_KEY = new issabelGeoIP_KEY();
+        $pGeoIP_KEY = new tlaniaGeoIP_KEY();
         $_POST['key'] = $pGeoIP_KEY->getKey();
     }
 

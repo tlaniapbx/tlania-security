@@ -1,4 +1,4 @@
-/* Envío de correo autenticado (TCP 587, STARTTLS obligatorio; issabel-email
+/* Envío de correo autenticado (TCP 587, STARTTLS obligatorio; tlania-email
  * habilita el servicio submission de postfix): agrega el puerto y su regla ACCEPT
  * antes del REJECT final de INPUT (se agrega al final cuando no hay ninguno); no
  * cambia nada cuando ya existen. */

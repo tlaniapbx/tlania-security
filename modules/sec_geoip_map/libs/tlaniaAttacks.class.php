@@ -22,7 +22,7 @@
   $Id: issabelAttacks.class.php, Fri 26 Mar 2021 07:03:12 PM EDT, nicolas@issabel.com
 */
 
-class issabelAttacks {
+class tlaniaAttacks {
 
     var $_DB;
     var $errMsg;

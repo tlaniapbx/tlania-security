@@ -25,7 +25,7 @@ function _moduleContent(&$smarty, $module_name)
 {
     //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
-    include_once "modules/$module_name/libs/IssabelF2Bservice.class.php";
+    include_once "modules/$module_name/libs/TlaniaF2Bservice.class.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     load_language_module($module_name);
 
@@ -67,13 +67,13 @@ function _moduleContent(&$smarty, $module_name)
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         case 'start':
-            IssabelF2BService::runHelper(array('start'));
+            TlaniaF2BService::runHelper(array('start'));
             $smarty->assign("mb_title", "Message");
             $smarty->assign("mb_message", _tr("Fail2ban has been activated"));
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         case 'stop':
-            IssabelF2BService::runHelper(array('stop'));
+            TlaniaF2BService::runHelper(array('stop'));
             $smarty->assign("mb_title", "Message");
             $smarty->assign("mb_message", _tr("Fail2ban has been deactivated"));
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -87,7 +87,7 @@ function _moduleContent(&$smarty, $module_name)
 
 function reportJails($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $iJails = new IssabelF2BService($pDB);
+    $iJails = new TlaniaF2BService($pDB);
 
     $iJails->creaTablaSiNoExiste();
 
@@ -169,7 +169,7 @@ function NewViewZone($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
         $smarty->assign("IDTEMP", htmlspecialchars($id, ENT_QUOTES, 'UTF-8'));
 
         $titulo = _tr('Edit Jail');
-        $iJails  = new IssabelF2BService($pDB);
+        $iJails  = new TlaniaF2BService($pDB);
         $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
         if (!is_array($result))
             return reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -192,7 +192,7 @@ function NewViewZone($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
         $smarty->assign("IDTEMP", htmlspecialchars($id, ENT_QUOTES, 'UTF-8'));
 
         $titulo = _tr('View Jail');
-        $iJails = new IssabelF2BService($pDB);
+        $iJails = new TlaniaF2BService($pDB);
         $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
         if (!is_array($result))
             return reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -283,9 +283,9 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
     $isError    = false;
 
     // Whitelist: direcciones IPv4/IPv6 o CIDRs, guardadas separadas por un espacio
-    $ignoreip = IssabelF2BService::normalizeIgnoreIp($ignoreip);
+    $ignoreip = TlaniaF2BService::normalizeIgnoreIp($ignoreip);
 
-    $iJails = new IssabelF2BService($pDB);
+    $iJails = new TlaniaF2BService($pDB);
 
     $strErrorMsg = "<b>"._tr('The following fields contain errors').":</b><br/>";
     if (!ctype_digit((string)$id_except)) {

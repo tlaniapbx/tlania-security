@@ -18,7 +18,7 @@
  * con un array argv, nunca mediante un shell.
  */
 
-define('LE_HELPER', '/usr/bin/issabel-helper');
+define('LE_HELPER', '/usr/bin/tlania-helper');
 define('LE_VALUES_FILE', '/etc/letsencrypt/values');
 // certbot es solo una dependencia débil (hoy no instalable en AlmaLinux 10.2)
 define('LE_CERTBOT', '/usr/bin/certbot');

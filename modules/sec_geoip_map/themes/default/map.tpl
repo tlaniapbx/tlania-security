@@ -135,7 +135,7 @@ am4core.ready(function() {
     imageSeriesHome = chart.series.push(new am4maps.MapImageSeries());
     var imageSeriesHomeTemplate = imageSeriesHome.mapImages.template;
     var marker = imageSeriesHomeTemplate.createChild(am4core.Image);
-    marker.href = "modules/sec_geoip_map/images/gota-issabel.png";
+    marker.href = "modules/sec_geoip_map/images/gota-tlania.png";
     marker.width = 40;
     marker.height = 40;
     marker.nonScaling = true;
@@ -245,7 +245,7 @@ am4core.ready(function() {
                 imageSeriesHome.addData({
                     "latitude":  lat,
                     "longitude": lon,
-                    "title": lang["My Issabel"]
+                    "title": lang["My Tlania"]
                 });
             }
             function addHomeFromCountry() {

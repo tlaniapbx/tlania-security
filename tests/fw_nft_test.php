@@ -1,7 +1,7 @@
 <?php
 /*
- * Pruebas del backend nftables de setup/usr/share/issabel/privileged/fwconfig
- * (tabla inet issabel, ver el encabezado de fwconfig para la estructura).
+ * Pruebas del backend nftables de setup/usr/share/tlania/privileged/fwconfig
+ * (tabla inet tlania, ver el encabezado de fwconfig para la estructura).
  *
  * Los comandos externos (nft, systemctl) se reemplazan por un stub que registra su
  * argv (JSON, una llamada por línea; para `nft -f FILE` también el contenido del archivo y
@@ -20,7 +20,7 @@ set_error_handler(function ($no, $str, $file, $line) {
 });
 
 $ROOT = dirname(__DIR__);
-$FWCONFIG = getenv('FW_TEST_FWCONFIG') ?: "$ROOT/setup/usr/share/issabel/privileged/fwconfig";   // anulación: ejecución RED contra otra copia
+$FWCONFIG = getenv('FW_TEST_FWCONFIG') ?: "$ROOT/setup/usr/share/tlania/privileged/fwconfig";   // anulación: ejecución RED contra otra copia
 $failures = 0;
 $passes = 0;
 
@@ -43,7 +43,7 @@ function rrmdir($d)
 }
 
 // ---------------------------------------------------------------- stub setup
-$tmp = rtrim(sys_get_temp_dir(), '/').'/issabel-fw-test-'.getmypid();
+$tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-fw-test-'.getmypid();
 rrmdir($tmp);
 mkdir($tmp, 0700, TRUE);
 $bin = "$tmp/bin";
@@ -117,7 +117,7 @@ if (!function_exists('fw_main')) {
 }
 
 $GEO = "$tmp/geoip";
-$GLOBALS['ISSABEL_PRIV_PATHS'] = array(
+$GLOBALS['TLANIA_PRIV_PATHS'] = array(
     'nft' => "$bin/nft", 'systemctl' => "$bin/systemctl",
     'iptables_db' => "$tmp/iptables.db", 'geoip_dir' => "$tmp/nogeoip", 'run_dir' => "$tmp/run",
 );
@@ -180,10 +180,10 @@ function nft_json(array $items)
 }
 function json_chain($name, array $rules = array())
 {
-    $items = array(array('chain' => array('family' => 'inet', 'table' => 'issabel', 'name' => $name, 'handle' => 3)));
+    $items = array(array('chain' => array('family' => 'inet', 'table' => 'tlania', 'name' => $name, 'handle' => 3)));
     $h = 10;
     foreach ($rules as $expr) {
-        $items[] = array('rule' => array('family' => 'inet', 'table' => 'issabel', 'chain' => $name, 'handle' => $h++, 'expr' => $expr));
+        $items[] = array('rule' => array('family' => 'inet', 'table' => 'tlania', 'chain' => $name, 'handle' => $h++, 'expr' => $expr));
     }
     return nft_json($items);
 }
@@ -198,7 +198,7 @@ function geo_expr($set, $verdict)
     $e[] = array($verdict => NULL);
     return $e;
 }
-$ACTIVE_FX = array('nft -j list chain inet issabel issabel_input' => json_chain('issabel_input'));
+$ACTIVE_FX = array('nft -j list chain inet tlania tlania_input' => json_chain('tlania_input'));
 
 // -------------------------------------------------------------- GeoIP fixture
 mkdir($GEO, 0700);
@@ -271,7 +271,7 @@ check(isset($c[0]['argv']) && $c[0]['argv'] === array('systemctl', 'is-active', 
 function input_chain($text)
 {
     $r = array();
-    foreach (explode("\n", $text) as $line) if (strpos($line, 'add rule inet issabel input ') === 0) $r[] = substr($line, 28);
+    foreach (explode("\n", $text) as $line) if (strpos($line, 'add rule inet tlania input ') === 0) $r[] = substr($line, 28);
     return $r;
 }
 $INPUT_ORDER = array(
@@ -284,12 +284,12 @@ $INPUT_ORDER = array(
     'icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, nd-router-solicit } accept',
     'ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept',
     'jump geoip',
-    'jump issabel_input',
+    'jump tlania_input',
 );
 check(count($l) == 1 && input_chain($l[0]['file']) === $INPUT_ORDER,
-    'input chain: whitelist -> f2b drop -> established/related -> lo -> ICMPv6 ND -> DHCPv6 -> geoip -> issabel_input');
+    'input chain: whitelist -> f2b drop -> established/related -> lo -> ICMPv6 ND -> DHCPv6 -> geoip -> tlania_input');
 if (count($l) == 1 && input_chain($l[0]['file']) !== $INPUT_ORDER) echo implode("\n", input_chain($l[0]['file']))."\n";
-check(count($l) == 1 && strpos($l[0]['file'], "add rule inet issabel input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept\n") !== FALSE,
+check(count($l) == 1 && strpos($l[0]['file'], "add rule inet tlania input ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept\n") !== FALSE,
     'DHCPv6 replies (fe80::/10 udp 547 -> 546) accepted in the base input chain');
 
 // los sets f2b nunca se tocan
@@ -297,12 +297,12 @@ echo "--- fail2ban sets survive every ruleset\n";
 function f2b_safe($text)
 {
     foreach (explode("\n", $text) as $line) {
-        if (preg_match('/^(flush|delete|destroy) (set|element) inet issabel f2b_/', $line)) return FALSE;
+        if (preg_match('/^(flush|delete|destroy) (set|element) inet tlania f2b_/', $line)) return FALSE;
         if (preg_match('/^(flush|delete|destroy) (table|ruleset)/', $line)) return FALSE;
         if (preg_match('/^flush ruleset/', $line)) return FALSE;
     }
-    return strpos($text, "add set inet issabel f2b_v4 { type ipv4_addr; flags timeout; }\n") !== FALSE
-        && strpos($text, "add set inet issabel f2b_v6 { type ipv6_addr; flags timeout; }\n") !== FALSE;
+    return strpos($text, "add set inet tlania f2b_v4 { type ipv4_addr; flags timeout; }\n") !== FALSE
+        && strpos($text, "add set inet tlania f2b_v6 { type ipv6_addr; flags timeout; }\n") !== FALSE;
 }
 $all = array(
     'active' => fw_generate_active(array(), array(), array(), array('geoip_cn_v4'))[0],
@@ -312,7 +312,7 @@ $all = array(
 );
 foreach ($all as $k => $text) {
     if ($k == 'geoip' || $k == 'whitelist') {
-        check(strpos($text, 'f2b') === FALSE && strpos($text, 'flush chain inet issabel input') === FALSE, "$k update leaves f2b sets and base chains alone");
+        check(strpos($text, 'f2b') === FALSE && strpos($text, 'flush chain inet tlania input') === FALSE, "$k update leaves f2b sets and base chains alone");
     } else {
         check(f2b_safe($text), "$k ruleset declares f2b sets with add and never flushes/deletes them");
     }
@@ -320,38 +320,38 @@ foreach ($all as $k => $text) {
 
 // ================================================================ --flush output
 echo "--- --flush\n";
-fixtures(array('nft -j list chain inet issabel geoip' => json_chain('geoip', array(geo_expr('geoip_cn_v4', 'drop'), geo_expr('geoip_cn_v6', 'drop')))));
+fixtures(array('nft -j list chain inet tlania geoip' => json_chain('geoip', array(geo_expr('geoip_cn_v4', 'drop'), geo_expr('geoip_cn_v6', 'drop')))));
 list($rc, $out, $err) = run(array('--flush'));
 $l = loaded();
-$expect = "add table inet issabel
-add set inet issabel f2b_v4 { type ipv4_addr; flags timeout; }
-add set inet issabel f2b_v6 { type ipv6_addr; flags timeout; }
-add chain inet issabel input { type filter hook input priority filter; policy accept; }
-add chain inet issabel forward { type filter hook forward priority filter; policy accept; }
-add chain inet issabel output { type filter hook output priority filter; policy accept; }
-add chain inet issabel issabel_input
-add chain inet issabel issabel_forward
-add chain inet issabel issabel_output
-add chain inet issabel geoip
-add set inet issabel whitelist_v4 { type ipv4_addr; flags interval; auto-merge; }
-add set inet issabel whitelist_v6 { type ipv6_addr; flags interval; auto-merge; }
-flush chain inet issabel input
-flush chain inet issabel forward
-flush chain inet issabel output
-flush chain inet issabel issabel_input
-flush chain inet issabel issabel_forward
-flush chain inet issabel issabel_output
-flush chain inet issabel geoip
-delete chain inet issabel issabel_input
-delete chain inet issabel issabel_forward
-delete chain inet issabel issabel_output
-delete chain inet issabel geoip
-flush set inet issabel whitelist_v4
-flush set inet issabel whitelist_v6
-delete set inet issabel geoip_cn_v4
-delete set inet issabel geoip_cn_v6
-add rule inet issabel input ip saddr @f2b_v4 drop
-add rule inet issabel input ip6 saddr @f2b_v6 drop
+$expect = "add table inet tlania
+add set inet tlania f2b_v4 { type ipv4_addr; flags timeout; }
+add set inet tlania f2b_v6 { type ipv6_addr; flags timeout; }
+add chain inet tlania input { type filter hook input priority filter; policy accept; }
+add chain inet tlania forward { type filter hook forward priority filter; policy accept; }
+add chain inet tlania output { type filter hook output priority filter; policy accept; }
+add chain inet tlania tlania_input
+add chain inet tlania tlania_forward
+add chain inet tlania tlania_output
+add chain inet tlania geoip
+add set inet tlania whitelist_v4 { type ipv4_addr; flags interval; auto-merge; }
+add set inet tlania whitelist_v6 { type ipv6_addr; flags interval; auto-merge; }
+flush chain inet tlania input
+flush chain inet tlania forward
+flush chain inet tlania output
+flush chain inet tlania tlania_input
+flush chain inet tlania tlania_forward
+flush chain inet tlania tlania_output
+flush chain inet tlania geoip
+delete chain inet tlania tlania_input
+delete chain inet tlania tlania_forward
+delete chain inet tlania tlania_output
+delete chain inet tlania geoip
+flush set inet tlania whitelist_v4
+flush set inet tlania whitelist_v6
+delete set inet tlania geoip_cn_v4
+delete set inet tlania geoip_cn_v6
+add rule inet tlania input ip saddr @f2b_v4 drop
+add rule inet tlania input ip6 saddr @f2b_v6 drop
 ";
 check($rc === 0 && count($l) == 1 && $l[0]['file'] === $expect, '--flush keeps only the f2b drop path (and removes live GeoIP sets)');
 
@@ -360,44 +360,44 @@ db_set_active($pdo, FALSE);
 fixtures(array());
 list($rc) = run(array('--load'));
 $l = loaded();
-check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE
-    && strpos($l[0]['file'], "add rule inet issabel input ip saddr @f2b_v4 drop\n") !== FALSE, '--load with first_time=1 installs the f2b-only table');
+check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') === FALSE
+    && strpos($l[0]['file'], "add rule inet tlania input ip saddr @f2b_v4 drop\n") !== FALSE, '--load with first_time=1 installs the f2b-only table');
 list($rc) = run(array('--boot'));
 $l = loaded();
-check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE, '--boot with the firewall inactive installs the f2b-only table');
+check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') === FALSE, '--boot with the firewall inactive installs the f2b-only table');
 db_set_active($pdo, TRUE);
 list($rc) = run(array('--boot'));
 $l = loaded();
 check($rc === 0 && count($l) == 1 && $l[0]['file'] === $golden, '--boot with the firewall active loads the full ruleset');
 
 // --boot sin una base de datos utilizable: tabla solo-f2b, salida distinta de cero
-$GLOBALS['ISSABEL_PRIV_PATHS']['iptables_db'] = "$tmp/missing-dir/iptables.db";
+$GLOBALS['TLANIA_PRIV_PATHS']['iptables_db'] = "$tmp/missing-dir/iptables.db";
 fixtures(array());
 list($rc, $out, $err) = run(array('--boot'));
 $l = loaded();
-check($rc === 1 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE && strpos($err, 'ERR:') !== FALSE,
+check($rc === 1 && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') === FALSE && strpos($err, 'ERR:') !== FALSE,
     '--boot with an unreadable DB installs the f2b-only table and fails');
 list($rc) = run(array('--load'));
 check($rc === 1 && count(loaded()) == 0, '--load with an unreadable DB fails without touching nft');
-$GLOBALS['ISSABEL_PRIV_PATHS']['iptables_db'] = "$tmp/iptables.db";
+$GLOBALS['TLANIA_PRIV_PATHS']['iptables_db'] = "$tmp/iptables.db";
 
 // ================================================================ firewalld
 echo "--- firewalld refusal\n";
-// firewalld en ejecución: las reglas de Issabel no se cargan, pero sí la tabla solo-f2b
-// (tabla propia inet issabel, funciona junto a firewalld), de modo que los bloqueos de
+// firewalld en ejecución: las reglas de Tlania no se cargan, pero sí la tabla solo-f2b
+// (tabla propia inet tlania, funciona junto a firewalld), de modo que los bloqueos de
 // fail2ban siguen aplicándose. --load sale con 1 (reglas no cargadas), --boot sale con 0 (advertencia).
 fixtures(array('systemctl is-active --quiet firewalld.service' => array('rc' => 0)));
 list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
-check($rc === 1 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE
-    && strpos($l[0]['file'], "add rule inet issabel input ip saddr @f2b_v4 drop\n") !== FALSE
-    && strpos($err, 'firewalld is active') !== FALSE && strpos($err, 'Issabel firewall rules are not loaded') !== FALSE,
+check($rc === 1 && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') === FALSE
+    && strpos($l[0]['file'], "add rule inet tlania input ip saddr @f2b_v4 drop\n") !== FALSE
+    && strpos($err, 'firewalld is active') !== FALSE && strpos($err, 'Tlania firewall rules are not loaded') !== FALSE,
     '--load with firewalld active installs the f2b-only table, reports the rules are not loaded, exits 1');
 list($rc, $out, $err) = run(array('--boot'));
 $l = loaded();
-check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump issabel_input') === FALSE
-    && strpos($l[0]['file'], "add rule inet issabel input ip6 saddr @f2b_v6 drop\n") !== FALSE
-    && strpos($err, 'Issabel firewall rules are not loaded') !== FALSE,
+check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') === FALSE
+    && strpos($l[0]['file'], "add rule inet tlania input ip6 saddr @f2b_v6 drop\n") !== FALSE
+    && strpos($err, 'Tlania firewall rules are not loaded') !== FALSE,
     '--boot with firewalld active installs the f2b-only table with a warning, exits 0');
 fixtures(array('systemctl is-active --quiet firewalld.service' => array('rc' => 0), 'nft -f FILE' => array('rc' => 1)));
 list($rc, $out, $err) = run(array('--boot'));
@@ -447,22 +447,22 @@ list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
 $text = count($l) ? $l[0]['file'] : '';
 $want = array(
-    'add rule inet issabel issabel_input iifname "eth0" ip6 saddr 2001:db8::/32 tcp dport 22 accept',
-    'add rule inet issabel issabel_input ip saddr 192.168.1.0/24 tcp dport 2222 accept',
-    'add rule inet issabel issabel_input ip saddr 10.0.0.0/24 udp dport 5004-5082 drop',
-    'add rule inet issabel issabel_input ip6 saddr 2001:db8::5 meta l4proto ipv6-icmp accept',
-    'add rule inet issabel issabel_input meta l4proto { icmp, ipv6-icmp } accept',
-    'add rule inet issabel issabel_input ct state new accept',
-    'add rule inet issabel issabel_input meta nfproto ipv6 drop',
-    'add rule inet issabel issabel_input meta nfproto ipv6 meta l4proto ipv6-icmp accept',
-    'add rule inet issabel issabel_input udp dport 5004-5082 accept',
-    'add rule inet issabel issabel_input ip daddr 192.0.2.1 drop',
-    'add rule inet issabel issabel_input ip6 daddr 2001:db8::9 drop',
-    'add rule inet issabel issabel_forward iifname "eth1" oifname "eth2" reject',
-    'add rule inet issabel issabel_output oifname "eth0" ip daddr 198.51.100.1 drop',
+    'add rule inet tlania tlania_input iifname "eth0" ip6 saddr 2001:db8::/32 tcp dport 22 accept',
+    'add rule inet tlania tlania_input ip saddr 192.168.1.0/24 tcp dport 2222 accept',
+    'add rule inet tlania tlania_input ip saddr 10.0.0.0/24 udp dport 5004-5082 drop',
+    'add rule inet tlania tlania_input ip6 saddr 2001:db8::5 meta l4proto ipv6-icmp accept',
+    'add rule inet tlania tlania_input meta l4proto { icmp, ipv6-icmp } accept',
+    'add rule inet tlania tlania_input ct state new accept',
+    'add rule inet tlania tlania_input meta nfproto ipv6 drop',
+    'add rule inet tlania tlania_input meta nfproto ipv6 meta l4proto ipv6-icmp accept',
+    'add rule inet tlania tlania_input udp dport 5004-5082 accept',
+    'add rule inet tlania tlania_input ip daddr 192.0.2.1 drop',
+    'add rule inet tlania tlania_input ip6 daddr 2001:db8::9 drop',
+    'add rule inet tlania tlania_forward iifname "eth1" oifname "eth2" reject',
+    'add rule inet tlania tlania_output oifname "eth0" ip daddr 198.51.100.1 drop',
 );
 $got = array();
-foreach (explode("\n", $text) as $line) if (preg_match('/^add rule inet issabel issabel_/', $line)) $got[] = $line;
+foreach (explode("\n", $text) as $line) if (preg_match('/^add rule inet tlania tlania_/', $line)) $got[] = $line;
 check($rc === 0 && $got === $want, 'valid rows translated in rule_order (IPv4, IPv6, family-neutral, ::/0 IPv6 only), invalid rows not emitted');
 if ($got !== $want) echo implode("\n", $got)."\n";
 check(substr_count($err, 'rule skipped') == 12, 'each invalid row reported (12)');
@@ -485,7 +485,7 @@ fixtures(array());
 list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
 $text = count($l) ? $l[0]['file'] : '';
-check($rc === 0 && strpos($text, 'geoip_') === FALSE && strpos($text, 'add rule inet issabel issabel_input accept') !== FALSE,
+check($rc === 0 && strpos($text, 'geoip_') === FALSE && strpos($text, 'add rule inet tlania tlania_input accept') !== FALSE,
     'without GeoIP data the rest of the firewall loads, no GeoIP sets/rules');
 check(strpos($err, 'GeoIP country data not found') !== FALSE && strpos($err, '5 GeoIP rule(s) skipped') !== FALSE, 'missing GeoIP data warned');
 list($rc, $out) = run(array('--isactivegeoip'));
@@ -493,7 +493,7 @@ check($rc === 1 && strpos($out, 'not installed') !== FALSE, '--isactivegeoip fai
 // con el fixture CSV (archivos en un subdirectorio con fecha, como en el zip de MaxMind)
 mkdir("$tmp/geozip");
 rename($GEO, "$tmp/geozip/GeoLite2-Country-CSV_20261110");
-$GLOBALS['ISSABEL_PRIV_PATHS']['geoip_dir'] = "$tmp/geozip";
+$GLOBALS['TLANIA_PRIV_PATHS']['geoip_dir'] = "$tmp/geozip";
 list($rc, $out) = run(array('--isactivegeoip'));
 check($rc === 0 && $out === '', '--isactivegeoip succeeds with data (dated subdirectory)');
 fixtures(array());
@@ -501,51 +501,51 @@ list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
 $text = count($l) ? $l[0]['file'] : '';
 $geoRules = array();
-foreach (explode("\n", $text) as $line) if (strpos($line, 'add rule inet issabel geoip ') === 0) $geoRules[] = $line;
+foreach (explode("\n", $text) as $line) if (strpos($line, 'add rule inet tlania geoip ') === 0) $geoRules[] = $line;
 $wantGeo = array(
-    'add rule inet issabel geoip ip saddr @geoip_us_v4 return',
-    'add rule inet issabel geoip ip6 saddr @geoip_us_v6 return',
-    'add rule inet issabel geoip ip saddr @geoip_de_v4 ct state new drop',
-    'add rule inet issabel geoip ip6 saddr @geoip_de_v6 ct state new drop',
-    'add rule inet issabel geoip ip saddr @geoip_fr_v4 ct state new drop',
-    'add rule inet issabel geoip ip6 saddr @geoip_fr_v6 ct state new drop',
-    'add rule inet issabel geoip ip saddr @geoip_cn_v4 ct state new drop',
-    'add rule inet issabel geoip ip6 saddr @geoip_cn_v6 ct state new drop',
+    'add rule inet tlania geoip ip saddr @geoip_us_v4 return',
+    'add rule inet tlania geoip ip6 saddr @geoip_us_v6 return',
+    'add rule inet tlania geoip ip saddr @geoip_de_v4 ct state new drop',
+    'add rule inet tlania geoip ip6 saddr @geoip_de_v6 ct state new drop',
+    'add rule inet tlania geoip ip saddr @geoip_fr_v4 ct state new drop',
+    'add rule inet tlania geoip ip6 saddr @geoip_fr_v6 ct state new drop',
+    'add rule inet tlania geoip ip saddr @geoip_cn_v4 ct state new drop',
+    'add rule inet tlania geoip ip6 saddr @geoip_cn_v6 ct state new drop',
 );
 check($rc === 0 && $geoRules === $wantGeo, 'GeoIP rules: ACCEPT returns, DROP per country, continent EU expanded');
 if ($geoRules !== $wantGeo) echo implode("\n", $geoRules)."\n";
-check(strpos($text, "add set inet issabel geoip_cn_v4 { type ipv4_addr; flags interval; auto-merge; }\nflush set inet issabel geoip_cn_v4\nadd element inet issabel geoip_cn_v4 { 1.0.1.0/24, 1.0.2.0/23 }\n") !== FALSE,
+check(strpos($text, "add set inet tlania geoip_cn_v4 { type ipv4_addr; flags interval; auto-merge; }\nflush set inet tlania geoip_cn_v4\nadd element inet tlania geoip_cn_v4 { 1.0.1.0/24, 1.0.2.0/23 }\n") !== FALSE,
     'country set built from the Blocks CSV');
-check(strpos($text, 'add element inet issabel geoip_us_v4 { 8.8.8.0/24, 9.9.9.0/24 }') !== FALSE, 'registered_country_geoname_id used when geoname_id is empty');
-check(strpos($text, 'add element inet issabel geoip_us_v6 { 2001:db8::/32 }') !== FALSE, 'IPv6 country set');
-check(strpos($text, 'add element inet issabel geoip_cn_v6') === FALSE && strpos($text, "add set inet issabel geoip_cn_v6 {") !== FALSE,
+check(strpos($text, 'add element inet tlania geoip_us_v4 { 8.8.8.0/24, 9.9.9.0/24 }') !== FALSE, 'registered_country_geoname_id used when geoname_id is empty');
+check(strpos($text, 'add element inet tlania geoip_us_v6 { 2001:db8::/32 }') !== FALSE, 'IPv6 country set');
+check(strpos($text, 'add element inet tlania geoip_cn_v6') === FALSE && strpos($text, "add set inet tlania geoip_cn_v6 {") !== FALSE,
     'empty country set declared without elements');
 check(strpos($text, '10.0.0.0/8') === FALSE && strpos($text, 'flush ruleset') === FALSE, 'invalid CSV network ignored');
 check(strpos($err, 'invalid country code') !== FALSE && strpos($err, 'invalid continent code') !== FALSE
     && strpos($err, 'only supported for INPUT') !== FALSE, 'invalid GeoIP rows reported');
-check(strpos($text, "jump geoip\nadd rule inet issabel input jump issabel_input\n") !== FALSE, 'input jumps geoip before issabel_input');
+check(strpos($text, "jump geoip\nadd rule inet tlania input jump tlania_input\n") !== FALSE, 'input jumps geoip before tlania_input');
 
 // ============================================================== listing (JSON)
 echo "--- nft -j parsing\n";
 fixtures($ACTIVE_FX);
 list($rc, $out) = run(array('--isactive'));
-check($rc === 0 && $out === "ISSABEL FIREWALL enabled\n", '--isactive enabled from nft -j chain listing');
+check($rc === 0 && $out === "TLANIA FIREWALL enabled\n", '--isactive enabled from nft -j chain listing');
 fixtures(array());
 list($rc, $out) = run(array('--isactive'));
-check($rc === 1 && $out === "ISSABEL FIREWALL disabled\n", '--isactive disabled when the chain is missing');
-fixtures(array('nft -j list chain inet issabel issabel_input' => 'not json'));
+check($rc === 1 && $out === "TLANIA FIREWALL disabled\n", '--isactive disabled when the chain is missing');
+fixtures(array('nft -j list chain inet tlania tlania_input' => 'not json'));
 list($rc, $out) = run(array('--isactive'));
-check($rc === 1 && $out === "ISSABEL FIREWALL disabled\n", '--isactive disabled on unparsable output');
-fixtures(array('nft -j list chain inet issabel issabel_input' => json_chain('other')));
+check($rc === 1 && $out === "TLANIA FIREWALL disabled\n", '--isactive disabled on unparsable output');
+fixtures(array('nft -j list chain inet tlania tlania_input' => json_chain('other')));
 list($rc) = run(array('--isactive'));
-check($rc === 1, '--isactive requires the issabel_input chain object');
+check($rc === 1, '--isactive requires the tlania_input chain object');
 
 $geoChain = json_chain('geoip', array(
     geo_expr('geoip_us_v4', 'return'), geo_expr('geoip_us_v6', 'return'),
     geo_expr('geoip_cn_v4', 'drop'), geo_expr('geoip_cn_v6', 'drop'),
     geo_expr('geoip_ru_v4', 'reject'), geo_expr('geoip_br_v4', 'accept'),
 ));
-fixtures(array('nft -j list chain inet issabel geoip' => $geoChain));
+fixtures(array('nft -j list chain inet tlania geoip' => $geoChain));
 list($rc, $out) = run(array('--listgeoblocked'));
 check($rc === 0 && $out === 'CN,RU', '--listgeoblocked lists DROP/REJECT countries');
 list($rc, $out) = run(array('--listgeopass'));
@@ -554,16 +554,16 @@ fixtures(array());
 list($rc, $out) = run(array('--listgeoblocked'));
 check($rc === 0 && $out === '', '--listgeoblocked prints nothing without the chain');
 
-$f2b4 = nft_json(array(array('set' => array('family' => 'inet', 'name' => 'f2b_v4', 'table' => 'issabel', 'type' => 'ipv4_addr',
+$f2b4 = nft_json(array(array('set' => array('family' => 'inet', 'name' => 'f2b_v4', 'table' => 'tlania', 'type' => 'ipv4_addr',
     'handle' => 4, 'flags' => array('timeout'), 'elem' => array(
         array('elem' => array('val' => '1.0.1.5', 'timeout' => 600, 'expires' => 590)),
         array('elem' => array('val' => '9.9.9.9', 'timeout' => 600, 'expires' => 100)),
         '8.8.8.8',
         array('elem' => array('val' => '192.0.2.1', 'timeout' => 600, 'expires' => 100)),
     )))));
-$f2b6 = nft_json(array(array('set' => array('family' => 'inet', 'name' => 'f2b_v6', 'table' => 'issabel', 'type' => 'ipv6_addr',
+$f2b6 = nft_json(array(array('set' => array('family' => 'inet', 'name' => 'f2b_v6', 'table' => 'tlania', 'type' => 'ipv6_addr',
     'handle' => 5, 'flags' => array('timeout'), 'elem' => array(array('elem' => array('val' => '2a00:1450::1', 'timeout' => 60, 'expires' => 30)))))));
-fixtures(array('nft -j list set inet issabel f2b_v4' => $f2b4, 'nft -j list set inet issabel f2b_v6' => $f2b6));
+fixtures(array('nft -j list set inet tlania f2b_v4' => $f2b4, 'nft -j list set inet tlania f2b_v6' => $f2b6));
 list($rc, $out) = run(array('--listfail2banblocked'));
 $j = json_decode($out, TRUE);
 check($rc === 0 && is_array($j) && $j == array('CN' => 1, 'US' => 2, 'ZZ' => 1, 'DE' => 1), '--listfail2banblocked counts bans per country from the f2b sets');
@@ -572,16 +572,16 @@ list($rc, $out) = run(array('--listfail2banblocked'));
 check($rc === 0 && $out === '[]', '--listfail2banblocked prints [] with no bans');
 // Tlania T3.8: --homecountry busca las direcciones globales de este equipo en la base GeoIP
 // local (sin consultas de red); las direcciones privadas, CGNAT o de loopback no cuentan
-$GLOBALS['ISSABEL_PRIV_ADDRS'] = array('127.0.0.1', '10.0.0.5', '100.64.0.1', 'fe80::1', '8.8.8.8');
+$GLOBALS['TLANIA_PRIV_ADDRS'] = array('127.0.0.1', '10.0.0.5', '100.64.0.1', 'fe80::1', '8.8.8.8');
 list($rc, $out) = run(array('--homecountry'));
 check($rc === 0 && $out === 'US,8.8.8.8' && count(calls()) == 0, '--homecountry: public address looked up in the local GeoIP data, no network call');
-$GLOBALS['ISSABEL_PRIV_ADDRS'] = array('192.168.1.2', '172.16.19.105', '100.64.0.1');
+$GLOBALS['TLANIA_PRIV_ADDRS'] = array('192.168.1.2', '172.16.19.105', '100.64.0.1');
 list($rc, $out) = run(array('--homecountry'));
 check($rc === 0 && $out === 'ZZ' && count(calls()) == 0, '--homecountry: only private addresses (behind NAT) -> ZZ');
-$GLOBALS['ISSABEL_PRIV_ADDRS'] = array();
+$GLOBALS['TLANIA_PRIV_ADDRS'] = array();
 list($rc, $out) = run(array('--homecountry'));
 check($rc === 0 && $out === 'ZZ' && count(calls()) == 0, '--homecountry answers ZZ without any network call');
-unset($GLOBALS['ISSABEL_PRIV_ADDRS']);
+unset($GLOBALS['TLANIA_PRIV_ADDRS']);
 $tpl = file_get_contents("$ROOT/modules/sec_geoip_map/themes/default/map.tpl");
 check(strpos($tpl, 'ipwhois') === FALSE && strpos($tpl, '$.ajax("//') === FALSE,
     'GeoIP map: the browser asks no third-party service for the server location');
@@ -594,17 +594,17 @@ fixtures($ACTIVE_FX);
 list($rc) = run(array('--add_wl', '192.0.2.44'));
 $l = loaded();
 $text = count($l) ? $l[0]['file'] : '';
-check($rc === 0 && count($l) == 1 && strpos($text, 'flush set inet issabel whitelist_v4') !== FALSE
-    && strpos($text, 'add element inet issabel whitelist_v4 { 203.0.113.5, 198.51.100.0/24, 192.0.2.44 }') !== FALSE
-    && strpos($text, 'add element inet issabel whitelist_v6 { 2001:db8:1::/48 }') !== FALSE, '--add_wl updates the whitelist sets');
+check($rc === 0 && count($l) == 1 && strpos($text, 'flush set inet tlania whitelist_v4') !== FALSE
+    && strpos($text, 'add element inet tlania whitelist_v4 { 203.0.113.5, 198.51.100.0/24, 192.0.2.44 }') !== FALSE
+    && strpos($text, 'add element inet tlania whitelist_v6 { 2001:db8:1::/48 }') !== FALSE, '--add_wl updates the whitelist sets');
 check(strpos($text, 'chain') === FALSE && strpos($text, 'f2b') === FALSE, '--add_wl does not reload chains');
 list($rc) = run(array('--remove_wl', '203.0.113.5'));
 $l = loaded();
 $text = count($l) ? $l[0]['file'] : '';
-check($rc === 0 && strpos($text, 'add element inet issabel whitelist_v4 { 198.51.100.0/24 }') !== FALSE, '--remove_wl drops the address from the set');
+check($rc === 0 && strpos($text, 'add element inet tlania whitelist_v4 { 198.51.100.0/24 }') !== FALSE, '--remove_wl drops the address from the set');
 list($rc) = run(array('--remove_wl=2001:db8:1::/48'));
 $l = loaded();
-check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'add element inet issabel whitelist_v6') === FALSE, '--remove_wl=IPv6 empties whitelist_v6');
+check($rc === 0 && count($l) == 1 && strpos($l[0]['file'], 'add element inet tlania whitelist_v6') === FALSE, '--remove_wl=IPv6 empties whitelist_v6');
 fixtures(array());
 list($rc) = run(array('--add_wl', '192.0.2.44'));
 check($rc === 0 && count(loaded()) == 0, '--add_wl with the firewall inactive only validates');
@@ -615,15 +615,15 @@ check($rc === 0 && count(loaded()) == 1, '--save_wl resynchronises the sets');
 // ======================================================== country options
 echo "--- country options\n";
 $pdo->exec("DELETE FROM filter WHERE protocol = 'GEOIP'");
-fixtures($ACTIVE_FX + array('nft -j list chain inet issabel geoip' => json_chain('geoip', array(geo_expr('geoip_ru_v4', 'drop')))));
+fixtures($ACTIVE_FX + array('nft -j list chain inet tlania geoip' => json_chain('geoip', array(geo_expr('geoip_ru_v4', 'drop')))));
 list($rc) = run(array('--block_country=CN'));
 $rowsCN = $pdo->query("SELECT target, rule_order, traffic, eth_in FROM filter WHERE protocol = 'GEOIP' AND countries = 'CN'")->fetchAll(PDO::FETCH_ASSOC);
 check($rc === 0 && $rowsCN == array(array('target' => 'DROP', 'rule_order' => 100001, 'traffic' => 'INPUT', 'eth_in' => 'ANY')), '--block_country stores one DROP row (renumbered 100001)');
 $l = loaded();
 $text = count($l) ? $l[0]['file'] : '';
-check(count($l) == 1 && strpos($text, "add chain inet issabel geoip\nflush chain inet issabel geoip\ndelete set inet issabel geoip_ru_v4\n") === 0
-    && strpos($text, 'add rule inet issabel geoip ip saddr @geoip_cn_v4 ct state new drop') !== FALSE
-    && strpos($text, 'issabel_input') === FALSE && strpos($text, 'f2b') === FALSE, '--block_country rebuilds only chain geoip and removes stale sets');
+check(count($l) == 1 && strpos($text, "add chain inet tlania geoip\nflush chain inet tlania geoip\ndelete set inet tlania geoip_ru_v4\n") === 0
+    && strpos($text, 'add rule inet tlania geoip ip saddr @geoip_cn_v4 ct state new drop') !== FALSE
+    && strpos($text, 'tlania_input') === FALSE && strpos($text, 'f2b') === FALSE, '--block_country rebuilds only chain geoip and removes stale sets');
 list($rc) = run(array('--whitelist_country', 'US'));
 list($rc2) = run(array('--whitelist_country=CN'));
 $r = $pdo->query("SELECT countries, target, rule_order FROM filter WHERE protocol = 'GEOIP' ORDER BY rule_order")->fetchAll(PDO::FETCH_ASSOC);
@@ -687,7 +687,7 @@ $old = new PDO("sqlite:$tmp/iptables.db");
 $cols = array();
 foreach ($old->query('PRAGMA table_info(filter)') as $c) $cols[] = $c['name'];
 check($rc === 0 && in_array('countries', $cols) && in_array('continents', $cols) && in_array('state', $cols), '--load migrates an old database');
-check(count(loaded()) == 1 && strpos(loaded()[0]['file'], 'add rule inet issabel issabel_input reject') !== FALSE, 'old database rules load');
+check(count(loaded()) == 1 && strpos(loaded()[0]['file'], 'add rule inet tlania tlania_input reject') !== FALSE, 'old database rules load');
 $new = make_db("$tmp/new.db");
 $cols = array();
 foreach ($new->query('PRAGMA table_info(filter)') as $c) $cols[] = $c['name'];
@@ -716,9 +716,9 @@ if (function_exists('posix_geteuid') && posix_geteuid() != 0) {
 }
 
 // ============================================================ systemd unit
-echo "--- issabel-firewall.service\n";
-$unit = (string)@file_get_contents("$ROOT/setup/usr/lib/systemd/system/issabel-firewall.service");
-foreach (array('Type=oneshot', 'RemainAfterExit=yes', 'ExecStart=/usr/share/issabel/privileged/fwconfig --boot',
+echo "--- tlania-firewall.service\n";
+$unit = (string)@file_get_contents("$ROOT/setup/usr/lib/systemd/system/tlania-firewall.service");
+foreach (array('Type=oneshot', 'RemainAfterExit=yes', 'ExecStart=/usr/share/tlania/privileged/fwconfig --boot',
         'Wants=network-pre.target', 'WantedBy=multi-user.target') as $k) {
     check(preg_match('/^'.preg_quote($k, '/').'$/m', $unit) === 1, "unit has $k");
 }
@@ -745,7 +745,7 @@ if (!$canNs) {
     unset($db);
     $h = "$tmp/harness.php";
     file_put_contents($h, '<?php
-$GLOBALS["ISSABEL_PRIV_PATHS"] = array("nft" => '.var_export($nftReal, TRUE).', "systemctl" => '.var_export("$bin/systemctl", TRUE).',
+$GLOBALS["TLANIA_PRIV_PATHS"] = array("nft" => '.var_export($nftReal, TRUE).', "systemctl" => '.var_export("$bin/systemctl", TRUE).',
     "iptables_db" => '.var_export("$tmp/ns.db", TRUE).', "geoip_dir" => '.var_export("$tmp/geozip", TRUE).', "run_dir" => '.var_export("$tmp/run", TRUE).');
 ob_start(); require '.var_export($FWCONFIG, TRUE).'; ob_end_clean();
 exit(fw_main($argv));
@@ -754,20 +754,20 @@ exit(fw_main($argv));
     $nft = escapeshellarg($nftReal);
     $script = "set -e
 $php --load
-$nft add element inet issabel f2b_v4 '{ 192.0.2.7 timeout 1h }'
-$nft add element inet issabel f2b_v6 '{ 2001:db8:dead::1 timeout 1h }'
+$nft add element inet tlania f2b_v4 '{ 192.0.2.7 timeout 1h }'
+$nft add element inet tlania f2b_v6 '{ 2001:db8:dead::1 timeout 1h }'
 $php --load
-echo '== after reload'; $nft list set inet issabel f2b_v4; $nft list set inet issabel f2b_v6
+echo '== after reload'; $nft list set inet tlania f2b_v4; $nft list set inet tlania f2b_v6
 $php --isactive
 $php --listgeoblocked; echo
 $php --listgeopass; echo
 $php --block_country=FR
-echo '== geoip'; $nft list chain inet issabel geoip
+echo '== geoip'; $nft list chain inet tlania geoip
 $php --add_wl 198.51.100.9
-echo '== wl'; $nft list set inet issabel whitelist_v4
+echo '== wl'; $nft list set inet tlania whitelist_v4
 $php --listfail2banblocked; echo
 $php --flush
-echo '== after flush'; $nft list table inet issabel
+echo '== after flush'; $nft list table inet tlania
 $php --isactive || echo 'inactive-ok'
 ";
     file_put_contents("$tmp/ns.sh", $script);
@@ -778,14 +778,14 @@ $php --isactive || echo 'inactive-ok'
     check(strpos($out, 'rc=0') !== FALSE, 'real nft accepts every generated ruleset');
     if (getenv('FW_TEST_VERBOSE') || strpos($out, 'rc=0') === FALSE) echo $out;
     check(strpos($afterReload, '192.0.2.7') !== FALSE && strpos($afterReload, '2001:db8:dead::1') !== FALSE, 'f2b elements survive a reload');
-    check(strpos($out, "ISSABEL FIREWALL enabled\n") !== FALSE, '--isactive parses real nft -j output');
+    check(strpos($out, "TLANIA FIREWALL enabled\n") !== FALSE, '--isactive parses real nft -j output');
     check(strpos($out, "DE,FR,CN\nUS\n") !== FALSE, '--listgeoblocked/--listgeopass parse real nft -j output');
     $geo = substr($out, (int)strpos($out, '== geoip'));
     check(strpos($geo, '@geoip_fr_v4') !== FALSE, '--block_country applies to the live geoip chain');
     check(strpos($out, '198.51.100.9') !== FALSE, '--add_wl applies to the live whitelist set');
     check(strpos($out, '{"ZZ":1,"US":1}') !== FALSE, '--listfail2banblocked reads real set elements');
     $fl = substr($out, (int)strpos($out, '== after flush'));
-    check(strpos($fl, '192.0.2.7') !== FALSE && strpos($fl, 'issabel_input') === FALSE && strpos($fl, 'geoip_') === FALSE
+    check(strpos($fl, '192.0.2.7') !== FALSE && strpos($fl, 'tlania_input') === FALSE && strpos($fl, 'geoip_') === FALSE
         && !preg_match('/set whitelist_v[46] \{[^}]*elements/', $fl) && strpos($fl, '@whitelist') === FALSE
         && strpos($fl, 'ip saddr @f2b_v4 drop') !== FALSE, '--flush leaves only the f2b path (whitelist sets emptied) and keeps bans');
     check(strpos($out, 'inactive-ok') !== FALSE, '--isactive reports disabled after --flush');

@@ -1,21 +1,21 @@
 %define modname security
 
-Summary: Issabel Security
-Name: issabel-security
+Summary: Tlania Security
+Name: tlania-security
 Version: 5.0.0
 Release: 18
 License: GPL-2.0-only AND GPL-3.0-or-later
 Group:   Applications/System
-Source0: issabel-%{modname}-%{version}.tar.gz
+Source0: tlania-%{modname}-%{version}.tar.gz
 BuildArch: noarch
 
 %{!?_unitdir: %global _unitdir /usr/lib/systemd/system}
 
-# %%pre: rpm -q; %%post: issabel-menumerge, issabel-dbprocess, installer.php
+# %%pre: rpm -q; %%post: tlania-menumerge, tlania-dbprocess, installer.php
 # como asterisk (setsid, runuser), systemctl
 Requires(pre): coreutils
 Requires(pre): rpm
-Requires(post): issabel-framework >= 5.0.0-11
+Requires(post): tlania-framework >= 5.0.0-11
 Requires(post): coreutils
 Requires(post): grep
 Requires(post): sed
@@ -24,24 +24,24 @@ Requires(post): findutils
 Requires(post): php-cli
 Requires(post): php-pdo
 Requires(post): systemd
-Requires(preun): issabel-framework >= 5.0.0-11
+Requires(preun): tlania-framework >= 5.0.0-11
 Requires(preun): systemd
 Requires(preun): nftables
 Requires(postun): systemd
-Requires: issabel-framework >= 5.0.0-11
-Requires: issabelPBX >= 2.12.0
+Requires: tlania-framework >= 5.0.0-11
+Requires: tlaniaPBX >= 2.12.0
 # sec_weak_keys carga extensions_batch/libs/paloSantoExtensionsBatch.class.php
-Requires: issabel-pbx >= 5.0.0-6
+Requires: tlania-pbx >= 5.0.0-6
 # sec_letsencrypt fija el nombre de host mediante paloSantoNetwork (netconfig)
-Requires: issabel-system >= 5.0.0-7
+Requires: tlania-system >= 5.0.0-7
 # sec_accessaudit usa asterisk_log/libs/LogParser_Full.class.php
-Requires: issabel-reports
+Requires: tlania-reports
 
-# Firewall: conjunto de reglas nftables nativo (tabla inet issabel) cargado por fwconfig
-# e issabel-firewall.service; iptables-services, ipset-service y
+# Firewall: conjunto de reglas nftables nativo (tabla inet tlania) cargado por fwconfig
+# e tlania-firewall.service; iptables-services, ipset-service y
 # xtables-addons (xt_geoip) no existen en EL10.
 Requires: nftables
-# fail2ban (EPEL) con la acción nftables-issabel
+# fail2ban (EPEL) con la acción nftables-tlania
 Requires: fail2ban-server
 Requires: fail2ban-sendmail
 
@@ -68,7 +68,7 @@ Requires: unzip
 Recommends: php-pecl-geoip
 Recommends: GeoIP
 # Daemon de port knocking (udp-portknock): por ahora solo builds el8
-Recommends: issabel-portknock
+Recommends: tlania-portknock
 # Let's Encrypt (EPEL): hoy no instalable en AlmaLinux 10.2 (pyOpenSSL de
 # EPEL necesita python3-cryptography >= 49); sec_letsencrypt y
 # ssl_certbot informan "certbot is not installed" sin él.
@@ -80,7 +80,7 @@ Obsoletes: issabel-geoip_key
 Provides: issabel-geoip_key
 
 %description
-Issabel Security
+Tlania Security
 
 %prep
 %setup -n %{name}-%{version}
@@ -92,12 +92,12 @@ rm -rf %{buildroot}
 install -d %{buildroot}/var/www/html/
 mv modules/ %{buildroot}/var/www/html/
 
-# Helpers privilegiados (se ejecutan como root mediante issabel-helper, que requiere
+# Helpers privilegiados (se ejecutan como root mediante tlania-helper, que requiere
 # 0755 root:root)
-install -d %{buildroot}/usr/share/issabel/privileged/
-install -m 0755 setup/usr/share/issabel/privileged/* %{buildroot}/usr/share/issabel/privileged/
+install -d %{buildroot}/usr/share/tlania/privileged/
+install -m 0755 setup/usr/share/tlania/privileged/* %{buildroot}/usr/share/tlania/privileged/
 
-# unidades systemd (issabel-firewall.service, issabel-portknock.service) y
+# unidades systemd (tlania-firewall.service, tlania-portknock.service) y
 # sus programas
 install -d %{buildroot}%{_unitdir}/
 install -m 0644 setup/usr/lib/systemd/system/* %{buildroot}%{_unitdir}/
@@ -106,7 +106,7 @@ install -m 0755 setup/usr/libexec/* %{buildroot}%{_libexecdir}/
 
 # Crontabs: limpieza de autorizaciones de portknock, renovación de certificados, log de ataques
 install -d %{buildroot}%{_sysconfdir}/cron.d/ %{buildroot}%{_sysconfdir}/cron.daily/
-install -m 0644 setup/etc/cron.d/issabel-portknock.cron %{buildroot}%{_sysconfdir}/cron.d/
+install -m 0644 setup/etc/cron.d/tlania-portknock.cron %{buildroot}%{_sysconfdir}/cron.d/
 install -m 0755 setup/etc/cron.daily/renewssl setup/etc/cron.daily/purgeattacks %{buildroot}%{_sysconfdir}/cron.daily/
 
 # acción, filtros y jails de fail2ban (propiedad de root)
@@ -117,7 +117,7 @@ done
 
 # Utilidades relacionadas con portknock
 install -d %{buildroot}%{_bindir}/
-install -m 0755 setup/usr/bin/issabel-portknock* %{buildroot}%{_bindir}/
+install -m 0755 setup/usr/bin/tlania-portknock* %{buildroot}%{_bindir}/
 install -d %{buildroot}/usr/src/portknock-client-sample/
 install -m 0644 setup/usr/src/portknock-client-sample/* %{buildroot}/usr/src/portknock-client-sample/
 
@@ -127,33 +127,33 @@ rm -rf setup/usr setup/etc
 
 # La siguiente carpeta debe contener todos los datos que requiere el instalador,
 # que no pueden ser manejados por RPM.
-install -d %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
-mv setup/ menu.xml %{buildroot}/usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
+install -d %{buildroot}/usr/share/tlania/module_installer/%{name}-%{version}-%{release}/
+mv setup/ menu.xml %{buildroot}/usr/share/tlania/module_installer/%{name}-%{version}-%{release}/
 
 %pre
-mkdir -p /usr/share/issabel/module_installer/%{name}-%{version}-%{release}/
-touch /usr/share/issabel/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
+mkdir -p /usr/share/tlania/module_installer/%{name}-%{version}-%{release}/
+touch /usr/share/tlania/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
 if [ $1 -eq 2 ]; then
-    rpm -q --queryformat='%%{VERSION}-%%{RELEASE}' %{name} > /usr/share/issabel/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
+    rpm -q --queryformat='%%{VERSION}-%%{RELEASE}' %{name} > /usr/share/tlania/module_installer/%{name}-%{version}-%{release}/preversion_%{modname}.info
 fi
 
 %post
-pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
+pathModule="/usr/share/tlania/module_installer/%{name}-%{version}-%{release}"
 preversion=$(cat "$pathModule/preversion_%{modname}.info" 2>/dev/null)
 rm -f "$pathModule/preversion_%{modname}.info"
 
-# Agregar el módulo a los menús de Issabel.
-issabel-menumerge "$pathModule/menu.xml"
+# Agregar el módulo a los menús de Tlania.
+tlania-menumerge "$pathModule/menu.xml"
 
 if [ $1 -eq 1 ]; then #install
-    issabel-dbprocess "install" "$pathModule/setup/db"
+    tlania-dbprocess "install" "$pathModule/setup/db"
 elif [ $1 -eq 2 ]; then #update
-    issabel-dbprocess "update" "$pathModule/setup/db" "$preversion"
+    tlania-dbprocess "update" "$pathModule/setup/db" "$preversion"
 fi
 
 # tabla jails, columnas heredadas y attacks.db (asterisk 0640). El flag de
 # activo del firewall (tmp_execute.first_time) se conserva del paquete iptables
-# el8: issabel-firewall.service (fwconfig --boot) carga la versión nftables
+# el8: tlania-firewall.service (fwconfig --boot) carga la versión nftables
 # de las mismas reglas en el siguiente arranque. Todo archivo que toca pertenece
 # a asterisk, por lo que se ejecuta como asterisk, sin shell, en su propia sesión.
 if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.php" ; then
@@ -161,67 +161,67 @@ if ! setsid -w runuser -u asterisk -- /usr/bin/php "$pathModule/setup/installer.
 fi
 
 # la configuración de fail2ban es de root: el paquete el8 hacía jail.d escribible por grupo
-# por asterisk e issabel.conf propiedad de asterisk (una vía de ejecución de comandos como root).
-# El banaction viene de jail.d/issabel.conf, no de un bloque en jail.local.
-chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
+# por asterisk e tlania.conf propiedad de asterisk (una vía de ejecución de comandos como root).
+# El banaction viene de jail.d/tlania.conf, no de un bloque en jail.local.
+chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/tlania.conf 2>/dev/null || :
 chmod 0755 /etc/fail2ban/jail.d 2>/dev/null || :
-chmod 0644 /etc/fail2ban/jail.d/issabel.conf 2>/dev/null || :
+chmod 0644 /etc/fail2ban/jail.d/tlania.conf 2>/dev/null || :
 # BEGIN jail.d audit
 # Una entrada de jail.d plantada mientras el8 dejaba el directorio escribible por asterisk
 # ejecutaría comandos como root (actions): mover toda entrada que no sea
 # propiedad de root, o sea escribible por grupo/otros, fuera de los nombres *.conf/*.local
 # de fail2ban, e informarlo.
-find /etc/fail2ban/jail.d -mindepth 1 -maxdepth 1 ! -name issabel.conf ! -name '*.quarantine' \
+find /etc/fail2ban/jail.d -mindepth 1 -maxdepth 1 ! -name tlania.conf ! -name '*.quarantine' \
     \( ! -user root -o \( ! -type l -perm /022 \) \) -print0 2>/dev/null |
 while IFS= read -r -d '' f ; do
     mv -f -- "$f" "$f.quarantine" &&
         echo "WARNING: $f was not root-owned or was writable by others: moved to $f.quarantine" >&2
 done
 # END jail.d audit
-if [ -f /etc/fail2ban/jail.local ] && grep -q '^#START issabel' /etc/fail2ban/jail.local ; then
-    sed -i '/^#START issabel/,/^#END issabel/d' /etc/fail2ban/jail.local
+if [ -f /etc/fail2ban/jail.local ] && grep -q '^#START tlania' /etc/fail2ban/jail.local ; then
+    sed -i '/^#START tlania/,/^#END tlania/d' /etc/fail2ban/jail.local
 fi
 
 # chan_sip allowguest=no cuando no está definido (imprime "not applicable" en sistemas
 # solo PJSIP, donde no escribe nada).
-/usr/share/issabel/privileged/anonymoussip --conddisable >/dev/null || :
+/usr/share/tlania/privileged/anonymoussip --conddisable >/dev/null || :
 
 # /etc/asterisk/keys/asterisk.pem para TLS de Asterisk cuando aún no existe.
-/usr/share/issabel/privileged/ssl_certbot writeasteriskcert || :
+/usr/share/tlania/privileged/ssl_certbot writeasteriskcert || :
 
 # Las unidades se habilitan, nunca se inician aquí (las construcciones de imagen no tienen
 # systemd en ejecución ni CAP_NET_ADMIN): el firewall se carga en el siguiente arranque, o cuando
 # el administrador lo activa desde Security >> Firewall Rules.
 systemctl daemon-reload >/dev/null 2>&1 || :
-systemctl enable issabel-firewall.service >/dev/null 2>&1 || :
-systemctl enable issabel-portknock.service >/dev/null 2>&1 || :
+systemctl enable tlania-firewall.service >/dev/null 2>&1 || :
+systemctl enable tlania-portknock.service >/dev/null 2>&1 || :
 systemctl enable fail2ban.service >/dev/null 2>&1 || :
 
 if [ $1 -eq 2 ]; then #upgrade
     # Un firewall nftables activo se recarga con el nuevo generador de reglas.
-    if /usr/share/issabel/privileged/fwconfig --isactive >/dev/null 2>&1 ; then
+    if /usr/share/tlania/privileged/fwconfig --isactive >/dev/null 2>&1 ; then
         echo "Restarting Firewall"
-        /usr/share/issabel/privileged/fwconfig --load || :
+        /usr/share/tlania/privileged/fwconfig --load || :
     fi
-    # jail.d/issabel.conf es %config(noreplace): cambiar un archivo el8 conservado de
-    # la acción iptables a nftables-issabel antes de que fail2ban reinicie.
-    /usr/share/issabel/privileged/fb_client migrate >/dev/null || :
+    # jail.d/tlania.conf es %config(noreplace): cambiar un archivo el8 conservado de
+    # la acción iptables a nftables-tlania antes de que fail2ban reinicie.
+    /usr/share/tlania/privileged/fb_client migrate >/dev/null || :
     systemctl try-restart fail2ban.service >/dev/null 2>&1 || :
 fi
 
 %preun
 if [ $1 -eq 0 ] ; then # Validation for desinstall this rpm
-  systemctl --no-reload disable --now issabel-portknock.service >/dev/null 2>&1 || :
-  systemctl --no-reload disable issabel-firewall.service >/dev/null 2>&1 || :
-  # solo al desinstalar: quitar el conjunto de reglas de Issabel (incluidos los bans); las actualizaciones lo conservan
-  nft delete table inet issabel >/dev/null 2>&1 || :
+  systemctl --no-reload disable --now tlania-portknock.service >/dev/null 2>&1 || :
+  systemctl --no-reload disable tlania-firewall.service >/dev/null 2>&1 || :
+  # solo al desinstalar: quitar el conjunto de reglas de Tlania (incluidos los bans); las actualizaciones lo conservan
+  nft delete table inet tlania >/dev/null 2>&1 || :
 
-  pathModule="/usr/share/issabel/module_installer/%{name}-%{version}-%{release}"
+  pathModule="/usr/share/tlania/module_installer/%{name}-%{version}-%{release}"
   echo "Delete Security menus"
-  issabel-menuremove "%{modname}"
+  tlania-menuremove "%{modname}"
 
   echo "Dump and delete %{name} databases"
-  issabel-dbprocess "delete" "$pathModule/setup/db"
+  tlania-dbprocess "delete" "$pathModule/setup/db"
 fi
 
 %postun
@@ -230,18 +230,18 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 %files
 %defattr(-, root, root, -)
 /var/www/html/modules/sec_*
-/usr/share/issabel/module_installer/*
-%attr(0755, root, root) /usr/share/issabel/privileged/*
-%{_unitdir}/issabel-*.service
-%attr(0755, root, root) %{_libexecdir}/issabel-*
-%attr(0644, root, root) %{_sysconfdir}/cron.d/issabel-portknock.cron
+/usr/share/tlania/module_installer/*
+%attr(0755, root, root) /usr/share/tlania/privileged/*
+%{_unitdir}/tlania-*.service
+%attr(0755, root, root) %{_libexecdir}/tlania-*
+%attr(0644, root, root) %{_sysconfdir}/cron.d/tlania-portknock.cron
 %attr(0755, root, root) %{_sysconfdir}/cron.daily/renewssl
 %attr(0755, root, root) %{_sysconfdir}/cron.daily/purgeattacks
 %config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/action.d/*.conf
 %config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/filter.d/*.conf
-%config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/jail.d/issabel.conf
-%attr(0755, root, root) %{_bindir}/issabel-portknock-cleanup
-%attr(0755, root, root) %{_bindir}/issabel-portknock-validate
+%config(noreplace) %attr(0644, root, root) %{_sysconfdir}/fail2ban/jail.d/tlania.conf
+%attr(0755, root, root) %{_bindir}/tlania-portknock-cleanup
+%attr(0755, root, root) %{_bindir}/tlania-portknock-validate
 /usr/src/portknock-client-sample
 
 %changelog

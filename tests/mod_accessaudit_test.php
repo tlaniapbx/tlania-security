@@ -16,7 +16,7 @@ try {
 } catch (Throwable $e) { $threw = $e->getMessage(); }
 check($threw === FALSE, 'class loads and constructs without LogParser_Full'.($threw ? ": $threw" : ''));
 check(isset($a) && is_null($a->astLog), 'astLog is NULL without the parser');
-check(isset($a) && $a->errMsg === 'The audit log viewer needs the Asterisk log module (issabel-reports package), which is not installed',
+check(isset($a) && $a->errMsg === 'The audit log viewer needs the Asterisk log module (tlania-reports package), which is not installed',
     'missing parser reports a clear message');
 check(isset($a) && $a->ObtainNumAccessLogs('2026-01-01') === array(0) && $a->ObtainAccessLogs(100, 0, '2026-01-01') === array(),
     'queries degrade to empty results');

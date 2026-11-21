@@ -12,7 +12,7 @@
 */
 
 /*
- * Helper privilegiado (se ejecuta como root mediante issabel-helper/sudo) para el
+ * Helper privilegiado (se ejecuta como root mediante tlania-helper/sudo) para el
  * módulo Let's Encrypt y el cron de renovación diaria.
  *
  *  insertservername DOMAIN              establece ServerName en ssl.conf
@@ -55,8 +55,8 @@ function sc_path($key)
         'pem_owner'    => 'asterisk',   // propietario y grupo de asterisk.pem
         'runuser'      => '/usr/sbin/runuser',
     );
-    if (isset($GLOBALS['ISSABEL_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['ISSABEL_PRIV_PATHS']))
-        return $GLOBALS['ISSABEL_PRIV_PATHS'][$key];
+    if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
+        return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
     return $defaults[$key];
 }
 

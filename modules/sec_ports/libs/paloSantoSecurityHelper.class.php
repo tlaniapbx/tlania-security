@@ -13,13 +13,13 @@
 */
 
 /**
- * Ejecuta /usr/bin/issabel-helper con un array argv (sin shell), de modo que la
+ * Ejecuta /usr/bin/tlania-helper con un array argv (sin shell), de modo que la
  * entrada web nunca la interprete /bin/sh. Los llamadores validan cada valor
  * antes de construir el argv. Las pruebas reemplazan el runner mediante $runner.
  */
 class paloSantoSecurityHelper
 {
-    const HELPER = '/usr/bin/issabel-helper';
+    const HELPER = '/usr/bin/tlania-helper';
 
     /**
      * Reemplazo opcional: callable(array $argv) que devuelve
@@ -28,7 +28,7 @@ class paloSantoSecurityHelper
     public static $runner = NULL;
 
     /**
-     * Ejecuta issabel-helper con los argumentos dados (primero el nombre del helper).
+     * Ejecuta tlania-helper con los argumentos dados (primero el nombre del helper).
      * $output recibe stdout+stderr dividido en líneas sin fin de línea.
      * Devuelve el código de salida (-1 si el helper no pudo iniciarse).
      */

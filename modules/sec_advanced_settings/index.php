@@ -20,7 +20,7 @@
   | The Initial Developer of the Original Code is PaloSanto Solutions    |
   +----------------------------------------------------------------------+
   $Id: index.php,v 1.1 2011-05-13 11:05:31 Estefanía Morán Meza emoran@palosanto.com Exp $ */
-//incluir el framework de issabel
+//incluir el framework de tlania
 include_once "libs/paloSantoGrid.class.php";
 include_once "libs/paloSantoForm.class.php";
 include_once "libs/paloSantoJSON.class.php";
@@ -78,7 +78,7 @@ function _moduleContent(&$smarty, $module_name)
             $content = updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         case "update_status_ipbx_frontend":
-            $content = updateStatusIssabelPBXFrontend($arrConf);
+            $content = updateStatusTlaniaPBXFrontend($arrConf);
             break;
         case "update_status_anonymous_sip":
             $content = updateStatusAnonymousSIP($arrConf);
@@ -94,7 +94,7 @@ function _moduleContent(&$smarty, $module_name)
 function viewFormAdvancedSecuritySettings($smarty, $module_name, $local_templates_dir, $arrConf)
 {
     $pAdvancedSecuritySettings       = new paloSantoAdvancedSecuritySettings($arrConf);
-    $value_ipbx_frontend             = $pAdvancedSecuritySettings->isActivatedIssabelPBXFrontend();
+    $value_ipbx_frontend             = $pAdvancedSecuritySettings->isActivatedTlaniaPBXFrontend();
     $value_anonymous_sip             = $pAdvancedSecuritySettings->isActivatedAnonymousSIP();
     $arrFormAdvancedSecuritySettings = createFieldForm();
     $oForm = new paloForm($smarty,$arrFormAdvancedSecuritySettings);
@@ -114,25 +114,25 @@ function viewFormAdvancedSecuritySettings($smarty, $module_name, $local_template
     return $content;
 }
 
-function updateStatusIssabelPBXFrontend($arrConf)
+function updateStatusTlaniaPBXFrontend($arrConf)
 {
     $pAdvanceSecuritySettings = new paloSantoAdvancedSecuritySettings($arrConf);
     $jsonObject               = new PaloSantoJSON();
-    $statusIssabelPBXFrontend    = getParameter("new_status_ipbx_frontend");
-    $result = $pAdvanceSecuritySettings->updateStatusIssabelPBXFrontend($statusIssabelPBXFrontend);
+    $statusTlaniaPBXFrontend    = getParameter("new_status_ipbx_frontend");
+    $result = $pAdvanceSecuritySettings->updateStatusTlaniaPBXFrontend($statusTlaniaPBXFrontend);
     $arrData['result']       = $result;
     $arrData['button_title'] = _tr("Dismiss");
-    if($statusIssabelPBXFrontend == "1")
+    if($statusTlaniaPBXFrontend == "1")
 	$word = "enabled";
     else
 	$word = "disabled";
     if($result){
 	$arrData['message_title'] = _tr("Information").":<br/>";
-	$arrData['message']       = _tr("Access direct to IssabelPBX has been $word.");
+	$arrData['message']       = _tr("Access direct to TlaniaPBX has been $word.");
     }
     else{
 	$arrData['message_title'] = _tr("Error").":<br/>";
-	$arrData['message']       = _tr("Access direct to IssabelPBX has not been $word.");
+	$arrData['message']       = _tr("Access direct to TlaniaPBX has not been $word.");
     }
     $jsonObject->set_message($arrData);
     Header('Content-Type: application/json');
@@ -184,7 +184,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
 
     //VALIDACIÓN DE CAMPOS VACÍOS
     if($ipbx_password == '')
-      $msgValidationEmptyFields .= _tr("Database and Web Administration IssabelPBX Password")."<br/>";
+      $msgValidationEmptyFields .= _tr("Database and Web Administration TlaniaPBX Password")."<br/>";
     if($ipbx_confirm_passwrod == '')
       $msgValidationEmptyFields .= _tr("Password Confirmation")."<br/>";
 
@@ -218,7 +218,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
         //SAVE CONFIGURATIONS
 	$pAdvancedSecuritySettings = new paloSantoAdvancedSecuritySettings($arrConf,$pDB);
         //Guardar la configuración ChangePassword
-	$resultChangePass = $pAdvancedSecuritySettings->changeIssabelPBXPassword($ipbx_password, $arrConf);
+	$resultChangePass = $pAdvancedSecuritySettings->changeTlaniaPBXPassword($ipbx_password, $arrConf);
 	if(is_array($resultChangePass) && isset($resultChangePass['result']) && $resultChangePass['result']){
 	    $smarty->assign("mb_title", _tr("Information").":");
 	    $messageChangePassword = "<br/>"._tr("Password has been updated.");
@@ -258,7 +258,7 @@ function validateConfirmationPassword($ipbx_password, $ipbx_confirm_passwrod){
 function createFieldForm()
 {
     $arrFields = array(
-	     "status_ipbx_frontend"    => array ("LABEL"                  => _tr('Enable direct access (Non-embedded) to IssabelPBX'),
+	     "status_ipbx_frontend"    => array ("LABEL"                  => _tr('Enable direct access (Non-embedded) to TlaniaPBX'),
 						"REQUIRED"               => "no",
 						"INPUT_TYPE"             => "CHECKBOX",
 						"INPUT_EXTRA_PARAM"      => "",
@@ -272,7 +272,7 @@ function createFieldForm()
                         "VALIDATION_TYPE"        => "text",
                         "VALIDATION_EXTRA_PARAM" => "",
                            ),
-            "ipbx_password"	      => array ("LABEL"                  => _tr("Database and Web Administration IssabelPBX Password"),
+            "ipbx_password"	      => array ("LABEL"                  => _tr("Database and Web Administration TlaniaPBX Password"),
 						"REQUIRED"               => "no",
 						"INPUT_TYPE"             => "PASSWORD",
 						"INPUT_EXTRA_PARAM"      => "",

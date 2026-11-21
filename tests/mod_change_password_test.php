@@ -1,10 +1,10 @@
 <?php
 /*
  * Seguridad -> Configuración avanzada: cambiar la contraseña de base de datos de
- * issabelPBX toca ampusers, el usuario MariaDB asteriskuser (ALTER USER
+ * tlaniaPBX toca ampusers, el usuario MariaDB asteriskuser (ALTER USER
  * confirma implícitamente: sin transacción) y los archivos de configuración (helper).
  * Cuando un paso posterior fallaba, los anteriores quedaban cambiados: MariaDB y los
- * archivos de configuración quedaban en desacuerdo e issabelPBX / CDR sobre ODBC ya no podían
+ * archivos de configuración quedaban en desacuerdo e tlaniaPBX / CDR sobre ODBC ya no podían
  * conectarse. Los pasos anteriores ahora se deshacen con los valores leídos antes.
  * Ejecutar: php tests/mod_change_password_test.php   (salida 1 ante cualquier fallo)
  */
@@ -19,7 +19,7 @@ $repo = dirname(__DIR__);
 $scratch = sys_get_temp_dir().'/sec-chpw-'.getmypid();
 @mkdir($scratch, 0700);
 register_shutdown_function(function () use ($scratch) { exec('rm -rf '.escapeshellarg($scratch)); });
-file_put_contents("$scratch/issabelpbx.conf", "<?php\n\$amp_conf['AMPDBUSER'] = 'asteriskuser';\n\$amp_conf['AMPDBPASS']  = 'Old\\'Pw';\n");
+file_put_contents("$scratch/tlaniapbx.conf", "<?php\n\$amp_conf['AMPDBUSER'] = 'asteriskuser';\n\$amp_conf['AMPDBPASS']  = 'Old\\'Pw';\n");
 
 class paloDB
 {
@@ -59,8 +59,8 @@ function run_change($failOn, $helperRc)
     $db->failOn = $failOn;
     TestSettings::$helperRc = $helperRc;
     TestSettings::$helperCalls = 0;
-    $s = new TestSettings(array('ipbx_conf' => "$scratch/issabelpbx.conf"), $db);
-    $r = $s->changeIssabelPBXPassword('N3w.Pw', array());
+    $s = new TestSettings(array('ipbx_conf' => "$scratch/tlaniapbx.conf"), $db);
+    $r = $s->changeTlaniaPBXPassword('N3w.Pw', array());
     return array($r, $db->queries);
 }
 function q_has(array $queries, $sqlRe, $param = NULL)
@@ -81,7 +81,7 @@ check('nothing undone on success', !q_has($q, "/ALTER USER 'asteriskuser'/", "Ol
 // 2. los archivos de configuración fallan tras cambiar MariaDB: ambos pasos anteriores se deshacen
 list($r, $q) = run_change(NULL, 1);
 check('files step fails: result false', (is_array($r) ? $r['result'] : $r) === FALSE);
-check('asteriskuser gets its previous password back (read from issabelpbx.conf)',
+check('asteriskuser gets its previous password back (read from tlaniapbx.conf)',
     q_has($q, "/ALTER USER 'asteriskuser'/", "Old'Pw"), json_encode($q));
 check('admin keeps its previous hash', q_has($q, '/UPDATE ampusers SET password_sha1 = \? WHERE/', 'oldsha1'), json_encode($q));
 

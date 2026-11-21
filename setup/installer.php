@@ -22,15 +22,15 @@
 */
 
 /*
- * Instalador del módulo issabel-security. El %post del RPM lo ejecuta como el usuario
+ * Instalador del módulo tlania-security. El %post del RPM lo ejecuta como el usuario
  * asterisk (setsid -w runuser -u asterisk -- /usr/bin/php installer.php), después de que
- * issabel-dbprocess creó o actualizó iptables.db y countries.db. No ejecuta
+ * tlania-dbprocess creó o actualizó iptables.db y countries.db. No ejecuta
  * comandos de shell; SQLite se accede mediante PDO. Cada paso es
  * idempotente, de modo que instalar y actualizar ejecutan los mismos pasos:
  *
  *   - iptables.db: columnas heredadas filter.state y tmp_execute.first_time
  *     (antiguo checkFields) y la tabla "jails" de fail2ban con sus filas por defecto
- *     (antiguo reloadIssabelconf). /etc/fail2ban/jail.d/issabel.conf es de root
+ *     (antiguo reloadTlaniaconf). /etc/fail2ban/jail.d/tlania.conf es de root
  *     (lo escribe el helper fb_client), aquí nunca se toca.
  *   - attacks.db: el registro de ataques de fail2ban que lee el mapa GeoIP. Pertenece a
  *     asterisk (este usuario), modo 0640; la acción de fail2ban también lo escribe como
@@ -95,7 +95,7 @@ function columnExists(PDO $db, $table, $column)
 
 function setupIptablesDB($path)
 {
-    if (!file_exists($path)) throw new RuntimeException("$path does not exist (issabel-dbprocess did not run?)");
+    if (!file_exists($path)) throw new RuntimeException("$path does not exist (tlania-dbprocess did not run?)");
     $db = openSqlite($path);
 
     // Columnas agregadas en 2.2.0-1 (bases de datos restauradas desde respaldos muy antiguos).
@@ -116,7 +116,7 @@ function setupIptablesDB($path)
             'maxretry integer, bantime integer, ignoreip text, enabled integer)');
         $st = $db->prepare('INSERT INTO jails (name, maxretry, bantime, ignoreip, enabled) VALUES (?, ?, ?, ?, ?)');
         foreach (array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus') as $jail) {
-            $st->execute(array($jail, 5, 12, '127.0.0.1 ::1', 1));   // igual que en jail.d/issabel.conf
+            $st->execute(array($jail, 5, 12, '127.0.0.1 ::1', 1));   // igual que en jail.d/tlania.conf
         }
         $db->commit();
     }

@@ -19,7 +19,7 @@
   +----------------------------------------------------------------------+
   $Id: index.php, Mon 12 Jul 2021 04:54:16 PM EDT, nicolas@issabel.com
 */
-//incluir el framework de issabel
+//incluir el framework de tlania
 include_once "libs/paloSantoGrid.class.php";
 include_once "libs/paloSantoForm.class.php";
 
@@ -28,9 +28,9 @@ function _moduleContent(&$smarty, $module_name)
     //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
-    include_once "modules/$module_name/libs/Issabelwhitelist.class.php";
+    include_once "modules/$module_name/libs/Tlaniawhitelist.class.php";
 
-    //incluir el archivo de idioma según la configuración de issabel
+    //incluir el archivo de idioma según la configuración de tlania
     //si el archivo de idioma no existe, incluir el idioma por defecto (en)
     $lang=get_language();
     $base_dir=dirname($_SERVER['SCRIPT_FILENAME']);
@@ -91,7 +91,7 @@ function _moduleContent(&$smarty, $module_name)
 
 function reportwhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $pwhitelist = new Issabelwhitelist($pDB);
+    $pwhitelist = new Tlaniawhitelist($pDB);
 
     $pwhitelist->checkTable();
 
@@ -168,7 +168,7 @@ function newwhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrCo
 
 function deletewhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $oIssa = new Issabelwhitelist($pDB);
+    $oIssa = new Tlaniawhitelist($pDB);
     $str_msj_error = "";
 
     $ips = getParameter('ips');
@@ -197,7 +197,7 @@ function savewhitelist($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     $arrFormNew = createFieldForm();
     $oForm      = new paloForm($smarty, $arrFormNew);
 
-    $oIssa = new Issabelwhitelist($pDB);
+    $oIssa = new Tlaniawhitelist($pDB);
     $isError = false;
 
     $mode       = 'new';

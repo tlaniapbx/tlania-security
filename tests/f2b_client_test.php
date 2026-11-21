@@ -1,40 +1,40 @@
 <?php
 /*
- * fb_client (helper root, único escritor de jail.d/issabel.conf): validación de
+ * fb_client (helper root, único escritor de jail.d/tlania.conf): validación de
  * argv, el archivo de jails que escribe (temp + rename, otras secciones conservadas),
- * argv de fail2ban-client/systemctl, y el jail.d/issabel.conf distribuido.
+ * argv de fail2ban-client/systemctl, y el jail.d/tlania.conf distribuido.
  *
  * Uso: php tests/f2b_client_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 require __DIR__.'/f2b_testlib.inc.php';
 
-$FBCLIENT = "$REPO/setup/usr/share/issabel/privileged/fb_client";
-$JAILS = "$REPO/setup/etc/fail2ban/jail.d/issabel.conf";
+$FBCLIENT = "$REPO/setup/usr/share/tlania/privileged/fb_client";
+$JAILS = "$REPO/setup/etc/fail2ban/jail.d/tlania.conf";
 
-/* jail.d/issabel.conf distribuido */
+/* jail.d/tlania.conf distribuido */
 $conf = parseF2bConf($JAILS);
-ok(is_array($conf) && count($conf) >= 4, 'jail.d/issabel.conf parses');
+ok(is_array($conf) && count($conf) >= 4, 'jail.d/tlania.conf parses');
 $conf = is_array($conf) ? $conf : array();
 $bad = array();
 foreach ($conf as $jail => $opts) {
-    if (!isset($opts['banaction']) || $opts['banaction'] !== 'nftables-issabel') $bad[] = $jail;
+    if (!isset($opts['banaction']) || $opts['banaction'] !== 'nftables-tlania') $bad[] = $jail;
 }
-ok(count($conf) > 0 && count($bad) == 0, 'every jail uses banaction = nftables-issabel'.($bad ? ' ('.implode(',', $bad).')' : ''));
+ok(count($conf) > 0 && count($bad) == 0, 'every jail uses banaction = nftables-tlania'.($bad ? ' ('.implode(',', $bad).')' : ''));
 ok(!preg_match('/iptables/', (string)@file_get_contents($JAILS)), 'no iptables action left in jail.d');
-foreach (array('asterisk', 'asterisk-ami', 'issabel-gui', 'sshd') as $j) ok(isset($conf[$j]), "jail [$j] present");
+foreach (array('asterisk', 'asterisk-ami', 'tlania-gui', 'sshd') as $j) ok(isset($conf[$j]), "jail [$j] present");
 // El jail [asterisk] estándar de fail2ban ejecuta su acción dos veces (-tcp y -udp
-// instancias): con nftables-issabel eso registraba dos filas en attacks.db por bloqueo.
+// instancias): con nftables-tlania eso registraba dos filas en attacks.db por bloqueo.
 ok(isset($conf['asterisk']['action']) && $conf['asterisk']['action'] === '%(banaction)s',
     'asterisk jail: a single action instance (action = %(banaction)s), one attacks.db row per ban');
 $multi = array();
 foreach ($conf as $jail => $opts) if (isset($opts['action']) && strpos($opts['action'], "\n") !== FALSE) $multi[] = $jail;
 ok(count($multi) == 0, 'no jail declares several action instances'.($multi ? ' ('.implode(',', $multi).')' : ''));
 ok(isset($conf['asterisk']['logpath']) && $conf['asterisk']['logpath'] === '/var/log/asterisk/messages',
-    'asterisk jail reads /var/log/asterisk/messages (issabelPBX logger: notice,warning,error,security)');
+    'asterisk jail reads /var/log/asterisk/messages (tlaniaPBX logger: notice,warning,error,security)');
 ok(isset($conf['asterisk-ami']['logpath']) && $conf['asterisk-ami']['logpath'] === '/var/log/asterisk/messages',
     'asterisk-ami jail reads /var/log/asterisk/messages');
-ok(isset($conf['issabel-gui']['logpath']) && $conf['issabel-gui']['logpath'] === '/var/log/issabel/audit.log',
-    'issabel-gui jail reads /var/log/issabel/audit.log');
+ok(isset($conf['tlania-gui']['logpath']) && $conf['tlania-gui']['logpath'] === '/var/log/tlania/audit.log',
+    'tlania-gui jail reads /var/log/tlania/audit.log');
 $foreign = array();
 foreach ($conf as $jail => $opts) {
     foreach (preg_split('/\s+/', isset($opts['ignoreip']) ? $opts['ignoreip'] : '') as $ip) {
@@ -47,17 +47,17 @@ ok(count($foreign) == 0, 'no public addresses whitelisted by default'.($foreign 
 $sb = new Sandbox('fbclient');
 $f2b = $sb->stub('fail2ban-client');
 $systemctl = $sb->stub('systemctl');
-$jailFile = "$sb->dir/issabel.conf";
+$jailFile = "$sb->dir/tlania.conf";
 $script = $sb->helper($FBCLIENT, array(
     '/usr/bin/fail2ban-client'          => $f2b,
     '/usr/bin/systemctl'                => $systemctl,
-    '/etc/fail2ban/jail.d/issabel.conf' => $jailFile,
+    '/etc/fail2ban/jail.d/tlania.conf' => $jailFile,
 ));
 
 $FIXTURE = "# comment kept\n".
-    "[asterisk]\nbanaction = nftables-issabel\nenabled = 1\nlogpath = /var/log/asterisk/messages\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
-    "[sshd]\nbanaction = nftables-issabel\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
-    "[asterisk-ami]\nbanaction = nftables-issabel\nenabled = 1\nfilter = asterisk-ami\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n";
+    "[asterisk]\nbanaction = nftables-tlania\nenabled = 1\nlogpath = /var/log/asterisk/messages\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
+    "[sshd]\nbanaction = nftables-tlania\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
+    "[asterisk-ami]\nbanaction = nftables-tlania\nenabled = 1\nfilter = asterisk-ami\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n";
 file_put_contents($jailFile, $FIXTURE);
 
 // setjail sobre el grupo asterisk: cambian ambos jails asterisk, sshd intacto,
@@ -65,9 +65,9 @@ file_put_contents($jailFile, $FIXTURE);
 list($rc, , $err) = runPhp($script, array('setjail', 'asterisk', '--enabled=0', '--maxretry=7',
     '--bantime=7200', '--findtime=600', '--ignoreip=127.0.0.1, 10.0.0.0/8  2001:DB8::/32,127.0.0.1'));
 $expected = "# comment kept\n".
-    "[asterisk]\nbanaction = nftables-issabel\nenabled = 0\nlogpath = /var/log/asterisk/messages\nmaxretry = 7\nbantime = 7200\nignoreip = 127.0.0.1 10.0.0.0/8 2001:db8::/32\nfindtime = 600\n\n".
-    "[sshd]\nbanaction = nftables-issabel\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
-    "[asterisk-ami]\nbanaction = nftables-issabel\nenabled = 0\nfilter = asterisk-ami\nmaxretry = 7\nbantime = 7200\nignoreip = 127.0.0.1 10.0.0.0/8 2001:db8::/32\nfindtime = 600\n";
+    "[asterisk]\nbanaction = nftables-tlania\nenabled = 0\nlogpath = /var/log/asterisk/messages\nmaxretry = 7\nbantime = 7200\nignoreip = 127.0.0.1 10.0.0.0/8 2001:db8::/32\nfindtime = 600\n\n".
+    "[sshd]\nbanaction = nftables-tlania\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1\n\n".
+    "[asterisk-ami]\nbanaction = nftables-tlania\nenabled = 0\nfilter = asterisk-ami\nmaxretry = 7\nbantime = 7200\nignoreip = 127.0.0.1 10.0.0.0/8 2001:db8::/32\nfindtime = 600\n";
 ok($rc === 0, 'setjail asterisk succeeds'.($rc ? " (rc=$rc $err)" : ''));
 ok(file_get_contents($jailFile) === $expected, 'jail file content: asterisk + asterisk-ami updated, sshd and comments kept');
 ok((fileperms($jailFile) & 0777) === 0644, 'jail file mode 0644');
@@ -141,7 +141,7 @@ unlink("$sb->dir/bin/fail2ban-client.out");
 
 // argv de unban, reload, start, stop, isactive
 $cases = array(
-    array(array('unban', 'issabel-gui', '2001:DB8::1'), array(array('fail2ban-client', 'set', 'issabel-gui', 'unbanip', '2001:db8::1'))),
+    array(array('unban', 'tlania-gui', '2001:DB8::1'), array(array('fail2ban-client', 'set', 'tlania-gui', 'unbanip', '2001:db8::1'))),
     array(array('reload'), array(array('fail2ban-client', 'reload'))),
     array(array('start'), array(array('systemctl', 'enable', '--now', 'fail2ban.service'))),
     array(array('stop'), array(array('systemctl', 'disable', '--now', 'fail2ban.service'))),
@@ -160,23 +160,23 @@ ok($rc === 1 && $out === "disabled\n", 'isactive prints disabled (exit 1) when i
 unlink("$sb->dir/bin/systemctl.rc");
 
 // migrate: actualización desde la acción iptables
-file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel\nmaxretry = 5\nport = 0:65535\n[issabel-gui]\nbanaction = iptables-multiport-issabel\nenabled = 1\nport = 80,443\n[sshd]\nenabled = 1\n");
+file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-tlania\nmaxretry = 5\nport = 0:65535\n[tlania-gui]\nbanaction = iptables-multiport-tlania\nenabled = 1\nport = 80,443\n[sshd]\nenabled = 1\n");
 $sb->reset();
 list($rc) = runPhp($script, array('migrate'));
 ok($rc === 0 && file_get_contents($jailFile) ===
-    "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\naction = %(banaction)s\n[issabel-gui]\nbanaction = nftables-issabel\nenabled = 1\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
-    'migrate switches every jail to nftables-issabel, drops port, single action in [asterisk]');
+    "[asterisk]\nbanaction = nftables-tlania\nmaxretry = 5\naction = %(banaction)s\n[tlania-gui]\nbanaction = nftables-tlania\nenabled = 1\n[sshd]\nenabled = 1\nbanaction = nftables-tlania\n",
+    'migrate switches every jail to nftables-tlania, drops port, single action in [asterisk]');
 
 // migrate sobre un jail [asterisk] el8 con la acción de dos líneas tcp/udp de fail2ban:
 // ambas líneas reemplazadas por una sola acción (una fila en attacks.db por bloqueo)
-file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-issabel\n".
+file_put_contents($jailFile, "[asterisk]\nbanaction = iptables-multiport-tlania\n".
     "action = %(banaction)s[name=asterisk-tcp, protocol=\"tcp\"]\n         %(banaction)s[name=asterisk-udp, protocol=\"udp\"]\n".
     "maxretry = 5\n[sshd]\nenabled = 1\n");
 list($rc) = runPhp($script, array('migrate'));
 ok($rc === 0 && file_get_contents($jailFile) ===
-    "[asterisk]\nbanaction = nftables-issabel\naction = %(banaction)s\nmaxretry = 5\n[sshd]\nenabled = 1\nbanaction = nftables-issabel\n",
+    "[asterisk]\nbanaction = nftables-tlania\naction = %(banaction)s\nmaxretry = 5\n[sshd]\nenabled = 1\nbanaction = nftables-tlania\n",
     'migrate: upgraded [asterisk] jail gets a single action = %(banaction)s (continuation line dropped)');
-file_put_contents($jailFile, "[asterisk]\nbanaction = nftables-issabel\nmaxretry = 5\n");
+file_put_contents($jailFile, "[asterisk]\nbanaction = nftables-tlania\nmaxretry = 5\n");
 list($rc) = runPhp($script, array('migrate'));
 $c = parseF2bConf($jailFile);
 ok($rc === 0 && isset($c['asterisk']['action']) && $c['asterisk']['action'] === '%(banaction)s',

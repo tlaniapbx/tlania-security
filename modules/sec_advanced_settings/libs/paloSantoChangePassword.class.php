@@ -50,7 +50,7 @@ class paloSantoAdvancedSecuritySettings{
 	}
     }
     
-    function changeIssabelPBXPassword($ipbx_password, $arrConf)
+    function changeTlaniaPBXPassword($ipbx_password, $arrConf)
     {
       // Sin transacción: ALTER USER confirma implícitamente en MariaDB (un
       // commit()/rollBack() de PDO posterior lanza una excepción). Cuando un paso falla, los
@@ -61,7 +61,7 @@ class paloSantoAdvancedSecuritySettings{
       $oldDbPassword = $this->currentDatabasePassword();
 
       //Paso #1: Actualizar la clave del usuario Admin.
-      if (!$this->updateIssabelPBXPasswordAdmin($ipbx_password)) return false;
+      if (!$this->updateTlaniaPBXPasswordAdmin($ipbx_password)) return false;
       //Paso #2: Asignar el password ingresado al usuario asteriskuser.
       if (!$this->createAsteriskUser($ipbx_password)) {
           $this->restoreAdminHash($oldHash);
@@ -78,10 +78,10 @@ class paloSantoAdvancedSecuritySettings{
       return $result;
     }
 
-    /* Contraseña de asteriskuser en la configuración de issabelPBX, o NULL. */
+    /* Contraseña de asteriskuser en la configuración de tlaniaPBX, o NULL. */
     private function currentDatabasePassword()
     {
-        $sFile = isset($this->arrConf['ipbx_conf']) ? $this->arrConf['ipbx_conf'] : '/etc/issabelpbx.conf';
+        $sFile = isset($this->arrConf['ipbx_conf']) ? $this->arrConf['ipbx_conf'] : '/etc/tlaniapbx.conf';
         $s = is_readable($sFile) ? (string)file_get_contents($sFile) : '';
         $regs = NULL;
         if (preg_match("/^\\\$amp_conf\\['AMPDBPASS'\\]\\s*=\\s*'((?:[^'\\\\]|\\\\.)*)'\\s*;/m", $s, $regs))
@@ -95,7 +95,7 @@ class paloSantoAdvancedSecuritySettings{
         $this->_DB->genQuery("UPDATE ampusers SET password_sha1 = ? WHERE username = 'admin'", array($oldHash));
     }
 
-    private function updateIssabelPBXPasswordAdmin($ipbx_password)
+    private function updateTlaniaPBXPasswordAdmin($ipbx_password)
     {
       $arrParam[] = $ipbx_password;
       $query = "UPDATE ampusers SET password_sha1=sha1(?) WHERE username = 'admin' ";
@@ -123,7 +123,7 @@ class paloSantoAdvancedSecuritySettings{
         // La contraseña llega al helper por stdin, no por su línea de comandos
         // (visible para todos los usuarios locales en la lista de procesos).
         list($retval, $output) = static::runHelper(
-            array('/usr/bin/issabel-helper', 'setadminpwd', '--stdin'), $ipbx_password."\n");
+            array('/usr/bin/tlania-helper', 'setadminpwd', '--stdin'), $ipbx_password."\n");
         $arrResult = array(
             'result'            => ($retval == 0),
             'arrUpdateFiles'    =>  array(),
@@ -136,17 +136,17 @@ class paloSantoAdvancedSecuritySettings{
         return $arrResult;
    }
 
-   function updateStatusIssabelPBXFrontend($status_ipbx_frontend)
+   function updateStatusTlaniaPBXFrontend($status_ipbx_frontend)
    {
-      //Actualizar la clave ActivatedIssabelPBX.
-      $pDBSettings = new paloDB($this->arrConf['issabel_dsn']["settings"]);
-      return (set_key_settings($pDBSettings,"activatedIssabelPBX",$status_ipbx_frontend));
+      //Actualizar la clave ActivatedTlaniaPBX.
+      $pDBSettings = new paloDB($this->arrConf['tlania_dsn']["settings"]);
+      return (set_key_settings($pDBSettings,"activatedTlaniaPBX",$status_ipbx_frontend));
    }
 
-   function isActivatedIssabelPBXFrontend()
+   function isActivatedTlaniaPBXFrontend()
    {
-      $pDBSettings = new paloDB($this->arrConf['issabel_dsn']["settings"]);
-      return (get_key_settings($pDBSettings,"activatedIssabelPBX"));
+      $pDBSettings = new paloDB($this->arrConf['tlania_dsn']["settings"]);
+      return (get_key_settings($pDBSettings,"activatedTlaniaPBX"));
    }
 
     /**
@@ -179,7 +179,7 @@ class paloSantoAdvancedSecuritySettings{
     function updateStatusAnonymousSIP($bNuevoEstado)
     {
         if (!self::isAnonymousSIPApplicable()) return FALSE;
-        list($retval) = self::runHelper(array('/usr/bin/issabel-helper', 'anonymoussip',
+        list($retval) = self::runHelper(array('/usr/bin/tlania-helper', 'anonymoussip',
             ($bNuevoEstado ? '--enable' : '--disable')));
         return ($retval == 0);
     }
