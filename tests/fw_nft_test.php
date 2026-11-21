@@ -271,7 +271,8 @@ check(isset($c[0]['argv']) && $c[0]['argv'] === array('systemctl', 'is-active', 
 function input_chain($text)
 {
     $r = array();
-    foreach (explode("\n", $text) as $line) if (strpos($line, 'add rule inet tlania input ') === 0) $r[] = substr($line, 28);
+    $prefix = 'add rule inet tlania input ';
+    foreach (explode("\n", $text) as $line) if (strpos($line, $prefix) === 0) $r[] = substr($line, strlen($prefix));
     return $r;
 }
 $INPUT_ORDER = array(

@@ -2,7 +2,7 @@
 /*
  * Port knocking: tlania-portknock.service y su launcher (un
  * udp-portknock por interfaz validada, solo argv), tlania-portknock-validate
- * e tlania-portknock-cleanup (entrada validada, SQL preparado, fwconfig
+ * y tlania-portknock-cleanup (entrada validada, SQL preparado, fwconfig
  * mediante argv), el archivo cron y el script SysV eliminado.
  *
  * Uso: php tests/pk_portknock_test.php   (estado de salida 1 ante cualquier FAIL)
@@ -15,7 +15,7 @@ $CLEANUP = "$REPO/setup/usr/bin/tlania-portknock-cleanup";
 $UNIT = "$REPO/setup/usr/lib/systemd/system/tlania-portknock.service";
 
 /* --- packaging files -------------------------------------------------- */
-ok(!file_exists("$REPO/setup/etc/rc.d/init.d/tlania-portknock"), 'SysV init script removed');
+ok(!file_exists("$REPO/setup/etc/rc.d") && !file_exists("$REPO/setup/etc/init.d"), 'SysV init script removed (no rc.d/init.d in setup/etc)');
 $unit = is_file($UNIT) ? parseF2bConf($UNIT) : array();
 ok(isset($unit['Service']['ExecStart']) && $unit['Service']['ExecStart'] === '/usr/libexec/tlania-portknock-launcher',
     'unit ExecStart is the launcher');

@@ -27,8 +27,8 @@ $D2_SETS = "add table inet tlania\n".
     "add set inet tlania f2b_v6 { type ipv6_addr; flags timeout; }\n";
 
 /* --- action file ------------------------------------------------------ */
-ok(!file_exists("$REPO/setup/etc/fail2ban/action.d/iptables-multiport-tlania.conf"),
-    'iptables-multiport-tlania action is gone');
+ok(glob("$REPO/setup/etc/fail2ban/action.d/iptables*") === array(),
+    'no iptables action is shipped (the el8 iptables-multiport action is gone)');
 $ini = parseF2bConf($ACTION);
 ok(is_array($ini) && isset($ini['Definition']), 'nftables-tlania.conf parses with a [Definition] section');
 $def = is_array($ini) && isset($ini['Definition']) ? $ini['Definition'] : array();
