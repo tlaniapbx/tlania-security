@@ -576,7 +576,7 @@ check($rc === 0 && $out === '[]', '--listfail2banblocked prints [] with no bans'
 $GLOBALS['TLANIA_PRIV_ADDRS'] = array('127.0.0.1', '10.0.0.5', '100.64.0.1', 'fe80::1', '8.8.8.8');
 list($rc, $out) = run(array('--homecountry'));
 check($rc === 0 && $out === 'US,8.8.8.8' && count(calls()) == 0, '--homecountry: public address looked up in the local GeoIP data, no network call');
-$GLOBALS['TLANIA_PRIV_ADDRS'] = array('192.168.1.2', '172.16.19.105', '100.64.0.1');
+$GLOBALS['TLANIA_PRIV_ADDRS'] = array('192.168.1.2', '172.16.31.10', '100.64.0.1');
 list($rc, $out) = run(array('--homecountry'));
 check($rc === 0 && $out === 'ZZ' && count(calls()) == 0, '--homecountry: only private addresses (behind NAT) -> ZZ');
 $GLOBALS['TLANIA_PRIV_ADDRS'] = array();
