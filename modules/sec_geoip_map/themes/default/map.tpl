@@ -233,10 +233,10 @@ am4core.ready(function() {
         $.when(
             $.ajax( "index.php?menu=sec_geoip_map&rawmode=yes&homecountry=1" ),
         ).done(function(data) {
-            // fwconfig --homecountry answers "CC,IP"; "ZZ" (or no IP) means unknown
+            // fwconfig --homecountry answers "CC,IP" from the local GeoIP data; "ZZ" means unknown.
+            // The home mark goes on the country: no third-party lookup from the browser (Tlania T3.8)
             ret = String(data).split(",");
             home     = /^[A-Z]{2}$/.test(ret[0]) && ret[0] != 'ZZ' ? ret[0] : '';
-            publicip = (ret.length > 1) ? ret[1].trim() : '';
 
             function addHome(lat, lon) {
                 if (isNaN(lat) || isNaN(lon)) return;
@@ -255,18 +255,7 @@ am4core.ready(function() {
                 addHome(homePolygon.visualLatitude, homePolygon.visualLongitude);
             }
 
-            if (publicip == '') {
-                addHomeFromCountry();
-                return;
-            }
-            $.ajax("//ipwhois.app/json/" + encodeURIComponent(publicip)).done(function(data) {
-                if (data && data.success) {
-                    addHome(parseFloat(data.latitude), parseFloat(data.longitude));
-                } else {
-                    addHomeFromCountry();
-                }
-            })
-            .fail(addHomeFromCountry);
+            addHomeFromCountry();
         });
     }); // end inited
     // check for attacks

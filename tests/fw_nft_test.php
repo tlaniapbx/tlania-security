@@ -570,8 +570,23 @@ check($rc === 0 && is_array($j) && $j == array('CN' => 1, 'US' => 2, 'ZZ' => 1, 
 fixtures(array());
 list($rc, $out) = run(array('--listfail2banblocked'));
 check($rc === 0 && $out === '[]', '--listfail2banblocked prints [] with no bans');
+// Tlania T3.8: --homecountry busca las direcciones globales de este equipo en la base GeoIP
+// local (sin consultas de red); las direcciones privadas, CGNAT o de loopback no cuentan
+$GLOBALS['ISSABEL_PRIV_ADDRS'] = array('127.0.0.1', '10.0.0.5', '100.64.0.1', 'fe80::1', '8.8.8.8');
+list($rc, $out) = run(array('--homecountry'));
+check($rc === 0 && $out === 'US,8.8.8.8' && count(calls()) == 0, '--homecountry: public address looked up in the local GeoIP data, no network call');
+$GLOBALS['ISSABEL_PRIV_ADDRS'] = array('192.168.1.2', '172.16.19.105', '100.64.0.1');
+list($rc, $out) = run(array('--homecountry'));
+check($rc === 0 && $out === 'ZZ' && count(calls()) == 0, '--homecountry: only private addresses (behind NAT) -> ZZ');
+$GLOBALS['ISSABEL_PRIV_ADDRS'] = array();
 list($rc, $out) = run(array('--homecountry'));
 check($rc === 0 && $out === 'ZZ' && count(calls()) == 0, '--homecountry answers ZZ without any network call');
+unset($GLOBALS['ISSABEL_PRIV_ADDRS']);
+$tpl = file_get_contents("$ROOT/modules/sec_geoip_map/themes/default/map.tpl");
+check(strpos($tpl, 'ipwhois') === FALSE && strpos($tpl, '$.ajax("//') === FALSE,
+    'GeoIP map: the browser asks no third-party service for the server location');
+check(strpos($tpl, 'homecountry=1') !== FALSE && strpos($tpl, 'addHomeFromCountry();') !== FALSE,
+    'GeoIP map: home placed from the country the server reports');
 
 // ============================================================= whitelist
 echo "--- whitelist\n";
@@ -684,7 +699,7 @@ echo "--- CLI\n";
 $cli = escapeshellarg(PHP_BINARY).' '.escapeshellarg($FWCONFIG);
 $o = array(); $rc = NULL;
 exec("$cli --homecountry 2>&1", $o, $rc);
-check($rc === 0 && implode('', $o) === 'ZZ', 'script runs from the command line');
+check($rc === 0 && preg_match('/^(ZZ|[A-Z]{2},\S+)$/', implode('', $o)) === 1, 'script runs from the command line');
 $o = array();
 exec("$cli --nope 2>&1", $o, $rc);
 check($rc === 1 && implode('', $o) === 'ERR: unknown option', 'command line rejects unknown options');

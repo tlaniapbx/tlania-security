@@ -60,7 +60,9 @@
   una fila de la base de datos que falla la validación se omite y se informa, nunca
   se emite. Los programas externos se ejecutan con proc_open() usando arrays argv.
   La consulta de IP pública de --homecountry (HTTP plano a un tercero, como
-  root) fue eliminada: ahora siempre responde "ZZ" (desconocido).
+  root) fue eliminada: --homecountry busca las direcciones globales de las
+  interfaces locales en la base GeoIP local y responde "CC,IP", o "ZZ" si no hay
+  ninguna (servidor detrás de NAT) o no hay datos GeoIP (Tlania T3.8).
 */
 
 define('FW_T', 'inet issabel');     // familia y nombre de la tabla
@@ -188,7 +190,7 @@ function fw_main(array $argv)
     case 'listgeoblocked':      return fw_action_listgeo(FALSE) ? 0 : 1;
     case 'listgeopass':         return fw_action_listgeo(TRUE) ? 0 : 1;
     case 'listfail2banblocked': return fw_action_listf2b() ? 0 : 1;
-    case 'homecountry':         echo 'ZZ'; return 0;
+    case 'homecountry':         return fw_action_homecountry() ? 0 : 1;
     case 'add_wl':              return fw_action_whitelist('add', $value) ? 0 : 1;
     case 'remove_wl':           return fw_action_whitelist('remove', $value) ? 0 : 1;
     case 'save_wl':             return fw_action_whitelist('sync', NULL) ? 0 : 1;
@@ -580,6 +582,44 @@ function fw_geoip_lookup(array $ips)
         });
     }
     return $result;
+}
+
+/**
+ * Direcciones globales (públicas) de las interfaces de este equipo: sin
+ * privadas, CGNAT, loopback, enlace local ni rangos reservados. Las pruebas las
+ * fijan con $GLOBALS['ISSABEL_PRIV_ADDRS'] (solo en modo biblioteca).
+ */
+function fw_public_addresses()
+{
+    if (isset($GLOBALS['ISSABEL_PRIV_ADDRS'])) {
+        $list = $GLOBALS['ISSABEL_PRIV_ADDRS'];
+    } else {
+        $list = array();
+        $ifs = function_exists('net_get_interfaces') ? @net_get_interfaces() : FALSE;
+        foreach (is_array($ifs) ? $ifs : array() as $if) {
+            foreach (isset($if['unicast']) ? $if['unicast'] : array() as $u) {
+                if (isset($u['address'])) $list[] = (string)$u['address'];
+            }
+        }
+    }
+    return array_values(array_filter($list, function ($ip) {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) !== FALSE;
+    }));
+}
+
+/** País de este servidor según la base GeoIP local: imprime "CC,IP" o "ZZ". */
+function fw_action_homecountry()
+{
+    $ips = fw_public_addresses();
+    $cc = fw_geoip_lookup($ips);
+    foreach ($ips as $ip) {
+        if (isset($cc[$ip]) && $cc[$ip] !== 'ZZ') {
+            echo $cc[$ip].','.$ip;
+            return TRUE;
+        }
+    }
+    echo 'ZZ';
+    return TRUE;
 }
 
 /* --------------------------------------------------------------------- */

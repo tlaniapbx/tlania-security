@@ -3,7 +3,7 @@
 Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
-Release: 17
+Release: 18
 License: GPL
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
@@ -245,6 +245,12 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-18
+- GeoIP map: the browser no longer asks ipwhois.app for the location of the
+  server; fwconfig --homecountry looks the public addresses of the local
+  interfaces up in the local GeoLite2 data ("CC,IP", "ZZ" behind NAT) and the
+  map marks that country. No network request in either place.
+
 * Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-17
 - Portuguese (br) sec_advanced_settings br.lang had a PHP syntax error: every page of the
   module failed in that language on PHP 8.

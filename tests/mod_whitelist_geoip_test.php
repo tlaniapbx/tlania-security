@@ -90,7 +90,8 @@ check($M::filterHomeCountry('EC,190.1.2.3') === 'EC,190.1.2.3', 'home country pa
 check($M::filterHomeCountry('EC,<b>') === 'EC,', 'home country drops an invalid address');
 check($M::filterHomeCountry('ZZ') === 'ZZ,' && $M::filterHomeCountry('') === 'ZZ,', 'home country ZZ or empty (backend without public IP lookup) stays unknown');
 $tpl = file_get_contents($ROOT.'/modules/sec_geoip_map/themes/default/map.tpl');
-check(strpos($tpl, "if (publicip == '')") !== FALSE && strpos($tpl, "ret[0] != 'ZZ'") !== FALSE, 'map skips the ipwhois lookup when the home IP is unknown');
+check(strpos($tpl, 'ipwhois') === FALSE && strpos($tpl, "ret[0] != 'ZZ'") !== FALSE && strpos($tpl, 'addHomeFromCountry();') !== FALSE,
+    'map places home from the reported country, ZZ stays unknown, no third-party lookup (Tlania T3.8)');
 check($M::filterHomeCountry('</script>,1.2.3.4') === 'ZZ,1.2.3.4', 'home country replaces an invalid code');
 $attacks = $M::filterAttacks(array(
     array('rowid' => '1', 'source' => 'CN', 'hour' => '10:11:12'),
