@@ -4,7 +4,7 @@
  * tlaniaPBX toca ampusers, el usuario MariaDB asteriskuser (ALTER USER
  * confirma implícitamente: sin transacción) y los archivos de configuración (helper).
  * Cuando un paso posterior fallaba, los anteriores quedaban cambiados: MariaDB y los
- * archivos de configuración quedaban en desacuerdo e tlaniaPBX / CDR sobre ODBC ya no podían
+ * archivos de configuración quedaban en desacuerdo y tlaniaPBX / CDR sobre ODBC ya no podían
  * conectarse. Los pasos anteriores ahora se deshacen con los valores leídos antes.
  * Ejecutar: php tests/mod_change_password_test.php   (salida 1 ante cualquier fallo)
  */

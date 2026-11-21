@@ -30,7 +30,7 @@
  *
  *   - iptables.db: columnas heredadas filter.state y tmp_execute.first_time
  *     (antiguo checkFields) y la tabla "jails" de fail2ban con sus filas por defecto
- *     (antiguo reloadTlaniaconf). /etc/fail2ban/jail.d/tlania.conf es de root
+ *     (antigua recarga de la configuración de fail2ban). /etc/fail2ban/jail.d/tlania.conf es de root
  *     (lo escribe el helper fb_client), aquí nunca se toca.
  *   - attacks.db: el registro de ataques de fail2ban que lee el mapa GeoIP. Pertenece a
  *     asterisk (este usuario), modo 0640; la acción de fail2ban también lo escribe como

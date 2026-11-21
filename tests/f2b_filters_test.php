@@ -1,6 +1,6 @@
 <?php
 /*
- * Filtros de fail2ban asterisk-ami e tlania-gui contra las líneas de log de ejemplo
+ * Filtros de fail2ban asterisk-ami y tlania-gui contra las líneas de log de ejemplo
  * guardadas dentro de cada filtro ("# MATCH: line" / "# NOMATCH: line", tomadas de
  * Asterisk 24.0.0 y del escritor de audit.log del framework).
  *
