@@ -61,8 +61,9 @@ check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POS
 check "spec: enables tlania-firewall.service" grep -q 'systemctl enable tlania-firewall.service' <<<"$POST"
 refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
 PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
-check "spec: Release 19" grep -Eq '^Release:[[:space:]]*19$' "$SPEC"
+check "spec: Release 20" grep -Eq '^Release:[[:space:]]*20$' "$SPEC"
 check "spec: changelog entry 5.0.0-19 (rename)" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-19$' "$SPEC"
+check "spec: changelog entry 5.0.0-20 (T6.11 licensing)" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-20$' "$SPEC"
 check "spec: rename entry text" grep -Eqx -- '- Renamed from [a-z]+-security; part of Tlania 0\.1\.0 alpha\.' "$SPEC"
 # D5: ruta de actualización desde el paquete con el nombre anterior
 check "spec: Obsoletes issabel-security < %{version}-%{release}" grep -Eqx 'Obsoletes:[[:space:]]*issabel-security < %\{version\}-%\{release\}' "$BODY"

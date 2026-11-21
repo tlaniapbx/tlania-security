@@ -3,7 +3,7 @@
 Summary: Tlania Security
 Name: tlania-security
 Version: 5.0.0
-Release: 19
+Release: 20
 License: GPL-2.0-only AND GPL-3.0-or-later
 Group:   Applications/System
 Source0: tlania-%{modname}-%{version}.tar.gz
@@ -248,6 +248,12 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 /usr/src/portknock-client-sample
 
 %changelog
+* Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-20
+- sec_geoip_map: the world map is drawn with jsVectorMap 1.7.0 (MIT) instead of the
+  linkware chart library with a no-sale clause; same block/allow/delist clicks, fail2ban
+  circles, home mark and attack animation, country names from the browser. Upstream
+  license texts of toastr and DataTables Select ship next to them (T6.11).
+
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-19
 - Renamed from issabel-security; part of Tlania 0.1.0 alpha.
 

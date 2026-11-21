@@ -6,19 +6,21 @@ from the files themselves; "not stated" means the bundled file does not say it.
 
 | Component | Version | License | Path |
 |---|---|---|---|
-| amCharts 4 (core, maps, geodata, animated theme) | 4.10.17 | not stated (geodata: amCharts copyright header) | `modules/sec_geoip_map/themes/default/vendor/amcharts/` |
+| jsVectorMap (Mustafa Omar), with its `world` map | 1.7.0 | MIT (`modules/sec_geoip_map/themes/default/vendor/jsvectormap/LICENSE`) | `modules/sec_geoip_map/themes/default/vendor/jsvectormap/` |
 | DataTables | 1.10.21 (Issabel patch) | MIT (header) | `modules/sec_rules/themes/default/js/dataTables.1.min.js`, `modules/sec_rules/themes/default/css/datatables.min.css`, `modules/sec_rules/themes/default/css/dataTables.bootstrap.min.css` |
 | DataTables Buttons | 1.6.2 (Issabel patch) | MIT (header) | `modules/sec_rules/themes/default/js/dataTables.buttons.min.js`, `modules/sec_rules/themes/default/css/buttons.dataTables.min.css` |
 | DataTables RowReorder | 1.2.7 | MIT (header) | `modules/sec_rules/themes/default/js/dataTables.rowReorder.min.js`, `modules/sec_rules/themes/default/css/dataTables.rowReorder.min.css` |
-| DataTables Select (CSS) | not stated | not stated | `modules/sec_rules/themes/default/css/select.dataTables.min.css` |
+| DataTables Select (CSS, SpryMedia) | not stated | MIT (upstream `License.txt`; `select.dataTables.LICENSE.txt` next to it) | `modules/sec_rules/themes/default/css/select.dataTables.min.css` |
 | Chosen (Harvest) | 1.1.0 (Issabel patch) | MIT (header) | `modules/sec_rules/themes/default/js/chosen.jquery.js`, `modules/sec_rules/themes/default/css/chosen.css` |
-| toastr | 2.1.3 (Issabel patch) | not stated | `modules/sec_rules/themes/default/js/toastr.min.js`, `modules/sec_rules/themes/default/css/toastr.css` |
+| toastr | 2.1.3 (Issabel patch) | MIT (`package.json` of tag 2.1.3; upstream `LICENSE` in `js/toastr.LICENSE.txt`) | `modules/sec_rules/themes/default/js/toastr.min.js`, `modules/sec_rules/themes/default/css/toastr.css` |
 
 ## Notes for review
 
-- **amCharts 4** is distributed upstream under the amCharts free license, which requires the amCharts attribution link and is not an OSI license. Confirm the terms before a release.
-- **Not stated:** toastr (MIT upstream) and the DataTables Select CSS carry no license in the bundled file.
+- **amCharts 4** (4.10.17, free "linkware" license with a no-sale clause, not OSI) was removed in T6.11. The GeoIP map now uses jsVectorMap 1.7.0 (MIT, from the npm package `jsvectormap`); its `world` map ships inside the same MIT package. Country names come from the browser (`Intl.DisplayNames`), so no translated geodata is vendored.
+- **Upstream licenses confirmed (T6.11):** toastr 2.1.3 is MIT (its `package.json`; the upstream `LICENSE` text ships next to the script) and DataTables Select is MIT (upstream `License.txt`, shipped next to the CSS).
 
 ## Cross-check
 
-The repository has no `LICENSE*` or `COPYING*` file other than the root `LICENSE`.
+Every `LICENSE*` file of the repository, except the root `LICENSE`, maps to an entry above:
+`vendor/jsvectormap/LICENSE` is jsVectorMap, `js/toastr.LICENSE.txt` is toastr and
+`css/select.dataTables.LICENSE.txt` is DataTables Select.
