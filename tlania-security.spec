@@ -249,7 +249,7 @@ systemctl daemon-reload >/dev/null 2>&1 || :
 
 %changelog
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-19
-- Renamed from issabel-security; part of Tlania 1.0.
+- Renamed from issabel-security; part of Tlania 0.1.0 alpha.
 
 * Sat Nov 21 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-18
 - GeoIP map: the browser no longer asks ipwhois.app for the location of the
