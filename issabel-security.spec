@@ -4,7 +4,7 @@ Summary: Issabel Security
 Name: issabel-security
 Version: 5.0.0
 Release: 18
-License: GPL
+License: GPL-2.0-only AND GPL-3.0-or-later
 Group:   Applications/System
 Source0: issabel-%{modname}-%{version}.tar.gz
 BuildArch: noarch
@@ -250,6 +250,7 @@ systemctl daemon-reload >/dev/null 2>&1 || :
   server; fwconfig --homecountry looks the public addresses of the local
   interfaces up in the local GeoLite2 data ("CC,IP", "ZZ" behind NAT) and the
   map marks that country. No network request in either place.
+- License tag in SPDX form (GPL-2.0-only AND GPL-3.0-or-later), matching the license texts and source headers.
 
 * Thu Nov 19 2026 Evert Daniel Romero Garrido <taniapbx@gmail.com> - 5.0.0-17
 - Portuguese (br) sec_advanced_settings br.lang had a PHP syntax error: every page of the
