@@ -75,7 +75,7 @@ Recommends: tlania-portknock
 Recommends: certbot
 Recommends: python3-certbot-apache
 
-# D5: reemplaza al paquete issabel-security en la actualización
+# D5: ruta de actualización desde el paquete con el nombre anterior
 Obsoletes: issabel-security < %{version}-%{release}
 Provides: issabel-security = %{version}-%{release}
 Obsoletes: elastix-security
