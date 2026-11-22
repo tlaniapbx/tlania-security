@@ -117,11 +117,11 @@ class paloSantoPortKnockInterfaces
     }
 
     /* Reinicia tlania-portknock.service para que los listeners sigan a portknock_eth.
-     * generic-cloexec (framework, permitido por sudoers) ejecuta
+     * /usr/sbin/tlania-service (tlania-framework, allowed by sudoers) runs
      * systemctl restart tlania-portknock.service; array argv, sin shell. */
     static function restartService()
     {
-        $p = proc_open(array('sudo', '-n', '-u', 'root', '/sbin/service', 'generic-cloexec',
+        $p = proc_open(array('sudo', '-n', '-u', 'root', '/usr/sbin/tlania-service',
             'tlania-portknock', 'restart'),
             array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'w'),
                   2 => array('file', '/dev/null', 'w')), $pipes);

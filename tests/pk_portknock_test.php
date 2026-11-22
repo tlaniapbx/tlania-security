@@ -39,6 +39,26 @@ $arrLangModule = array();
 include "$REPO/modules/sec_rules/lang/en.lang";
 ok(isset($arrLangModule['Wrong Mask']) && $arrLangModule['Wrong Mask'] === 'Wrong Mask', 'sec_rules en.lang: "Wrong Mask" in English');
 
+/* --- service restart through the framework wrapper (T14.3b) ------------- */
+// sudo -n -u root /usr/sbin/tlania-service <unit> <verb>: the only sudo line for services
+// (tlania-framework sudoers); /sbin/service generic-cloexec no longer exists.
+require_once "$REPO/modules/sec_portknock_if/libs/paloSantoPortKnockInterfaces.class.php";
+$pkTmp = sys_get_temp_dir().'/tlania-pk-restart-'.getmypid();
+@mkdir($pkTmp, 0700);
+file_put_contents("$pkTmp/sudo", "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> ".escapeshellarg("$pkTmp/sudo.log")."\nexit \${SUDO_RC:-0}\n");
+chmod("$pkTmp/sudo", 0755);
+$oldPath = getenv('PATH');
+putenv("PATH=$pkTmp:$oldPath");
+$rOk = paloSantoPortKnockInterfaces::restartService();
+putenv('SUDO_RC=1');
+$rFail = paloSantoPortKnockInterfaces::restartService();
+putenv('SUDO_RC');
+putenv("PATH=$oldPath");
+ok((string)@file_get_contents("$pkTmp/sudo.log") === str_repeat("-n -u root /usr/sbin/tlania-service tlania-portknock restart\n", 2),
+    'portknock restart: sudo -n -u root /usr/sbin/tlania-service tlania-portknock restart (argv)');
+ok($rOk === TRUE && $rFail === FALSE, 'portknock restart: the exit status of sudo is the result');
+@unlink("$pkTmp/sudo.log"); @unlink("$pkTmp/sudo"); @rmdir($pkTmp);
+
 /* --- launcher --------------------------------------------------------- */
 $sb = new Sandbox('launcher');
 $upk = $sb->stub('udp-portknock');

@@ -45,7 +45,6 @@ define('ANONSIP_NOT_APPLICABLE', 2);
 function as_path($key)
 {
     static $defaults = array(
-        'chan_sip'     => array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so'),
         'sip_general'  => '/etc/asterisk/sip_general_additional.conf',
         'tlania_conf' => '/etc/tlania.conf',
         'asterisk'     => '/usr/sbin/asterisk',
@@ -53,7 +52,25 @@ function as_path($key)
     );
     if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
         return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
+    if ($key == 'chan_sip') return as_chan_sip_candidates();
     return $defaults[$key];
+}
+
+/* chan_sip.so: the module directory of the platform layer first (dir.asterisk_modules; the
+   class is loaded only from /usr/share/tlania/libs/), then the previous candidates. */
+function as_chan_sip_candidates()
+{
+    $files = array();
+    try {
+        require_once '/usr/share/tlania/libs/TlaniaPlatform.class.php';
+        $files[] = TlaniaPlatform::get('dir.asterisk_modules').'/chan_sip.so';
+    } catch (Exception $e) {
+        fwrite(STDERR, 'ERR: platform: '.$e->getMessage()."\n");
+    }
+    foreach (array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so') as $f) {
+        if (!in_array($f, $files, TRUE)) $files[] = $f;
+    }
+    return $files;
 }
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {

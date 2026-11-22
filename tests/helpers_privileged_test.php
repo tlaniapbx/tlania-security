@@ -14,6 +14,11 @@
  *
  * Ejecutar: php tests/helpers_privileged_test.php   (salida 1 ante cualquier fallo)
  * SEC_TEST_ROOT=/path/to/tree ejecuta las mismas comprobaciones contra otro árbol.
+ *
+ * Platform layer (T14.1): the "platform" cases run a copy of the helper in which the
+ * installed path /usr/share/tlania/libs/TlaniaPlatform.class.php is replaced by the sibling
+ * checkout ../tlania-config_helpers (or TLANIA_CONFIG_HELPERS); the runner injects
+ * $GLOBALS['TLANIA_PLATFORM'] / $GLOBALS['TLANIA_PLATFORM_FILE'].
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -91,6 +96,8 @@ set_error_handler(function ($no, $str, $file, $line) {
 });
 $spec = json_decode(getenv('RUN_SPEC'), TRUE);
 $GLOBALS['TLANIA_PRIV_PATHS'] = $spec['paths'];
+if (isset($spec['platform']['map'])) $GLOBALS['TLANIA_PLATFORM'] = $spec['platform']['map'];
+if (isset($spec['platform']['file'])) $GLOBALS['TLANIA_PLATFORM_FILE'] = $spec['platform']['file'];
 $argv = $spec['argv'];
 $_SERVER['argv'] = $argv;
 $argc = count($argv);
@@ -125,13 +132,36 @@ function call_argvs()
     return array_map(function ($c) { return $c['argv']; }, calls());
 }
 
-/** Ejecuta el helper $name con $argv; devuelve array(rc, stdout, stderr). */
-function run_helper($name, $main, array $argv, array $paths, $stdin = '')
+// Platform layer of the sibling checkout ("platform" cases)
+$CFG = getenv('TLANIA_CONFIG_HELPERS') ?: dirname($ROOT).'/tlania-config_helpers';
+if (!is_file("$CFG/platform/TlaniaPlatform.class.php") || !is_file("$CFG/platform/platform.d/debian13.conf")
+    || !is_file("$CFG/tests/fixtures/platform.d/test-el10.conf")) {
+    echo "FAIL: the platform layer is not at $CFG (clone tlania-config_helpers next to this repository or set TLANIA_CONFIG_HELPERS)\n";
+    exit(1);
+}
+$LAYER_CLASS = "$CFG/platform/TlaniaPlatform.class.php";
+$LAYER_DEBIAN = "$CFG/platform/platform.d/debian13.conf";
+$LAYER_EL10 = "$CFG/tests/fixtures/platform.d/test-el10.conf";
+
+/** Copy of helper $name with the installed class path replaced by the sibling checkout. */
+function sandbox_helper($name)
+{
+    global $tmp, $PRIV, $LAYER_CLASS;
+    @mkdir("$tmp/sandbox", 0700);
+    file_put_contents("$tmp/sandbox/$name", str_replace('/usr/share/tlania/libs/TlaniaPlatform.class.php',
+        $LAYER_CLASS, file_get_contents("$PRIV/$name")));
+    return "$tmp/sandbox/$name";
+}
+
+/** Ejecuta el helper $name con $argv; devuelve array(rc, stdout, stderr).
+ *  $platform: NULL (the helper as installed) or array('map' => key => value and/or 'file' => path):
+ *  runs the sandbox_helper() copy with that layer injected. */
+function run_helper($name, $main, array $argv, array $paths, $stdin = '', $platform = NULL)
 {
     global $tmp, $PRIV;
     $spec = json_encode(array(
-        'helper' => "$PRIV/$name", 'main' => $main,
-        'argv' => array_merge(array($name), $argv), 'paths' => $paths,
+        'helper' => is_null($platform) ? "$PRIV/$name" : sandbox_helper($name), 'main' => $main,
+        'argv' => array_merge(array($name), $argv), 'paths' => $paths, 'platform' => $platform,
     ));
     $env = getenv();
     $env['RUN_SPEC'] = $spec;
@@ -324,6 +354,40 @@ foreach (array(array(array('writepem', 'relative/dir'), "$CERT_D$KEY_D", 'relati
     check($rc == 1 && file_get_contents("$fr/keys/asterisk.pem") === $before, 'writepem rejects '.$case[2]);
 }
 
+
+// ---- ssl_certbot: vhost and default pair from the platform layer (T14.4, T14.5)
+echo "--- ssl_certbot platform\n";
+$lr = "$tmp/sslrootlayer";
+foreach (array('apache2', 'tls', 'keys') as $d) mkdir("$lr/$d", 0755, TRUE);
+file_put_contents("$lr/apache2/tlania-ssl.conf", "<VirtualHost _default_:443>\nSSLEngine on\n</VirtualHost>\n");
+file_put_contents("$lr/tls/tlania.crt", $CERT_D);
+file_put_contents("$lr/tls/tlania.key", $KEY_D);
+$SCL = array('certbot' => "$bin/certbot", 'asterisk' => "$bin/asterisk", 'values' => "$lr/values",
+    'live_dir' => "$lr/live", 'webroot' => "$lr/www", 'keys_dir' => "$lr/keys", 'pem_owner' => $ME);
+$LMAP = array('map' => array('file.apache_ssl_vhost' => "$lr/apache2/tlania-ssl.conf",
+    'file.tls_cert' => "$lr/tls/tlania.crt", 'file.tls_key' => "$lr/tls/tlania.key"));
+fixtures(array());
+list($rc, , $err) = run_helper('ssl_certbot', 'sc_main', array('insertservername', 'pbx.example.com'), $SCL, '', $LMAP);
+check($rc == 0 && strpos((string)@file_get_contents("$lr/apache2/tlania-ssl.conf"), "<VirtualHost _default_:443>\nServerName pbx.example.com\n") !== FALSE,
+    'insertservername edits file.apache_ssl_vhost of the platform layer'.($rc ? " rc=$rc $err" : ''));
+list($rc, , $err) = run_helper('ssl_certbot', 'sc_main', array('writeasteriskcert'), $SCL, '', $LMAP);
+check($rc == 0 && @file_get_contents("$lr/keys/asterisk.pem") === $CERT_D.$KEY_D && (fileperms("$lr/keys/asterisk.pem") & 0777) == 0640,
+    'writeasteriskcert: default pair = file.tls_cert + file.tls_key, mode 0640'.($rc ? " rc=$rc $err" : ''));
+list($rc, , $err) = run_helper('ssl_certbot', 'sc_main', array('insertservername', 'pbx.example.com'), $SCL, '',
+    array('file' => $LAYER_DEBIAN));
+check($rc == 1 && strpos($err, '/etc/apache2/sites-available/default-ssl.conf') !== FALSE && strpos($err, 'httpd') === FALSE,
+    'Debian data file: the vhost is /etc/apache2/sites-available/default-ssl.conf (named in the error here)');
+@unlink("$lr/keys/asterisk.pem");
+list($rc, , $err) = run_helper('ssl_certbot', 'sc_main', array('writeasteriskcert'), $SCL, '',
+    array('map' => array('file.tls_key' => '') + $LMAP['map']));
+check($rc == 1 && strpos($err, 'file.tls_key') !== FALSE && !file_exists("$lr/keys/asterisk.pem"),
+    'a key missing from the platform data: exit 1, key named, nothing written');
+$before = file_get_contents("$lr/apache2/tlania-ssl.conf");
+fixtures(array());
+list($rc) = run_helper('ssl_certbot', 'sc_main', array('insertservername', 'evil.com Include'), $SCL, '', array('map' => array()));
+check($rc == 1 && file_get_contents("$lr/apache2/tlania-ssl.conf") === $before && calls() === array(),
+    'a refused domain runs nothing and needs no platform data');
+
 // ================================================================ manage_geoip_key
 echo "--- manage_geoip_key\n";
 $gr = "$tmp/georoot";
@@ -415,6 +479,26 @@ list($rc, $out) = $as(array('--status'));
 check($out === "enabled\n", '--status: enabled');
 list($rc) = $as(array('--bogus'));
 check($rc == 1, 'unknown option: exit 1');
+
+
+// ---- anonymoussip: chan_sip searched in dir.asterisk_modules first (T14.7)
+echo "--- anonymoussip platform\n";
+$AL = $AS; unset($AL['chan_sip']);
+mkdir("$ar/layermods", 0755);
+$ALM = array('map' => array('dir.asterisk_modules' => "$ar/layermods"));
+list($rc, $out) = run_helper('anonymoussip', 'as_main', array('--status'), $AL, '', $ALM);
+check($rc == 0 && $out === "not applicable\n", 'platform: no chan_sip.so in dir.asterisk_modules: "not applicable"');
+touch("$ar/layermods/chan_sip.so");
+list($rc, $out) = run_helper('anonymoussip', 'as_main', array('--status'), $AL, '', $ALM);
+check($rc == 0 && $out === "enabled\n", 'platform: chan_sip.so found in dir.asterisk_modules');
+ob_start(); require_once sandbox_helper('anonymoussip'); ob_end_clean();
+$GLOBALS['TLANIA_PLATFORM_FILE'] = $LAYER_DEBIAN;
+check(as_path('chan_sip') === array('/usr/lib/asterisk/modules/chan_sip.so', '/usr/lib64/asterisk/modules/chan_sip.so'),
+    'Debian data: /usr/lib/asterisk/modules first, then the previous candidate');
+$GLOBALS['TLANIA_PLATFORM_FILE'] = $LAYER_EL10;
+check(as_path('chan_sip') === array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so'),
+    'EL10 data: same candidates and order as before');
+unset($GLOBALS['TLANIA_PLATFORM_FILE']);
 
 // ===================================================================== setadminpwd
 echo "--- setadminpwd\n";

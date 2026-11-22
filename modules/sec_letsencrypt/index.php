@@ -33,10 +33,10 @@ function _moduleContent(&$smarty, $module_name)
     $smarty->assign("valuedomain", htmlspecialchars($sHostname, ENT_QUOTES, 'UTF-8'));
     $smarty->assign("valueemail", "");
 
-    // No hay ServerName en ssl.conf: se agrega (certbot necesita uno). El
+    // No ServerName in the SSL vhost: add one (certbot needs it). El
     // helper valida el nombre de host de nuevo.
     $sHostDomain = le_valid_domain($sHostname);
-    if (!is_null($sHostDomain) && !le_has_server_name("/etc/httpd/conf.d/ssl.conf")) {
+    if (!is_null($sHostDomain) && !le_has_server_name(le_ssl_vhost())) {
         le_run(array(LE_HELPER, 'ssl_certbot', 'insertservername', $sHostDomain));
     }
 

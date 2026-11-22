@@ -80,9 +80,9 @@ if (is_null($domain) || is_null($email)) {
 }
 $staging = le_staging_requested($_POST);
 
-// certbot necesita un ServerName en ssl.conf
+// certbot needs a ServerName in the SSL vhost
 le_run(array(LE_HELPER, 'ssl_certbot',
-    le_has_server_name('/etc/httpd/conf.d/ssl.conf') ? 'editservername' : 'insertservername', $domain));
+    le_has_server_name(le_ssl_vhost()) ? 'editservername' : 'insertservername', $domain));
 
 list($ret, $lines) = le_run(le_newcert_argv($email, $domain, $staging));
 if ($ret != 0) {

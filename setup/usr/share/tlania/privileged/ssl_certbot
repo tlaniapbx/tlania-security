@@ -15,7 +15,8 @@
  * Helper privilegiado (se ejecuta como root mediante tlania-helper/sudo) para el
  * módulo Let's Encrypt y el cron de renovación diaria.
  *
- *  insertservername DOMAIN              establece ServerName en ssl.conf
+ *  insertservername DOMAIN              establece ServerName en el vhost SSL de Apache
+ *                                       (file.apache_ssl_vhost of the platform layer)
  *  editservername DOMAIN                (igual; se conserva por compatibilidad)
  *  newcertificate EMAIL DOMAIN [staging]  ejecuta certbot (instalador apache,
  *                                       autenticador webroot) para DOMAIN
@@ -30,7 +31,7 @@
  * Cada argumento se valida con una lista de permitidos anclada; los programas se ejecutan con
  * un array argv (sin shell). asterisk.pem se construye solo a partir de rutas fijas: los archivos
  * "live" de certbot del dominio validado, o el par autofirmado por defecto
- * de mod_ssl. Root nunca escribe en
+ * (file.tls_cert and file.tls_key of the platform layer). Root nunca escribe en
  * /etc/asterisk/keys, propiedad de asterisk: entrega el PEM a "writepem" ejecutándose como el usuario
  * asterisk (runuser), de modo que un enlace simbólico puesto en lugar del directorio o del archivo
  * no da nada más allá de los permisos propios de asterisk. El archivo se escribe
@@ -40,23 +41,36 @@
 
 // Rutas de programas y archivos externos. Solo puede sobrescribirlas el código que
 // incluye este archivo (la suite de pruebas); nunca desde la línea de comandos.
+// Platform-dependent defaults come from the platform layer (T14.1), loaded only from the
+// root-owned /usr/share/tlania/libs/; a missing key is an error (exit 1), never a fallback.
 function sc_path($key)
 {
     static $defaults = array(
         'certbot'      => '/usr/bin/certbot',
         'asterisk'     => '/usr/sbin/asterisk',
-        'ssl_conf'     => '/etc/httpd/conf.d/ssl.conf',
         'values'       => '/etc/letsencrypt/values',
         'live_dir'     => '/etc/letsencrypt/live',
         'webroot'      => '/var/www/html',
         'keys_dir'     => '/etc/asterisk/keys',
-        'default_cert' => '/etc/pki/tls/certs/localhost.crt',
-        'default_key'  => '/etc/pki/tls/private/localhost.key',
         'pem_owner'    => 'asterisk',   // propietario y grupo de asterisk.pem
         'runuser'      => '/usr/sbin/runuser',
     );
+    static $platform = array(
+        'ssl_conf'     => 'file.apache_ssl_vhost',
+        'default_cert' => 'file.tls_cert',
+        'default_key'  => 'file.tls_key',
+    );
     if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
         return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
+    if (isset($platform[$key])) {
+        try {
+            require_once '/usr/share/tlania/libs/TlaniaPlatform.class.php';
+            return TlaniaPlatform::get($platform[$key]);
+        } catch (Exception $e) {
+            fwrite(STDERR, 'ERR: platform: '.$e->getMessage()."\n");
+            exit(1);
+        }
+    }
     return $defaults[$key];
 }
 
@@ -200,7 +214,7 @@ function sc_replace_file($path, $content, $mode, $owner = NULL, $group = NULL)
 }
 
 /**
- * Establece "ServerName DOMAIN" en ssl.conf: las líneas ServerName activas se
+ * Establece "ServerName DOMAIN" en el vhost SSL (sc_path('ssl_conf')): las líneas ServerName activas se
  * reemplazan; si no hay ninguna, la directiva se inserta después de la
  * línea <VirtualHost _default_:443>.
  */
@@ -303,7 +317,7 @@ function sc_read_vars_domain()
 /**
  * Construye asterisk.pem (cadena de certificados seguida de la clave privada) para
  * TLS de Asterisk (transportes pjsip, http/WSS). Origen: los archivos live de
- * certbot de $domain cuando existen, si no el par autofirmado de mod_ssl.
+ * certbot de $domain cuando existen, si no el par autofirmado por defecto (platform layer).
  */
 function sc_write_asterisk_pem($domain, $reload)
 {

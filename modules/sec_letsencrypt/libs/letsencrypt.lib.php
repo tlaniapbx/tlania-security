@@ -98,10 +98,25 @@ function le_read_values($file = LE_VALUES_FILE)
     return $r;
 }
 
-/** ¿Ya tiene ssl.conf una directiva ServerName activa? */
+/**
+ * Apache SSL vhost (file.apache_ssl_vhost of the platform layer, T14.4), or NULL when the layer
+ * is not available: the page still renders and the helper reports the error.
+ */
+function le_ssl_vhost()
+{
+    if (!class_exists('TlaniaPlatform')) @include_once '/var/www/html/libs/TlaniaPlatform.class.php';
+    if (!class_exists('TlaniaPlatform')) return NULL;
+    try {
+        return TlaniaPlatform::get('file.apache_ssl_vhost');
+    } catch (RuntimeException $e) {
+        return NULL;
+    }
+}
+
+/** Does the SSL vhost have an active ServerName directive? (NULL: unknown vhost, no) */
 function le_has_server_name($sslfile)
 {
-    $lines = is_readable($sslfile) ? file($sslfile) : FALSE;
+    $lines = (is_string($sslfile) && is_readable($sslfile)) ? file($sslfile) : FALSE;
     if ($lines === FALSE) return FALSE;
     foreach ($lines as $line) {
         if (preg_match('/^\s*ServerName(\s|$)/', $line)) return TRUE;

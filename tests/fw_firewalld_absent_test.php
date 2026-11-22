@@ -1,0 +1,64 @@
+<?php
+/*
+ * fwconfig without firewalld (T14.6, Debian 13 ships no firewalld): fw_firewalld_active()
+ * keeps its behaviour and reports "not active" without any error when the unit does not
+ * exist, so --load/--boot go on with the Tlania rules. systemctl is a stub; no root needed.
+ * (fw_nft_test.php stays byte-identical: this file only pins the firewalld check.)
+ *
+ * Run: php tests/fw_firewalld_absent_test.php   (exit 1 on any failure)
+ */
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+set_error_handler(function ($no, $str, $file, $line) {
+    if (!(error_reporting() & $no)) return FALSE;
+    throw new ErrorException($str, 0, $no, $file, $line);
+});
+$ROOT = dirname(__DIR__);
+$FWCONFIG = getenv('FW_TEST_FWCONFIG') ?: "$ROOT/setup/usr/share/tlania/privileged/fwconfig";
+$failures = 0;
+$passes = 0;
+function check($cond, $name)
+{
+    global $failures, $passes;
+    if ($cond) { $passes++; echo "PASS: $name\n"; }
+    else { $failures++; echo "FAIL: $name\n"; }
+}
+
+$tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-fw-firewalld-test-'.getmypid();
+@mkdir($tmp, 0700, TRUE);
+// systemctl stub: logs argv, exits $SC_RC and prints $SC_ERR on stderr
+file_put_contents("$tmp/systemctl", "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> \"\$SC_LOG\"\n".
+    "[ -n \"\$SC_ERR\" ] && printf '%s\\n' \"\$SC_ERR\" >&2\nexit \${SC_RC:-0}\n");
+chmod("$tmp/systemctl", 0755);
+putenv("SC_LOG=$tmp/systemctl.log");
+
+ob_start();
+require_once $FWCONFIG;
+ob_end_clean();
+check(function_exists('fw_firewalld_active') && function_exists('fw_firewalld_fallback'), 'fwconfig loads in library mode');
+$GLOBALS['TLANIA_PRIV_PATHS'] = array('systemctl' => "$tmp/systemctl", 'nft' => "$tmp/no-nft");
+$GLOBALS['FW_STDERR'] = fopen('php://memory', 'w+');
+
+foreach (array(
+    array(4, 'Unit firewalld.service could not be found.', FALSE, 'unit does not exist (Debian 13)'),
+    array(3, '', FALSE, 'installed and inactive'),
+    array(0, '', TRUE, 'active'),
+) as $c) {
+    list($rc, $err, $active, $what) = $c;
+    putenv("SC_RC=$rc"); putenv("SC_ERR=$err");
+    @unlink("$tmp/systemctl.log");
+    check(fw_firewalld_active() === $active, "firewalld $what: fw_firewalld_active() is ".var_export($active, TRUE));
+    check(trim((string)@file_get_contents("$tmp/systemctl.log")) === 'is-active --quiet firewalld.service',
+        "firewalld $what: one call, systemctl is-active --quiet firewalld.service");
+}
+putenv('SC_RC=4'); putenv('SC_ERR=Unit firewalld.service could not be found.');
+@unlink("$tmp/systemctl.log");
+check(fw_firewalld_fallback(FALSE) === NULL && fw_firewalld_fallback(TRUE) === NULL,
+    'no firewalld unit: no fallback, --load/--boot go on with the Tlania rules');
+rewind($GLOBALS['FW_STDERR']);
+check(stream_get_contents($GLOBALS['FW_STDERR']) === '', 'no firewalld unit: nothing written to stderr');
+
+foreach (array('systemctl', 'systemctl.log') as $f) @unlink("$tmp/$f");
+@rmdir($tmp);
+echo "\n$passes passed, $failures failed\n";
+exit($failures ? 1 : 0);
