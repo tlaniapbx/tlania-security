@@ -375,8 +375,8 @@ check($rc == 0 && @file_get_contents("$lr/keys/asterisk.pem") === $CERT_D.$KEY_D
     'writeasteriskcert: default pair = file.tls_cert + file.tls_key, mode 0640'.($rc ? " rc=$rc $err" : ''));
 list($rc, , $err) = run_helper('ssl_certbot', 'sc_main', array('insertservername', 'pbx.example.com'), $SCL, '',
     array('file' => $LAYER_DEBIAN));
-check($rc == 1 && strpos($err, '/etc/apache2/sites-available/default-ssl.conf') !== FALSE && strpos($err, 'httpd') === FALSE,
-    'Debian data file: the vhost is /etc/apache2/sites-available/default-ssl.conf (named in the error here)');
+check($rc == 1 && strpos($err, '/etc/apache2/sites-available/tlania-ssl.conf') !== FALSE && strpos($err, 'httpd') === FALSE,
+    'Debian data file: the vhost is /etc/apache2/sites-available/tlania-ssl.conf (named in the error here)');
 @unlink("$lr/keys/asterisk.pem");
 list($rc, , $err) = run_helper('ssl_certbot', 'sc_main', array('writeasteriskcert'), $SCL, '',
     array('map' => array('file.tls_key' => '') + $LMAP['map']));

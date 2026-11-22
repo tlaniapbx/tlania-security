@@ -91,5 +91,21 @@ check('ALTER USER fails: result false', (is_array($r) ? $r['result'] : $r) === F
 check('admin keeps its previous hash', q_has($q, '/UPDATE ampusers SET password_sha1 = \? WHERE/', 'oldsha1'));
 check('configuration files not touched', TestSettings::$helperCalls == 0);
 
+// chan_sip lookup: the platform layer's dir.asterisk_modules first (T14.7, Debian: /usr/lib/asterisk/modules)
+$plat = dirname($repo) . '/tlania-config_helpers/platform/TlaniaPlatform.class.php';
+if (!is_file($plat)) {
+    check('platform layer sibling ../tlania-config_helpers present (clone it next to this repo)', FALSE, $plat);
+} else {
+    if (!class_exists('TlaniaPlatform', FALSE)) require_once $plat;
+    $mods = sys_get_temp_dir() . '/tlania-chansip-' . getmypid();
+    @mkdir($mods, 0700);
+    $GLOBALS['TLANIA_PLATFORM'] = array('dir.asterisk_modules' => $mods);
+    check('anonymous SIP not applicable when chan_sip.so is absent from the layer module dir', paloSantoAdvancedSecuritySettings::isAnonymousSIPApplicable() === FALSE);
+    touch("$mods/chan_sip.so");
+    check('anonymous SIP applicable when chan_sip.so is in dir.asterisk_modules', paloSantoAdvancedSecuritySettings::isAnonymousSIPApplicable() === TRUE);
+    unlink("$mods/chan_sip.so"); rmdir($mods);
+    unset($GLOBALS['TLANIA_PLATFORM']);
+}
+
 echo $fails ? "$fails FAILED\n" : "ALL PASS\n";
 exit($fails ? 1 : 0);

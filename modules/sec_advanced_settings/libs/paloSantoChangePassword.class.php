@@ -155,8 +155,21 @@ class paloSantoAdvancedSecuritySettings{
      */
     static function isAnonymousSIPApplicable()
     {
-        foreach (array('/usr/lib64/asterisk/modules/chan_sip.so', '/usr/lib/asterisk/modules/chan_sip.so') as $f) {
-            if (is_file($f)) return TRUE;
+        // the module directory of the platform layer first (T14.7), then the EL candidates
+        $dirs = array();
+        if (!class_exists('TlaniaPlatform', FALSE) && is_file('/usr/share/tlania/libs/TlaniaPlatform.class.php'))
+            require_once '/usr/share/tlania/libs/TlaniaPlatform.class.php';
+        if (class_exists('TlaniaPlatform', FALSE)) {
+            try {
+                $dirs[] = TlaniaPlatform::get('dir.asterisk_modules');
+            } catch (RuntimeException $e) {
+                // no usable layer: only the legacy candidates below
+            }
+        }
+        $dirs[] = '/usr/lib64/asterisk/modules';
+        $dirs[] = '/usr/lib/asterisk/modules';
+        foreach ($dirs as $d) {
+            if (is_file("$d/chan_sip.so")) return TRUE;
         }
         return FALSE;
     }

@@ -32,7 +32,7 @@ require_once "$ROOT/modules/sec_letsencrypt/libs/letsencrypt.lib.php";
 check(function_exists('le_ssl_vhost'), 'le_ssl_vhost() exists');
 if (function_exists('le_ssl_vhost')) {
     $GLOBALS['TLANIA_PLATFORM_FILE'] = "$CFG/platform/platform.d/debian13.conf";
-    check(le_ssl_vhost() === '/etc/apache2/sites-available/default-ssl.conf', 'Debian data: the vhost of file.apache_ssl_vhost');
+    check(le_ssl_vhost() === '/etc/apache2/sites-available/tlania-ssl.conf', 'Debian data: the vhost of file.apache_ssl_vhost');
     $GLOBALS['TLANIA_PLATFORM'] = array('file.apache_ssl_vhost' => '/srv/test/ssl.conf');
     check(le_ssl_vhost() === '/srv/test/ssl.conf', 'the injected platform value wins');
     $GLOBALS['TLANIA_PLATFORM'] = array('file.apache_ssl_vhost' => '');
