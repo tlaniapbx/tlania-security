@@ -50,8 +50,8 @@ junto con los forks `framework`, `firstboot`, `config_helpers`, `tlaniaPBX`, `pb
   seguridad de Asterisk 24 y la opción de SIP anónimo (solo chan_sip) aparece como "no
   aplicable" en sistemas solo PJSIP.
 - **Seguridad:** los ayudantes root aceptan solo argumentos validados, sin cadenas de shell y
-  con SQL preparado; el usuario `asterisk` ya no puede hacer que fail2ban, certbot, `ssl.conf`
-  o `jail.d` ejecuten comandos o lean archivos de root, y las entradas web no llegan sin
+  con SQL preparado; el usuario `asterisk` ya no puede hacer que fail2ban, certbot, el vhost SSL de
+  Apache o `jail.d` ejecuten comandos o lean archivos de root, y las entradas web no llegan sin
   escapar a un shell. `tlania-portknock-validate` rechaza a un usuario cuyo `md5_password`
   está vacío o no es un MD5 hexadecimal (el framework lo guarda solo para usuarios de port
   knocking; los demás usan `password_hash` con sal).
