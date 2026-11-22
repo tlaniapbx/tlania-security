@@ -52,14 +52,39 @@ function emulatedHost($file, $line)
 $regexBin = trim((string)shell_exec('command -v fail2ban-regex 2>/dev/null'));
 echo ($regexBin !== '') ? "INFO: using $regexBin\n" : "INFO: fail2ban-regex not installed, emulating the failregex\n";
 
+// fail2ban-regex resuelve "before = common.conf" junto al archivo del filtro: los filtros se
+// copian a un directorio temporal con el common.conf del sistema (/etc/fail2ban/filter.d)
+$f2bTmp = NULL;
+if ($regexBin !== '') {
+    $common = '/etc/fail2ban/filter.d/common.conf';
+    if (!is_readable($common)) {
+        echo "FAIL: fail2ban-regex installed but $common is missing\n";
+        exit(1);
+    }
+    $f2bTmp = sys_get_temp_dir().'/f2b_filters_test.'.getmypid();
+    if (!mkdir($f2bTmp, 0700) || !copy($common, "$f2bTmp/common.conf")) {
+        echo "FAIL: cannot prepare $f2bTmp\n";
+        exit(1);
+    }
+    register_shutdown_function(function () use ($f2bTmp) {
+        array_map('unlink', glob("$f2bTmp/*"));
+        rmdir($f2bTmp);
+    });
+}
+
 foreach ($FILTERS as $name => $hosts) {
     $file = "$REPO/setup/etc/fail2ban/filter.d/$name.conf";
     $match = is_file($file) ? samples($file, 'MATCH') : array();
     $nomatch = is_file($file) ? samples($file, 'NOMATCH') : array();
+    $regexFile = $file;
+    if ($f2bTmp !== NULL && is_file($file)) {
+        $regexFile = "$f2bTmp/$name.conf";
+        copy($file, $regexFile);
+    }
     ok(count($match) == count($hosts) && count($nomatch) > 0, "$name.conf carries its sample lines");
     foreach ($match as $i => $line) {
         if ($regexBin !== '') {
-            $out = shell_exec(escapeshellarg($regexBin).' '.escapeshellarg($line).' '.escapeshellarg($file).' 2>&1');
+            $out = shell_exec(escapeshellarg($regexBin).' '.escapeshellarg($line).' '.escapeshellarg($regexFile).' 2>&1');
             ok(preg_match('/Lines: 1 lines, 0 ignored, 1 matched/', (string)$out), "$name matches: $line");
         } else {
             $h = emulatedHost($file, $line);
@@ -68,7 +93,7 @@ foreach ($FILTERS as $name => $hosts) {
     }
     foreach ($nomatch as $line) {
         if ($regexBin !== '') {
-            $out = shell_exec(escapeshellarg($regexBin).' '.escapeshellarg($line).' '.escapeshellarg($file).' 2>&1');
+            $out = shell_exec(escapeshellarg($regexBin).' '.escapeshellarg($line).' '.escapeshellarg($regexFile).' 2>&1');
             ok(preg_match('/Lines: 1 lines, 0 ignored, 0 matched/', (string)$out), "$name ignores: $line");
         } else {
             ok(is_null(emulatedHost($file, $line)), "$name ignores: $line");
