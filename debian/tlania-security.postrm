@@ -1,0 +1,31 @@
+#!/bin/sh
+# postrm of tlania-security (R4, R5, D40). remove and upgrade keep every database and file
+# (the framework pass takes the menus out on remove). purge asks the framework pass to
+# delete the module databases (db.info: iptables.db, countries.db) and its record, and
+# deletes attacks.db, which the module installer creates outside db.info. The jail file goes with
+# ucf (debhelper part). Nothing else is assumed installed here (R4): literal paths only.
+set -e
+
+case "$1" in
+    purge)
+        # rm unlinks the name only (never follows a link planted in /var/www/db)
+        rm -f /var/www/db/attacks.db
+        # purge request for the tlania-framework pass (D40: data only on purge)
+        if [ -d /var/lib/tlania/modules ]; then
+            : > /var/lib/tlania/modules/tlania-security.purge
+            if command -v dpkg-trigger >/dev/null 2>&1; then
+                dpkg-trigger --no-await /usr/share/tlania/module_installer || true
+            fi
+        fi
+        ;;
+    remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        ;;
+    *)
+        echo "postrm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

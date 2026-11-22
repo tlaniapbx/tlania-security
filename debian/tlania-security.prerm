@@ -1,0 +1,26 @@
+#!/bin/sh
+# prerm of tlania-security (R4, D40). remove: the port knocking listeners stop and the
+# Tlania rule set (table inet tlania, bans included) is deleted; an upgrade keeps the table
+# and the listeners (no gap). The units are disabled by the debhelper part of postrm.
+set -e
+
+case "$1" in
+    remove)
+        if command -v deb-systemd-invoke >/dev/null 2>&1; then
+            deb-systemd-invoke stop tlania-portknock.service >/dev/null 2>&1 || true
+        fi
+        if command -v nft >/dev/null 2>&1; then
+            nft delete table inet tlania >/dev/null 2>&1 || true
+        fi
+        ;;
+    upgrade|deconfigure|failed-upgrade)
+        ;;
+    *)
+        echo "prerm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

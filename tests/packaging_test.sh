@@ -1,119 +1,29 @@
 #!/bin/bash
-# Comprobaciones estáticas de empaquetado de tlania-security en EL10 (AlmaLinux 10, dnf,
-# systemd, nftables). Uso: bash tests/packaging_test.sh   (sale con 1 ante cualquier FAIL)
-# SEC_TEST_ROOT=/path/to/tree ejecuta las mismas comprobaciones contra otro árbol.
+# shellcheck disable=SC2016,SC2034,SC2044  # ev() evaluates its condition text later (variables are read there); the .lang loop is over names without spaces
+# Packaging checks of tlania-security (T15.4e; R2-R9, D25, D40): the built .deb read with
+# dpkg-deb (control fields, contents, conffiles, ucf template, module installer directory,
+# maintainer scripts; no spec parsing), the jail.d hardening block of the built postinst run
+# on a planted directory, plus static checks of the installer and the privileged helpers.
+# Packages: $TLANIA_DEB_DIR (exported by .github/ci/deb13.sh). Fails, never skips, when unset.
+# SEC_TEST_ROOT=/path/to/tree runs the source checks against another tree.
+# Needs: dpkg-dev, shellcheck, php-cli.
 set -u
 
 REPO=${SEC_TEST_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-SPEC=$REPO/tlania-security.spec
 PRIV=$REPO/setup/usr/share/tlania/privileged
 
-fails=0
-pass() { echo "PASS: $*"; }
+fails=0; passes=0
+pass() { passes=$((passes + 1)); echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
-# check "description" command...: PASS cuando el comando tiene éxito
+# check "description" command...: PASS when the command succeeds
 check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
-# refute "description" command...: PASS cuando el comando falla (patrón ausente)
+# refute "description" command...: PASS when the command fails (pattern absent)
 refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
+# ev "description" 'condition text': PASS when the condition (evaluated later) holds
+ev() { if eval "$2" >/dev/null 2>&1; then pass "$1"; else fail "$1"; fi; }
+finish() { echo "tests: pass=$passes fail=$fails"; [ "$fails" -eq 0 ]; exit $?; }
 
-# Spec sin %changelog (el historial puede mencionar cosas eliminadas).
-BODY=$(mktemp)
-trap 'rm -f "$BODY"' EXIT
-sed '/^%changelog/,$d' "$SPEC" > "$BODY"
-FILES=$(sed -n '/^%files/,/^%changelog/p' "$SPEC")
-POST=$(sed -n '/^%post$/,/^%preun/p' "$SPEC")
-REQ='^Requires(\([a-z,]+\))?:[[:space:]]*'
-
-# --- dependencies ---
-for pkg in iptables iptables-services ipset-service ipset xtables-addons net-tools; do
-    refute "spec: no dependency on $pkg" grep -Eq "^(Requires|Recommends)(\([a-z,]+\))?:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
-done
-for pkg in nftables fail2ban-server fail2ban-sendmail tlania-reports util-linux php-cli php-pdo php-process; do
-    check "spec: Requires $pkg" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
-done
-check "spec: Requires tlania-framework >= 5.0.0-11" grep -Eq "${REQ}tlania-framework >= 5\.0\.0-11" "$BODY"
-check "spec: Requires tlania-pbx >= 5.0.0-6" grep -Eq "${REQ}tlania-pbx >= 5\.0\.0-6" "$BODY"
-# certbot: no instalable hoy en AlmaLinux 10.2 (pyOpenSSL de EPEL necesita cryptography >= 49)
-for pkg in tlania-portknock php-pecl-geoip certbot python3-certbot-apache; do
-    refute "spec: $pkg is not a hard Requires" grep -Eq "$REQ$pkg([[:space:]]|$)" "$BODY"
-    check "spec: $pkg is Recommends" grep -Eq "^Recommends:[[:space:]]*$pkg([[:space:]]|$)" "$BODY"
-done
-refute "spec: no file requires on /bin, /sbin or /usr paths" grep -Eq "$REQ/" "$BODY"
-
-# --- scriptlets ---
-refute "spec: no /tmp/ paths" grep -q '/tmp/' "$BODY"
-refute "spec: no chkconfig" grep -q 'chkconfig' "$BODY"
-refute "spec: no /etc/rc.d or init.d" grep -Eq 'rc\.d|init\.d' "$BODY"
-refute "spec: no 'service' command" grep -Eq '(^|[;&|`[:space:]])service[[:space:]]+[a-z]' "$BODY"
-refute "spec: no ipset service or ipset.d" grep -Eq 'enable ipset|ipset\.d' "$BODY"
-refute "spec: no jail.local block appended" grep -Eq 'cat >> */etc/fail2ban/jail\.local|chain=F2B_INPUT' "$BODY"
-refute "spec: jail.d is not made group-writable" grep -Eq 'chmod g\+w|chgrp asterisk /etc/fail2ban' "$BODY"
-refute "spec: jail.d/tlania.conf is not given to asterisk" grep -Eq 'chown[^\n]*asterisk[^\n]*/etc/fail2ban' "$BODY"
-check "spec: jail.d and tlania.conf back to root" grep -q 'chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/tlania.conf' "$BODY"
-refute "spec: no chown user.group syntax" grep -Eq 'chown[[:space:]].*asterisk\.asterisk' "$BODY"
-refute "spec: no chown -R" grep -Eq 'chown[[:space:]]+(-[a-zA-Z]*R|.*[[:space:]]-R)' "$BODY"
-refute "spec: no sqlite3 CLI in scriptlets" grep -Eq '^[^#]*sqlite3[[:space:]]' "$BODY"
-check "spec: installer.php runs as asterisk without a shell" \
-    grep -Eq 'setsid -w runuser -u asterisk -- /usr/bin/php [^ ]*/setup/installer\.php' "$BODY"
-refute "spec: installer.php never runs as root through php" grep -Eq '^[[:space:]]*php[[:space:]]' "$BODY"
-check "spec: tlania-menumerge in %post" grep -q 'tlania-menumerge' <<<"$POST"
-check "spec: systemctl daemon-reload" grep -q 'systemctl daemon-reload' <<<"$POST"
-check "spec: enables tlania-firewall.service" grep -q 'systemctl enable tlania-firewall.service' <<<"$POST"
-refute "spec: never starts units in %post" grep -Eq 'systemctl (start|restart|enable --now)' <<<"$POST"
-PREUN=$(sed -n '/^%preun$/,/^%postun/p' "$SPEC")
-check "spec: Release 20" grep -Eq '^Release:[[:space:]]*20$' "$SPEC"
-check "spec: changelog entry 5.0.0-19 (rename)" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-19$' "$SPEC"
-check "spec: changelog entry 5.0.0-20 (T6.11 licensing)" grep -Eq '^\* Sat Nov 21 2026 .* - 5\.0\.0-20$' "$SPEC"
-check "spec: rename entry text" grep -Eqx -- '- Renamed from [a-z]+-security; part of Tlania 0\.1\.0 alpha\.' "$SPEC"
-# D5: ruta de actualización desde el paquete con el nombre anterior
-check "spec: Obsoletes issabel-security < %{version}-%{release}" grep -Eqx 'Obsoletes:[[:space:]]*issabel-security < %\{version\}-%\{release\}' "$BODY"
-check "spec: Provides issabel-security = %{version}-%{release}" grep -Eqx 'Provides:[[:space:]]*issabel-security = %\{version\}-%\{release\}' "$BODY"
-check "spec: keeps Obsoletes elastix-security" grep -Eqx 'Obsoletes:[[:space:]]*elastix-security' "$BODY"
-check "spec: changelog entry 5.0.0-7" grep -Eq '^\* .* - 5\.0\.0-7$' "$SPEC"
-check "spec: changelog entry 5.0.0-4" grep -Eq '^\* .* - 5\.0\.0-4$' "$SPEC"
-check "spec: changelog entry 5.0.0-3" grep -Eq '^\* .* - 5\.0\.0-3$' "$SPEC"
-check "spec: Requires(post) findutils (jail.d audit)" grep -Eq '^Requires\(post\):[[:space:]]*findutils$' "$BODY"
-
-# el8 hizo jail.d escribible por el grupo asterisk: %post pone en cuarentena cada entrada de jail.d
-# que no sea de root o sea escribible por grupo/otros (tlania.conf está
-# fijado arriba). Ejecutar el bloque del scriptlet en un directorio temporal: como
-# usuario no root, todo archivo de aquí cuenta como "no propiedad de root".
-AUDIT=$(sed -n '/^# BEGIN jail.d audit/,/^# END jail.d audit/p' <<<"$POST")
-check "spec: %post has the jail.d audit block" test -n "$AUDIT"
-JD=$(mktemp -d)
-trap 'rm -f "$BODY"; rm -rf "$JD"' EXIT
-mkdir "$JD/jail.d"
-echo '[sshd]' > "$JD/jail.d/tlania.conf"
-echo '[evil]' > "$JD/jail.d/planted.local"
-echo '[old]' > "$JD/jail.d/old.conf.quarantine"
-ln -s /etc/passwd "$JD/jail.d/link.conf"
-AUDIT_ERR=$(sed "s|/etc/fail2ban/jail.d|$JD/jail.d|g" <<<"$AUDIT" | bash 2>&1 >/dev/null)
-check "jail.d audit: planted file moved to .quarantine" test -f "$JD/jail.d/planted.local.quarantine" -a ! -e "$JD/jail.d/planted.local"
-check "jail.d audit: planted symlink moved to .quarantine" test -L "$JD/jail.d/link.conf.quarantine" -a ! -e "$JD/jail.d/link.conf"
-check "jail.d audit: tlania.conf left in place" test -f "$JD/jail.d/tlania.conf"
-check "jail.d audit: an already quarantined file is not renamed again" test -f "$JD/jail.d/old.conf.quarantine"
-check "jail.d audit: a warning names the quarantined file" grep -q "planted.local" <<<"$AUDIT_ERR"
-check "spec: %preun deletes table inet tlania on erase, after disabling the units" \
-    awk '/^if \[ \$1 -eq 0 \]/{e=1} e && /disable tlania-firewall/{d=1} e && d && /nft delete table inet tlania/{ok=1} /^fi$/{e=0} END{exit !ok}' <<<"$PREUN"
-refute "spec: %preun never deletes the table on upgrade" \
-    awk '/^if \[ \$1 -eq 0 \]/{e=1} /^fi$/{e=0} !e && /nft delete table/{bad=1} END{exit !bad}' <<<"$PREUN"
-check "spec: %pre queryformat escaped" grep -q "queryformat='%%{VERSION}-%%{RELEASE}'" "$BODY"
-refute "spec: no unescaped queryformat" grep -q "queryformat='%{VERSION}" "$BODY"
-refute "spec: no ssl_certbot output chown -R of the keys" grep -q '/etc/asterisk/keys -R' "$BODY"
-
-# --- %install / %files ---
-refute "%files: does not claim /var/www/html/*" grep -Eq '^(%\{_localstatedir\}|/var)/www/html/\*' <<<"$FILES"
-check "%files: only the sec_* modules" grep -Eq '^/var/www/html/modules/sec_\*$' <<<"$FILES"
-check "%files: systemd units" grep -Eq '^%\{_unitdir\}/tlania-\*\.service' <<<"$FILES"
-check "%files: libexec programs" grep -Eq '%\{_libexecdir\}/tlania-\*' <<<"$FILES"
-check "%files: fail2ban action/filter config noreplace" grep -Eq '^%config\(noreplace\).*fail2ban/action\.d' <<<"$FILES"
-check "%files: jail.d/tlania.conf noreplace root 0644" grep -Eq '^%config\(noreplace\) %attr\(0644, root, root\).*jail\.d/tlania\.conf' <<<"$FILES"
-refute "%files: no rc.d init script" grep -q 'init.d' <<<"$FILES"
-refute "%files: no iptables-multiport action" grep -q 'iptables-multiport' "$BODY"
-check "%files: privileged helpers root 0755" grep -Eq '^%attr\(0755, root, root\) /usr/share/tlania/privileged/\*' <<<"$FILES"
-check "%install: units installed from setup/usr/lib/systemd/system" grep -q 'setup/usr/lib/systemd/system/\*' "$BODY"
-check "%install: libexec installed" grep -q 'setup/usr/libexec/\*' "$BODY"
-
+# --- installer and privileged helpers (source tree) ---
 # --- scripts de configuración y helpers ---
 for f in checkFields compareVersion updateDatabase reloadTlaniaconf; do
     check "setup/$f removed (installer.php does it)" test ! -e "$REPO/setup/$f"
@@ -133,8 +43,6 @@ refute "anonymoussip: no /sbin/service" grep -q '/sbin/service' "$PRIV/anonymous
 check "renewssl: bash -n" bash -n "$REPO/setup/etc/cron.daily/renewssl"
 check "renewssl: uses the ssl_certbot helper" grep -q '/usr/share/tlania/privileged/ssl_certbot renewcertificate' "$REPO/setup/etc/cron.daily/renewssl"
 
-echo
-if [ $fails -gt 0 ]; then echo "$fails check(s) failed"; exit 1; fi
 
 # Todo archivo .lang compila: un error de sintaxis en uno es un fatal para cada
 # página de su módulo en ese idioma (PHP 8 lanza ParseError desde include)
@@ -142,4 +50,117 @@ for f in $(find "$REPO/modules" -name '*.lang'); do
     check "lang compiles: ${f#$REPO/}" php -l "$f"
 done
 
-echo "all checks passed"
+check "module.conf: menus removed with the package" grep -qx 'menu_remove=security' "$REPO/module.conf"
+check "module.conf: installer.php on every apply" grep -qx 'installer=always' "$REPO/module.conf"
+check "module.conf: databases of setup/db" grep -qx 'db=setup/db' "$REPO/module.conf"
+
+# --- the built package ---
+P=tlania-security
+[ -n "${TLANIA_DEB_DIR:-}" ] || { fail "TLANIA_DEB_DIR names the directory of the built packages"; finish; }
+ver=$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Version 2>/dev/null)
+deb=$TLANIA_DEB_DIR/${P}_${ver}_all.deb
+[ -n "$ver" ] && [ -f "$deb" ] || { fail "built package ${P}_${ver}_all.deb in $TLANIA_DEB_DIR"; finish; }
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+dpkg-deb -c "$deb" | awk '{ print $1, $2, $6 }' | sed 's| \./| /|; s|/$||' > "$T/list"
+dpkg-deb -e "$deb" "$T/ctl"
+dpkg-deb -x "$deb" "$T/root"
+has()   { awk '{ print $3 }' "$T/list" | grep -qx "$1"; }
+mode()  { awk -v p="$1" '$3 == p { print $1 }' "$T/list"; }
+field() { dpkg-deb -f "$deb" "$1"; }
+dep=$(field Depends)
+deps() { tr ',' '\n' <<<"$dep" | sed 's/^ *//; s/ .*//'; }
+inst=/usr/share/tlania/module_installer/$P
+PI=$T/ctl/postinst; PR=$T/ctl/prerm; PU=$T/ctl/postrm
+
+# control fields (D24, R1-R3)
+ev "version continues the RPM line (5.0.0-20 -> 5.0.0.21 or later)" 'dpkg --compare-versions "$ver" ge 5.0.0.21'
+ev "changelog distribution trixie" '[ "$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Distribution)" = trixie ]'
+ev "source format 3.0 (native)" '[ "$(cat "$REPO/debian/source/format")" = "3.0 (native)" ]'
+ev "Architecture: all" '[ "$(field Architecture)" = all ]'
+for p in tlania-framework tlania-config-helpers tlaniapbx tlania-pbx tlania-system tlania-reports \
+         nftables fail2ban php-cli php8.4-cli php8.4-sqlite3 sqlite3 curl unzip; do
+    ev "Depends names $p" 'deps | grep -qx "$p"'
+done
+ev "Depends tlania-framework at its first .deb version" 'grep -q "tlania-framework (>= 5.0.0.30)" <<<"$dep"'
+for p in tlania-portknock certbot python3-certbot-apache geoip-bin; do
+    ev "Recommends $p" 'field Recommends | tr "," "\n" | sed "s/^ *//; s/ .*//" | grep -qx "$p"'
+done
+for p in iptables ipset xtables-addons net-tools php-pecl-geoip php-geoip; do
+    ev "no relation on $p" '! { field Depends; field Recommends; field Suggests; } | grep -qE "(^|[ ,])$p([ ,(]|\$)"'
+done
+ev "R3: no Provides/Replaces/Breaks/Conflicts" '[ -z "$(for f in Provides Replaces Breaks Conflicts; do field $f; done)" ]'
+ev "R3: no relation names issabel or elastix" '! { field Depends; field Recommends; field Suggests; } | grep -qiE "issabel|elastix"'
+
+# contents (R9, D25)
+ev "installer directory without version: menu.xml, module.conf, setup/db, installer.php" \
+    'has "$inst/menu.xml" && has "$inst/module.conf" && has "$inst/setup/db/db.info" && has "$inst/setup/installer.php"'
+ev "module.conf in the package names the menus removed with it" 'grep -qx "menu_remove=security" "$T/root$inst/module.conf"'
+ev "only the sec_* modules under /var/www/html/modules" '! awk "{print \$3}" "$T/list" | grep -E "^/var/www/html/modules/[^/]+$" | grep -v "/sec_" | grep -q .'
+for u in tlania-firewall tlania-portknock; do
+    ev "unit $u.service in /usr/lib/systemd/system" 'has /usr/lib/systemd/system/$u.service'
+done
+for f in /usr/libexec/tlania-f2b-nft /usr/libexec/tlania-portknock-launcher /usr/bin/tlania-portknock-cleanup \
+         /usr/bin/tlania-portknock-validate /etc/cron.daily/renewssl /etc/cron.daily/purgeattacks; do
+    ev "$f shipped root 0755" '[ "$(mode $f)" = "-rwxr-xr-x" ]'
+done
+for h in anonymoussip fb_client fwconfig manage_geoip_key setadminpwd ssl_certbot; do
+    ev "privileged helper $h root 0755" '[ "$(mode /usr/share/tlania/privileged/$h)" = "-rwxr-xr-x" ]'
+done
+ev "cron.d file without a dot in its name (cron ignores it otherwise)" 'has /etc/cron.d/tlania-portknock && ! grep -q "/etc/cron.d/.*\." "$T/list"'
+for c in /etc/fail2ban/action.d/nftables-tlania.conf /etc/fail2ban/filter.d/asterisk-ami.conf \
+         /etc/fail2ban/filter.d/tlania-gui.conf /etc/cron.d/tlania-portknock; do
+    ev "conffile $c" 'grep -qx "$c" "$T/ctl/conffiles"'
+done
+ev "jail.d/tlania.conf is not a dpkg conffile (fb_client edits it; ucf, root-safety rule 4)" \
+    '! grep -q jail.d "$T/ctl/conffiles" && ! has /etc/fail2ban/jail.d/tlania.conf'
+ev "ucf template of jail.d/tlania.conf shipped" 'has /usr/share/tlania-security/jail.d/tlania.conf'
+ev "postinst places jail.d/tlania.conf with ucf" 'grep -Fq "ucf \"/usr/share/tlania-security/jail.d/tlania.conf\" \"/etc/fail2ban/jail.d/tlania.conf\"" "$PI"'
+ev "nothing under /etc/systemd, no preset" '! grep -Eq "/etc/systemd|preset" "$T/list"'
+ev "R9: nothing under /usr/local, /tftpboot or /etc/init.d" '! awk "{print \$3}" "$T/list" | grep -qE "^/(usr/local|tftpboot|etc/init\.d)(/|$)"'
+ev "every file root:root in the archive (R7)" '! awk "\$2 != \"root/root\"" "$T/list" | grep -q .'
+ev "no world-writable file" '! awk "\$1 ~ /^-.......w/" "$T/list" | grep -q .'
+
+# maintainer scripts (R4, R5, R6, R8)
+for s in postinst prerm postrm; do
+    ev "$s exists" '[ -f "$T/ctl/$s" ]'
+    # SC2006: the backticks of the dh_ucf autoscript in postrm (debhelper code, not ours)
+    ev "$s: shellcheck -s sh clean" 'shellcheck -s sh -e SC2006 "$T/ctl/$s"'
+    ev "$s: set -e" 'grep -qx "set -e" "$T/ctl/$s"'
+    ev "$s: never runs the menu/DB tools (R5)" '! grep -qE "tlania-(menumerge|menuremove|dbprocess)|installer\.php" "$T/ctl/$s"'
+    ev "$s: unknown arguments fail (R4)" 'grep -q "called with unknown argument" "$T/ctl/$s"'
+    ev "$s: never edits jail.local (R6)" '! grep -q "jail\.local" "$T/ctl/$s"'
+    ev "$s: no hand-written systemctl (R8)" '! grep -Eq "^[^#]*systemctl (enable|disable|start|restart|daemon-reload)" "$T/ctl/$s"'
+done
+ev "postinst: units enabled by dh_installsystemd" 'grep -q "deb-systemd-helper .*enable.*tlania-firewall.service" "$PI" && grep -q "tlania-portknock.service" "$PI"'
+ev "postinst: units never started on install (image builds; RPM enabled only)" '! grep -Eq "deb-systemd-invoke [a-z-]*start .*tlania-(firewall|portknock)" "$PI"'
+ev "postinst: fail2ban.service not enabled by this package" '! grep -Eq "(enable|unmask).*fail2ban.service" "$PI"'
+ev "postinst: anonymoussip --conddisable and ssl_certbot writeasteriskcert" \
+    'grep -q "privileged/anonymoussip --conddisable" "$PI" && grep -q "privileged/ssl_certbot writeasteriskcert" "$PI"'
+ev "postinst: order jail.d hardening -> anonymoussip -> ssl_certbot" \
+    'awk "/BEGIN jail.d audit/{a=NR} /anonymoussip --conddisable/{b=NR} /ssl_certbot writeasteriskcert/{c=NR} END{exit !(a && a<b && b<c)}" "$PI"'
+ev "postinst: on upgrade only, fwconfig --load when active, fb_client migrate, fail2ban try-restart" \
+    'sed -n "/upgrade only/,/^ *else\$/p" "$PI" | grep -q "fwconfig --isactive" && sed -n "/upgrade only/,/^ *else\$/p" "$PI" | grep -q "fwconfig --load" && sed -n "/upgrade only/,/^ *else\$/p" "$PI" | grep -q "fb_client migrate"'
+ev "prerm: remove stops tlania-portknock.service and deletes table inet tlania" \
+    'sed -n "/^ *remove)/,/;;/p" "$PR" | grep -q "nft delete table inet tlania" && sed -n "/^ *remove)/,/;;/p" "$PR" | grep -q "stop tlania-portknock.service"'
+ev "prerm: upgrade never deletes the table" '[ "$(grep -c "nft delete table" "$PR")" = 1 ]'
+ev "postrm: purge files the purge request and activates the trigger (D25)" \
+    'grep -q "$P.purge" "$PU" && grep -q "dpkg-trigger --no-await /usr/share/tlania/module_installer" "$PU"'
+ev "postrm: purge deletes attacks.db (created by installer.php, not in db.info)" 'sed -n "/^ *purge)/,/;;/p" "$PU" | grep -q "/var/www/db/attacks.db"'
+ev "postrm: remove and upgrade delete nothing (D40)" '! sed -n "/^ *remove|upgrade/,/;;/p" "$PU" | grep -q "rm "'
+
+# jail.d hardening of the built postinst, run on a planted directory: as a regular user every
+# file here counts as "not root-owned"
+AUDIT=$(sed -n '/# BEGIN jail.d audit/,/# END jail.d audit/p' "$PI")
+ev "postinst has the jail.d audit block" '[ -n "$AUDIT" ]'
+JD=$T/jd; mkdir -p "$JD/jail.d"
+echo '[sshd]' > "$JD/jail.d/tlania.conf"
+echo '[evil]' > "$JD/jail.d/planted.local"
+echo '[old]' > "$JD/jail.d/old.conf.quarantine"
+ln -s /etc/passwd "$JD/jail.d/link.conf"
+AUDIT_ERR=$(sed "s|/etc/fail2ban/jail.d|$JD/jail.d|g" <<<"$AUDIT" | sh 2>&1 >/dev/null)
+check "jail.d audit: planted file moved to .quarantine" test -f "$JD/jail.d/planted.local.quarantine" -a ! -e "$JD/jail.d/planted.local"
+check "jail.d audit: planted symlink moved to .quarantine" test -L "$JD/jail.d/link.conf.quarantine" -a ! -e "$JD/jail.d/link.conf"
+check "jail.d audit: tlania.conf left in place" test -f "$JD/jail.d/tlania.conf"
+check "jail.d audit: an already quarantined file is not renamed again" test -f "$JD/jail.d/old.conf.quarantine"
+check "jail.d audit: a warning names the quarantined file" grep -q "planted.local" <<<"$AUDIT_ERR"
+finish

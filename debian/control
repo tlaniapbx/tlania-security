@@ -1,0 +1,42 @@
+Source: tlania-security
+Section: admin
+Priority: optional
+Maintainer: Evert Daniel Romero Garrido <taniapbx@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/tlaniapbx/tlania-security
+Vcs-Browser: https://github.com/tlaniapbx/tlania-security
+Vcs-Git: https://github.com/tlaniapbx/tlania-security.git -b debian13
+
+Package: tlania-security
+Architecture: all
+Depends: ${misc:Depends},
+         curl,
+         fail2ban,
+         nftables,
+         php-cli,
+         php8.4-cli,
+         php8.4-sqlite3,
+         sqlite3,
+         tlania-config-helpers (>= 5.0.0.10),
+         tlania-framework (>= 5.0.0.30),
+         tlania-pbx (>= 5.0.0.20),
+         tlania-reports (>= 5.0.0.14),
+         tlania-system (>= 5.0.0.29),
+         tlaniapbx (>= 2.12.0.27),
+         unzip
+Recommends: certbot,
+            geoip-bin,
+            python3-certbot-apache,
+            tlania-portknock
+Description: security module of the Tlania web interface
+ Adds the Security menu to the Tlania web interface: the nftables firewall
+ (table inet tlania, loaded at boot by tlania-firewall.service), port
+ knocking (tlania-portknock.service with udp-portknock), fail2ban jails
+ and the banned address list, GeoIP country rules, Let's Encrypt
+ certificates, weak secret and access audits and advanced settings.
+ .
+ The fail2ban jail file /etc/fail2ban/jail.d/tlania.conf is managed with
+ ucf. The firewall rules and the databases stay on remove; purge drops the
+ databases.

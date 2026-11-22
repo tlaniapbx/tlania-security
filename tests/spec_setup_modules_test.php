@@ -192,5 +192,38 @@ $leSrc = file_get_contents("$ROOT/modules/sec_letsencrypt/index.php");
 check(strpos($leSrc, 'many domains comma separated') === FALSE && strpos($leSrc, '(one domain)') !== FALSE,
     'letsencrypt help: one domain, like the validator');
 
+
+// ===================================================================== built .deb (T15.4e)
+// The module list of the package: every modules/sec_* directory of the tree is shipped under
+// /var/www/html/modules, nothing else is, and the installer directory carries what the
+// tlania-framework pass needs (menu.xml, module.conf, setup/db, setup/installer.php).
+// Reads $TLANIA_DEB_DIR (exported by .github/ci/deb13.sh); fails, never skips, when unset.
+echo "--- built package\n";
+$debDir = getenv('TLANIA_DEB_DIR');
+$ver = trim((string)shell_exec('dpkg-parsechangelog -l '.escapeshellarg("$ROOT/debian/changelog").' -S Version 2>/dev/null'));
+$deb = ($debDir === FALSE || $debDir === '') ? '' : "$debDir/tlania-security_{$ver}_all.deb";
+check($deb !== '' && $ver !== '' && is_file($deb), 'built package tlania-security_<version>_all.deb in $TLANIA_DEB_DIR');
+if ($deb !== '' && is_file($deb)) {
+    $list = array();
+    foreach (explode("\n", (string)shell_exec('dpkg-deb -c '.escapeshellarg($deb))) as $line) {
+        $f = preg_split('/\s+/', trim($line));
+        if (count($f) >= 6) $list[] = preg_replace('#^\./#', '/', rtrim($f[5], '/'));
+    }
+    $shipped = array();
+    foreach ($list as $path) {
+        if (preg_match('#^/var/www/html/modules/([^/]+)$#', $path, $m)) $shipped[] = $m[1];
+    }
+    sort($shipped);
+    $tree = array_map('basename', glob("$ROOT/modules/*", GLOB_ONLYDIR));
+    sort($tree);
+    check($shipped === $tree, 'the .deb ships exactly the module directories of the tree ('.implode(' ', $tree).')');
+    check(count($tree) > 0 && count(preg_grep('/^sec_/', $tree)) === count($tree), 'every shipped module is a sec_* module');
+    $inst = '/usr/share/tlania/module_installer/tlania-security';
+    foreach (array('menu.xml', 'module.conf', 'setup/db/db.info', 'setup/installer.php') as $f) {
+        check(in_array("$inst/$f", $list, TRUE), "installer directory has $f");
+    }
+    check(count(preg_grep('#^/usr/share/tlania/module_installer/tlania-security-#', $list)) === 0, 'installer directory without version');
+}
+
 echo "\n$passes passed, $failures failed\n";
 exit($failures ? 1 : 0);

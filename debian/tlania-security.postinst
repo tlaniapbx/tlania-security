@@ -1,0 +1,61 @@
+#!/bin/sh
+# postinst of tlania-security (R4-R8; D25, D26, D40). Menus, databases and the module
+# installer: tlania-framework trigger through module.conf (R5). The debhelper part (ucf places
+# /etc/fail2ban/jail.d/tlania.conf, the units are enabled but not started) runs first; the
+# configure work below keeps the RPM %post order. Every root action here is on root-owned
+# paths (/etc/fail2ban) or goes through the privileged helpers, which write the
+# asterisk-owned files as asterisk. No file of another package is edited (R6).
+set -e
+
+case "$1" in
+    configure|abort-upgrade|abort-remove|abort-deconfigure|triggered)
+        ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#
+
+if [ "$1" = configure ]; then
+    # fail2ban configuration is root's: the el8 package made jail.d group-writable by
+    # asterisk and tlania.conf asterisk-owned (a path to run commands as root)
+    chown root:root /etc/fail2ban/jail.d /etc/fail2ban/jail.d/tlania.conf 2>/dev/null || true
+    chmod 0755 /etc/fail2ban/jail.d 2>/dev/null || true
+    chmod 0644 /etc/fail2ban/jail.d/tlania.conf 2>/dev/null || true
+    # BEGIN jail.d audit
+    # A jail.d entry planted while jail.d was writable by asterisk would run commands as root
+    # (actions): every entry that is not root-owned, or is writable by group/others, is moved
+    # out of the *.conf/*.local names fail2ban reads, and reported.
+    if [ -d /etc/fail2ban/jail.d ]; then
+        find /etc/fail2ban/jail.d -mindepth 1 -maxdepth 1 ! -name tlania.conf ! -name '*.quarantine' \
+            \( ! -user root -o \( ! -type l -perm /022 \) \) -exec sh -c '
+                for f do
+                    mv -f -- "$f" "$f.quarantine" &&
+                        echo "WARNING: $f was not root-owned or was writable by others: moved to $f.quarantine" >&2
+                done' sh {} + || true
+    fi
+    # END jail.d audit
+
+    # chan_sip allowguest=no when not set ("not applicable" on PJSIP-only systems)
+    /usr/share/tlania/privileged/anonymoussip --conddisable >/dev/null 2>&1 || true
+    # /etc/asterisk/keys/asterisk.pem for Asterisk TLS when it does not exist yet
+    /usr/share/tlania/privileged/ssl_certbot writeasteriskcert >/dev/null 2>&1 || true
+
+    if [ -n "$2" ]; then
+        # upgrade only: an active firewall reloads with the new rule generator (the table
+        # is replaced atomically, no gap); a kept el8 jail file moves to nftables-tlania
+        # before fail2ban restarts
+        if /usr/share/tlania/privileged/fwconfig --isactive >/dev/null 2>&1; then
+            /usr/share/tlania/privileged/fwconfig --load >/dev/null 2>&1 || true
+        fi
+        /usr/share/tlania/privileged/fb_client migrate >/dev/null 2>&1 || true
+        deb-systemd-invoke try-restart fail2ban.service >/dev/null 2>&1 || true
+    else
+        # first install: fail2ban (already running from its own package) loads the jails
+        deb-systemd-invoke try-reload-or-restart fail2ban.service >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

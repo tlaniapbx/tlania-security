@@ -1,0 +1,14 @@
+# Tlania is a web application whose document root is /var/www/html by design (D28, S-WEB):
+# every module lives in /var/www/html/modules, where the framework loads it from.
+dir-or-file-in-var-www [var/www/*]
+# tlania-portknock-validate and tlania-portknock-cleanup are internal programs of the port
+# knocking chain (run by udp-portknock and by cron.d/tlania-portknock), never by a user;
+# their arguments are documented in their headers and in README.md.
+no-manual-page [usr/bin/tlania-portknock-validate]
+no-manual-page [usr/bin/tlania-portknock-cleanup]
+# The T15.4e block keeps the RPM cron jobs as conffiles the administrator may edit
+# (cron.d/tlania-portknock hourly clean-up, cron.daily renewssl and purgeattacks); moving
+# them to timers is a behaviour change outside the packaging phase.
+missing-systemd-timer-for-cron-script [etc/cron.d/tlania-portknock]
+missing-systemd-timer-for-cron-script [etc/cron.daily/renewssl]
+missing-systemd-timer-for-cron-script [etc/cron.daily/purgeattacks]

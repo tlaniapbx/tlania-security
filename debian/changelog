@@ -1,0 +1,22 @@
+tlania-security (5.0.0.21) trixie; urgency=medium
+
+  * First Debian package (Phase 15, T15.4e). Version 5.0.0.21 continues the
+    RPM numbering (last RPM: 5.0.0-20, decision D24).
+  * Menus, databases and installer.php (as asterisk, on every apply) through
+    the tlania-framework dpkg trigger (module.conf, D25); databases deleted
+    only on purge (D40), with attacks.db that installer.php creates.
+  * tlania-firewall.service and tlania-portknock.service enabled by
+    dh_installsystemd and never started by the package, as the RPM did;
+    fail2ban.service is left to the fail2ban package.
+  * /etc/fail2ban/jail.d/tlania.conf is managed by ucf (fb_client edits it,
+    so it cannot be a dpkg conffile); cron.d file renamed to
+    tlania-portknock (cron ignores names with a dot).
+  * postinst keeps the RPM order: jail.d hardening (POSIX find -exec instead
+    of the bash read loop), anonymoussip --conddisable, ssl_certbot
+    writeasteriskcert and, on upgrade only, fwconfig --load when the firewall
+    is active, fb_client migrate and a fail2ban try-restart. The jail.local
+    marker clean-up is dropped (R6: it only repaired pre-Tlania installs).
+  * prerm remove stops tlania-portknock.service and deletes table inet tlania;
+    an upgrade keeps the table.
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Sun, 22 Nov 2026 12:00:00 +0000

@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+# tlania-security: PHP modules, privileged helpers, units and fail2ban files; nothing to
+# compile. The repository tests run in CI (.github/ci/deb13.sh), never during the build.
+
+PKG := debian/tlania-security
+
+%:
+	dh $@
+
+override_dh_auto_build override_dh_auto_test:
+	:
+
+# renames a .install line cannot do (compat 13 without dh-exec): the cron.d name without a
+# dot, and the ucf template of the jail file that fb_client edits (debian/tlania-security.ucf)
+execute_after_dh_install:
+	install -D -m 0644 setup/etc/cron.d/tlania-portknock.cron $(PKG)/etc/cron.d/tlania-portknock
+	install -D -m 0644 setup/etc/fail2ban/jail.d/tlania.conf $(PKG)/usr/share/tlania-security/jail.d/tlania.conf
+
+# both units are enabled on install and never started by the package (image builds have no
+# running systemd or CAP_NET_ADMIN; the firewall loads at the next boot or when the
+# administrator enables it); remove stops them
+override_dh_installsystemd:
+	dh_installsystemd --no-start tlania-firewall.service tlania-portknock.service
+
+# dh_fixperms keeps stray x bits on data files: modules are data, helpers must run
+execute_after_dh_fixperms:
+	find $(PKG)/var/www/html/modules $(PKG)/usr/share/tlania/module_installer -type f -exec chmod 0644 {} +
+	chmod 0755 $(PKG)/usr/share/tlania/privileged/* $(PKG)/usr/libexec/tlania-* \
+		$(PKG)/usr/bin/tlania-portknock-* $(PKG)/etc/cron.daily/*

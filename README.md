@@ -67,6 +67,43 @@ archivo `tests/*_test.php`, y `bash tests/packaging_test.sh`. La capa de docker
 `securitymodule` (con `compose.security.yaml`, que agrega `NET_ADMIN`) instala este RPM y el de
 `portknock` sobre la imagen de `reports` para probarlo en vivo.
 
+Paquete Debian (rama `debian13`)
+----
+
+En Debian 13 el módulo se publica como el paquete `tlania-security` (`all`, versión `5.0.0.21`,
+que continúa la numeración del RPM 5.0.0-20). El directorio `debian/` vive junto al código
+(formato `3.0 (native)`).
+
+- **Menús y bases de datos:** el paquete instala `/usr/share/tlania/module_installer/tlania-security/`
+  (`menu.xml`, `module.conf`, `setup/db`, `setup/installer.php`) y el activador de dpkg de
+  `tlania-framework` hace el resto: menús, bases (`iptables.db`, `countries.db`) e
+  `installer.php` como `asterisk` en cada aplicación (`installer=always`). Al quitar el paquete
+  se borran los menús; las bases solo se borran con `purge` (también `attacks.db`).
+- **Unidades:** `dh_installsystemd` habilita `tlania-firewall.service` y
+  `tlania-portknock.service` sin iniciarlas (como el RPM: el cortafuegos se carga en el siguiente
+  arranque o cuando el administrador lo activa). `fail2ban.service` lo habilita su propio paquete.
+- **fail2ban:** `action.d` y `filter.d` son conffiles; `/etc/fail2ban/jail.d/tlania.conf` lo
+  gestiona ucf (lo edita `fb_client`, así que no puede ser un conffile de dpkg). El `postinst`
+  deja `jail.d` como root 0755 y pone en cuarentena (`*.quarantine`) toda entrada que no sea de
+  root o sea escribible por otros.
+- **Actualización y retirada:** una actualización recarga el cortafuegos activo (`fwconfig --load`,
+  sin hueco), migra el archivo de jails y reinicia fail2ban; `remove` detiene los listeners de
+  port knocking y borra la tabla `inet tlania`; una actualización nunca la borra.
+- **cron:** `/etc/cron.d/tlania-portknock` (sin punto en el nombre, cron ignora esos archivos),
+  `/etc/cron.daily/renewssl` y `/etc/cron.daily/purgeattacks`.
+
+Construcción e instalación (necesita los paquetes de Tlania de los que depende):
+
+    sudo apt-get build-dep ./
+    dpkg-buildpackage -us -uc -b
+    sudo apt-get install ../tlania-security_5.0.0.21_all.deb
+
+**Pruebas de empaquetado:** `TLANIA_DEB_DIR=.. bash tests/packaging_test.sh` (campos de control,
+contenido, conffiles, plantilla ucf y scripts del mantenedor del `.deb`, más el bloque de
+cuarentena de `jail.d` ejecutado sobre un directorio sembrado) y `php tests/spec_setup_modules_test.php`
+(lista de módulos del `.deb`). `tests/deb_lifecycle_test.sh` recorre instalación, actualización,
+retirada y purga en un contenedor `tlania/base:deb13` con systemd y nftables.
+
 License
 ----
 
