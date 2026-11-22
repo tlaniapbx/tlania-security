@@ -143,6 +143,8 @@ ev "postinst: on upgrade only, fwconfig --load when active, fb_client migrate, f
 ev "prerm: remove stops tlania-portknock.service and deletes table inet tlania" \
     'sed -n "/^ *remove)/,/;;/p" "$PR" | grep -q "nft delete table inet tlania" && sed -n "/^ *remove)/,/;;/p" "$PR" | grep -q "stop tlania-portknock.service"'
 ev "prerm: upgrade never deletes the table" '[ "$(grep -c "nft delete table" "$PR")" = 1 ]'
+ev "upgrade never stops the units (firewall stays active, listeners keep running)" \
+    '[ ! -f "$T/ctl/preinst" ] || ! grep -Eq "stop .*tlania-(firewall|portknock)" "$T/ctl/preinst"'
 ev "postrm: purge files the purge request and activates the trigger (D25)" \
     'grep -q "$P.purge" "$PU" && grep -q "dpkg-trigger --no-await /usr/share/tlania/module_installer" "$PU"'
 ev "postrm: purge deletes attacks.db (created by installer.php, not in db.info)" 'sed -n "/^ *purge)/,/;;/p" "$PU" | grep -q "/var/www/db/attacks.db"'

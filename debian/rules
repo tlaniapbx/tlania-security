@@ -18,9 +18,10 @@ execute_after_dh_install:
 
 # both units are enabled on install and never started by the package (image builds have no
 # running systemd or CAP_NET_ADMIN; the firewall loads at the next boot or when the
-# administrator enables it); remove stops them
+# administrator enables it); remove stops them, an upgrade never does (the preinst stop
+# debhelper adds otherwise would kill the knock listeners and deactivate the firewall unit)
 override_dh_installsystemd:
-	dh_installsystemd --no-start tlania-firewall.service tlania-portknock.service
+	dh_installsystemd --no-start --no-stop-on-upgrade tlania-firewall.service tlania-portknock.service
 
 # dh_fixperms keeps stray x bits on data files: modules are data, helpers must run
 execute_after_dh_fixperms:

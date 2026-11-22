@@ -7,7 +7,8 @@ tlania-security (5.0.0.21) trixie; urgency=medium
     only on purge (D40), with attacks.db that installer.php creates.
   * tlania-firewall.service and tlania-portknock.service enabled by
     dh_installsystemd and never started by the package, as the RPM did;
-    fail2ban.service is left to the fail2ban package.
+    an upgrade never stops them (no gap for the firewall or the knock
+    listeners); fail2ban.service is left to the fail2ban package.
   * /etc/fail2ban/jail.d/tlania.conf is managed by ucf (fb_client edits it,
     so it cannot be a dpkg conffile); cron.d file renamed to
     tlania-portknock (cron ignores names with a dot).
