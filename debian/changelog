@@ -1,3 +1,10 @@
+tlania-security (5.0.0.23) trixie; urgency=medium
+
+  * Maintainer is the official project identity (FX-51); Homepage, Vcs and
+    Source fields point at github.com/tlaniapbx.
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Mon, 23 Nov 2026 04:13:26 +0000
+
 tlania-security (5.0.0.22) trixie; urgency=medium
 
   * T15.5 B4: debian/tlania-security.tmpfiles creates /var/log/asterisk/messages
