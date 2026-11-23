@@ -1,0 +1,7 @@
+# The asterisk and asterisk-ami jails (/etc/fail2ban/jail.d/tlania.conf) read
+# /var/log/asterisk/messages, which Asterisk only writes once install_amp has placed the
+# tlaniaPBX logger.conf (first boot). fail2ban refuses to start while a jail has no log file
+# ("Have not found any log file for asterisk jail"), so the file exists from boot, empty, with
+# the owner and mode the Asterisk logrotate creates it with. /var/log/asterisk itself belongs
+# to Asterisk (no "d" line here).
+f /var/log/asterisk/messages 0640 asterisk asterisk -

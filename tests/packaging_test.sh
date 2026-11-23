@@ -115,6 +115,15 @@ ev "jail.d/tlania.conf is not a dpkg conffile (fb_client edits it; ucf, root-saf
     '! grep -q jail.d "$T/ctl/conffiles" && ! has /etc/fail2ban/jail.d/tlania.conf'
 ev "ucf template of jail.d/tlania.conf shipped" 'has /usr/share/tlania-security/jail.d/tlania.conf'
 ev "postinst places jail.d/tlania.conf with ucf" 'grep -Fq "ucf \"/usr/share/tlania-security/jail.d/tlania.conf\" \"/etc/fail2ban/jail.d/tlania.conf\"" "$PI"'
+# T15.5 B4: the asterisk jails read /var/log/asterisk/messages; fail2ban does not start while a
+# jail has no log file, and Asterisk writes it only after install_amp (first boot)
+TF=/usr/lib/tmpfiles.d/tlania-security.conf
+ev "tmpfiles.d creates the log of the asterisk jails: f /var/log/asterisk/messages 0640 asterisk asterisk" \
+    'has $TF && [ "$(grep -v "^#" "$T/root$TF" | grep -v "^\$" | xargs)" = "f /var/log/asterisk/messages 0640 asterisk asterisk -" ]'
+ev "every logpath of a jail on /var/log/asterisk is the file tmpfiles.d creates" \
+    '[ "$(sed -n "s/^logpath *= *//p" "$T/root/usr/share/tlania-security/jail.d/tlania.conf" | grep "^/var/log/asterisk/" | sort -u)" = /var/log/asterisk/messages ]'
+ev "postinst applies tmpfiles.d on configure (before fail2ban reloads the jails)" \
+    'awk "/systemd-tmpfiles .*tlania-security.conf/{a=NR} /try-reload-or-restart fail2ban/{b=NR} END{exit !(a && b && a<b)}" "$PI"'
 ev "nothing under /etc/systemd, no preset" '! grep -Eq "/etc/systemd|preset" "$T/list"'
 ev "R9: nothing under /usr/local, /tftpboot or /etc/init.d" '! awk "{print \$3}" "$T/list" | grep -qE "^/(usr/local|tftpboot|etc/init\.d)(/|$)"'
 ev "every file root:root in the archive (R7)" '! awk "\$2 != \"root/root\"" "$T/list" | grep -q .'
