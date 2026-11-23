@@ -1,3 +1,12 @@
+tlania-security (5.0.0.24) trixie; urgency=medium
+
+  * Remove the GeoIP map sound effects fast_rocket.mp3, mehackit_7.mp3 and
+    ricochet.mp3 (FX-99): no origin or license was recorded for them and
+    none could be established (ricochet.mp3 is tagged "SoundEffectsFactory",
+    a video channel rip). The attack animation now runs silently.
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Mon, 23 Nov 2026 18:00:00 +0000
+
 tlania-security (5.0.0.23) trixie; urgency=medium
 
   * Maintainer is the official project identity (FX-51); Homepage, Vcs and

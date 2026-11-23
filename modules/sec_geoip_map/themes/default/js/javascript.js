@@ -121,55 +121,6 @@ function showAttackLegend() {
     attacklog = addMapLegend("attack-log", "");
 }
 
-function Channel(audio_uri) {
-    this.audio_uri = audio_uri;
-    this.resource = new Audio(audio_uri);
-}
-
-Channel.prototype.play = function() {
-    // Try refreshing the resource altogether
-    this.resource.play();
-}
-
-function Switcher(audio_uri, num) {
-    this.channels = [];
-    this.num = num;
-    this.index = 0;
-
-    for (var i = 0; i < num; i++) {
-        this.channels.push(new Channel(audio_uri));
-    }
-}
-
-Switcher.prototype.play = function() {
-    this.channels[this.index++].play();
-    this.index = this.index < this.num ? this.index : 0;
-}
-
-Sound = (function() {
-    var self = {};
-
-    self.playFire = function() {
-        sfx_switcher_fire.play();
-    }
-
-    self.playPew = function() {
-        sfx_switcher_pew.play();
-    }
-
-    self.playRico = function() {
-        sfx_switcher_rico.play();
-    }
-
-    self.init = function() {
-        sfx_switcher_fire   = new Switcher('modules/sec_geoip_map/sounds/fast_rocket.mp3', 10);
-        sfx_switcher_pew    = new Switcher('modules/sec_geoip_map/sounds/mehackit_7.mp3', 10);
-        sfx_switcher_rico   = new Switcher('modules/sec_geoip_map/sounds/ricochet.mp3', 10);
-    }
-
-    return self;
-}());
-
 function atacar(origen,destino,hora,nombre) {
     if(origen=='IP Address not found') {
         return
@@ -179,12 +130,9 @@ function atacar(origen,destino,hora,nombre) {
 
     // Without a known home location the attack is only logged
     if(origen==destino || typeof(homeLatitude) == 'undefined' || !chart.regions[origen]) {
-        Sound.playRico();
         logAttack(hora, nombre);
         return
     }
-
-    Sound.playFire();
 
     // The missile flies over the map from the attacking country to the home mark
     var origin = countryCenter(origen);
@@ -217,7 +165,6 @@ function atacar(origen,destino,hora,nombre) {
     function endBomb() {
         bomb.attr('src', "modules/sec_geoip_map/images/explosion.png").css('transform', 'translate(-50%,-50%)');
         setTimeout(function() { bomb.remove(); }, 1000);
-        Sound.playPew();
         logAttack(hora, nombre);
     }
 }
@@ -243,6 +190,3 @@ if (!String.prototype.format) {
 }
 // Listen for keydown events
 document.addEventListener('keydown', keyHandler, false);
-
-Sound.init();
-

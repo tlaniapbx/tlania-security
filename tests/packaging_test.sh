@@ -95,6 +95,7 @@ ev "R3: no relation names issabel or elastix" '! { field Depends; field Recommen
 ev "installer directory without version: menu.xml, module.conf, setup/db, installer.php" \
     'has "$inst/menu.xml" && has "$inst/module.conf" && has "$inst/setup/db/db.info" && has "$inst/setup/installer.php"'
 ev "module.conf in the package names the menus removed with it" 'grep -qx "menu_remove=security" "$T/root$inst/module.conf"'
+ev "no GeoIP map sound effects of unknown license (FX-99)" '! awk "{print \$3}" "$T/list" | grep -qE "^/var/www/html/modules/sec_geoip_map/sounds(/|\$)|\.mp3\$"'
 ev "only the sec_* modules under /var/www/html/modules" '! awk "{print \$3}" "$T/list" | grep -E "^/var/www/html/modules/[^/]+$" | grep -v "/sec_" | grep -q .'
 for u in tlania-firewall tlania-portknock; do
     ev "unit $u.service in /usr/lib/systemd/system" 'has /usr/lib/systemd/system/$u.service'

@@ -51,6 +51,15 @@ check(strpos($js, "attr('src', \"modules/sec_geoip_map/images/misil.svg\")") !==
     'javascript.js: the attack animation and log need no chart library');
 check(strpos($js, "attacklog.text(latestAttacks.join(") !== FALSE, 'javascript.js: the attack log is set as text, not HTML');
 
+// FX-99: the three attack sound effects (fast_rocket, mehackit_7, ricochet) had no recorded
+// origin or license (ricochet.mp3 was tagged "SoundEffectsFactory"): they are gone and the map
+// animates silently.
+check(!file_exists("$root/modules/sec_geoip_map/sounds"), 'sec_geoip_map: the unlicensed sounds directory is gone (FX-99)');
+check($js !== '' && !preg_match('/\.mp3|new Audio\(|Sound\.(play|init)|sec_geoip_map\/sounds/', $js),
+    'javascript.js: no sound file is loaded or played (FX-99)');
+check(strpos($js, 'function atacar(') !== FALSE && strpos($js, 'Sound.') === FALSE && strpos($js, 'endBomb();') !== FALSE,
+    'javascript.js: the attack animation still runs without sound (FX-99)');
+
 $css = read("$theme/css/geo.css");
 check(strpos($css, '#chartdiv.chart {') !== FALSE, 'geo.css keeps the map over the star field (jsvectormap.css makes it relative)');
 
