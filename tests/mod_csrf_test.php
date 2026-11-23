@@ -229,12 +229,24 @@ check(!preg_match('/\$\.get\([^)]*(block|unblock|noneblock)=/', $tpl) && preg_ma
 $LE = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-le-'.getmypid();
 @mkdir($LE, 0700, TRUE);
 $TOKEN = str_repeat('cd', 32);
+// The endpoint includes the framework by absolute path (/var/www/html/...). It runs from a copy
+// whose framework includes point at stubs under $LE, so an installed tlania-framework (the CI
+// container of a sibling, a lab machine) never mixes its real classes with these stand-ins
+// (FX-06: "Cannot redeclare class paloDB" made every case below fail there).
+@mkdir("$LE/www/libs", 0700, TRUE); @mkdir("$LE/www/configs", 0700, TRUE);
+file_put_contents("$LE/www/libs/misc.lib.php", "<?php\n");
+file_put_contents("$LE/www/configs/default.conf.php", '<?php $arrConf = array("tlania_dsn" => array("acl" => "fake://acl"));'."\n");
+file_put_contents("$LE/www/libs/paloSantoDB.class.php", '<?php class paloDB { function __construct($d) {} }'."\n");
+file_put_contents("$LE/www/libs/paloSantoACL.class.php", '<?php class paloACL { function __construct($d) {} function isUserAdministratorGroup($u) { return TRUE; } }'."\n");
+file_put_contents("$LE/www/libs/paloSantoNetwork.class.php", '<?php class paloNetwork { function obtener_configuracion_red() { echo "MUTATION:network\\n"; return FALSE; } }'."\n");
+$LEDIR = "$ROOT/modules/sec_letsencrypt";
+$src = str_replace('"/var/www/html/', '"'.$LE.'/www/', file_get_contents("$LEDIR/installcert.php"), $nfw);
+$src = str_replace('__DIR__."', var_export($LEDIR, TRUE).'."', $src, $ndir);
+file_put_contents("$LE/installcert.php", $src);
+check($nfw == 5 && $ndir == 2 && strpos($src, '/var/www/html') === FALSE,
+    'letsencrypt sandbox: the 5 framework includes point at the stubs, the 2 module includes at the module');
 file_put_contents("$LE/prepend.php", '<?php
 error_reporting(E_ALL & ~E_WARNING);
-$arrConf = array("tlania_dsn" => array("acl" => "fake://acl"));
-class paloDB { function __construct($d) {} }
-class paloACL { function __construct($d) {} function isUserAdministratorGroup($u) { return TRUE; } }
-class paloNetwork { function obtener_configuracion_red() { echo "MUTATION:network\n"; return FALSE; } }
 session_save_path('.var_export($LE, TRUE).');
 session_name("tlaniaSession");
 session_id("csrftest");
@@ -248,11 +260,11 @@ if (isset($c["header"])) $_SERVER["HTTP_X_CSRF_TOKEN"] = $c["header"];
 ');
 function le_case(array $c)
 {
-    global $LE, $ROOT;
+    global $LE, $LEDIR;
     $cmd = array(PHP_BINARY, '-d', 'auto_prepend_file='."$LE/prepend.php", '-d', 'session.use_cookies=0',
-        '-d', 'display_errors=stderr', "$ROOT/modules/sec_letsencrypt/installcert.php");
+        '-d', 'display_errors=stderr', "$LE/installcert.php");
     $env = array('LE_CASE' => json_encode($c), 'PATH' => getenv('PATH'));
-    $p = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, "$ROOT/modules/sec_letsencrypt", $env);
+    $p = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, $LEDIR, $env);
     $out = stream_get_contents($pipes[1]);
     stream_get_contents($pipes[2]);
     fclose($pipes[1]); fclose($pipes[2]);
