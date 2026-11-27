@@ -1,3 +1,11 @@
+tlania-security (5.0.0.26) trixie; urgency=medium
+
+  * Spanish title for the access audit page. The access audit, GeoIP, Let's
+    Encrypt, port knocking and weak keys pages join
+    tests/lang_es_coverage_test.php.
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 09:27:14 +0000
+
 tlania-security (5.0.0.25) trixie; urgency=medium
 
   * Spanish translations for the firewall rules, whitelist and fail2ban

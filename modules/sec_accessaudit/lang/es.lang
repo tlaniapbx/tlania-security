@@ -38,5 +38,6 @@ $arrLangModule=array(
 "Asterisk Logs" => "Logs de Asterisk",
 "Source" => "Origen",
 "The audit log viewer needs the Asterisk log module (tlania-reports package), which is not installed" => "El visor de auditoría necesita el módulo de registros de Asterisk (paquete tlania-reports), que no está instalado",
+"Access audit" => "Auditoría de acceso",
 );
 ?>

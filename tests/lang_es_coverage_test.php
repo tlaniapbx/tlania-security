@@ -22,6 +22,9 @@ $PAGES = array(
     // firewall rules, ports, whitelist, advanced settings and fail2ban pages
     array('scan' => 'modules/{sec_rules,sec_ports,sec_whitelist,sec_advanced_settings,sec_fb_admin,sec_fb_banned}',
           'catalogs' => array('{SCAN}')),
+    // access audit, GeoIP, Let's Encrypt, port knocking and weak keys pages
+    array('scan' => 'modules/{sec_accessaudit,sec_geoip_key,sec_geoip_map,sec_letsencrypt,sec_portknock_if,sec_portknock_users,sec_weak_keys}',
+          'catalogs' => array('{SCAN}')),
 );
 
 $fails = 0; $skips = 0; $checked = 0;
