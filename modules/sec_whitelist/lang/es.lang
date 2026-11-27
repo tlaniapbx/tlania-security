@@ -33,5 +33,6 @@ $arrLangModule=array(
 "The address was removed from the list but the firewall could not be updated" => "La dirección se quitó de la lista pero no se pudo actualizar el firewall",
 "The address was saved but the firewall could not be updated" => "La dirección se guardó pero no se pudo actualizar el firewall",
 "Invalid Format" => "Formato no válido",
+"Define IP Address" => "Definir dirección IP",
 );
 ?>

@@ -117,5 +117,7 @@ $arrLangModule=array(
 "Invalid country code" => "Código de país no válido",
 "Invalid continent code" => "Código de continente no válido",
 "Invalid order" => "Orden no válido",
+"GEOIP" => "GEOIP",
+"Wrong Mask" => "Máscara incorrecta",
 );
 ?>
