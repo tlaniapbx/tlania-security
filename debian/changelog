@@ -1,3 +1,18 @@
+tlania-security (5.0.0.27) trixie; urgency=medium
+
+  * fwconfig never creates iptables.db: it runs as root and opened the
+    database with a plain PDO, so a missing /var/www/db/iptables.db was
+    created empty and owned by root (the package creates it as asterisk).
+    The database is now opened read/write without create (Pdo\Sqlite
+    OPEN_READWRITE, PDO::SQLITE_* before PHP 8.4) and only when it is a
+    non-empty regular file, not a symlink. A missing database fails clearly
+    naming the file: --load, the country and whitelist options exit 1
+    without touching nft, and --boot keeps its safe behaviour (it installs
+    the fail2ban-only table and exits 1), so the host is never left without
+    the fail2ban drop rules.
+
+ -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 12:51:30 +0000
+
 tlania-security (5.0.0.26) trixie; urgency=medium
 
   * Spanish title for the access audit page. The access audit, GeoIP, Let's

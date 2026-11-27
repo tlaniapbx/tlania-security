@@ -350,9 +350,22 @@ function fw_parse_codes($v, $validator)
 /* Base de datos                                                              */
 /* --------------------------------------------------------------------- */
 
+/**
+ * Abre iptables.db en lectura/escritura sin crearla: fwconfig corre como root y una base
+ * ausente quedaría vacía y propiedad de root en /var/www/db (la crea el paquete, como
+ * asterisk). Ausente, vacía o un symlink: PDOException (--boot instala entonces la tabla
+ * solo-f2b). Pdo\Sqlite::* en PHP >= 8.4 (PDO::SQLITE_* obsoletas desde 8.5).
+ */
 function fw_db()
 {
-    $pdo = new PDO('sqlite:'.fw_path('iptables_db'));
+    $path = fw_path('iptables_db');
+    clearstatcache(TRUE, $path);
+    if (!is_file($path) || is_link($path) || filesize($path) == 0)
+        throw new PDOException("$path is missing, empty or a symlink (the tlania-security package creates it); not creating it");
+    $flags = defined('Pdo\Sqlite::ATTR_OPEN_FLAGS')
+        ? array(constant('Pdo\Sqlite::ATTR_OPEN_FLAGS') => constant('Pdo\Sqlite::OPEN_READWRITE'))
+        : array(constant('PDO::SQLITE_ATTR_OPEN_FLAGS') => constant('PDO::SQLITE_OPEN_READWRITE'));
+    $pdo = new PDO('sqlite:'.$path, NULL, NULL, $flags);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     fw_ensure_schema($pdo);
     return $pdo;

@@ -380,6 +380,33 @@ check($rc === 1 && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') 
     '--boot with an unreadable DB installs the f2b-only table and fails');
 list($rc) = run(array('--load'));
 check($rc === 1 && count(loaded()) == 0, '--load with an unreadable DB fails without touching nft');
+
+// iptables.db ausente en un directorio existente: fwconfig corre como root y nunca la crea
+// (quedaría vacía y propiedad de root en /var/www/db); --boot instala la tabla solo-f2b
+$absent = "$tmp/absent-iptables.db";
+$GLOBALS['TLANIA_PRIV_PATHS']['iptables_db'] = $absent;
+list($rc, $out, $err) = run(array('--boot'));
+$l = loaded();
+clearstatcache();
+check($rc === 1 && !file_exists($absent) && count($l) == 1 && strpos($l[0]['file'], 'jump tlania_input') === FALSE
+    && strpos($l[0]['file'], "add rule inet tlania input ip saddr @f2b_v4 drop\n") !== FALSE
+    && strpos($err, 'ERR:') !== FALSE && strpos($err, $absent) !== FALSE,
+    '--boot with a missing DB: not created, f2b-only table installed, fails naming the file');
+list($rc, $out, $err) = run(array('--load'));
+clearstatcache();
+check($rc === 1 && !file_exists($absent) && count(loaded()) == 0, '--load with a missing DB: not created, nft untouched');
+list($rc) = run(array('--block_country', 'CN'));
+clearstatcache();
+check($rc === 1 && !file_exists($absent), '--block_country with a missing DB: not created, fails');
+list($rc) = run(array('--save_wl'));
+clearstatcache();
+check($rc === 1 && !file_exists($absent), '--save_wl with a missing DB: not created, fails');
+// un symlink en lugar de la base de datos no se sigue
+$GLOBALS['TLANIA_PRIV_PATHS']['iptables_db'] = "$tmp/link-iptables.db";
+symlink("$tmp/iptables.db", "$tmp/link-iptables.db");
+list($rc, $out, $err) = run(array('--load'));
+check($rc === 1 && count(loaded()) == 0 && strpos($err, 'ERR:') !== FALSE, '--load refuses a symlinked DB');
+unlink("$tmp/link-iptables.db");
 $GLOBALS['TLANIA_PRIV_PATHS']['iptables_db'] = "$tmp/iptables.db";
 
 // ================================================================ firewalld
