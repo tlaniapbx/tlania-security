@@ -11,7 +11,7 @@ tlania-security (5.0.0.27) trixie; urgency=medium
     the fail2ban-only table and exits 1), so the host is never left without
     the fail2ban drop rules.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 12:51:30 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Fri, 27 Nov 2026 12:51:30 +0000
 
 tlania-security (5.0.0.26) trixie; urgency=medium
 
@@ -19,7 +19,7 @@ tlania-security (5.0.0.26) trixie; urgency=medium
     Encrypt, port knocking and weak keys pages join
     tests/lang_es_coverage_test.php.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 09:27:14 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Fri, 27 Nov 2026 09:27:14 +0000
 
 tlania-security (5.0.0.25) trixie; urgency=medium
 
@@ -28,7 +28,7 @@ tlania-security (5.0.0.25) trixie; urgency=medium
     text was still English. New test tests/lang_es_coverage_test.php fails
     when a string these pages pass to _tr() has no Spanish entry.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Fri, 27 Nov 2026 07:17:22 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Fri, 27 Nov 2026 07:17:22 +0000
 
 tlania-security (5.0.0.24) trixie; urgency=medium
 
@@ -37,14 +37,14 @@ tlania-security (5.0.0.24) trixie; urgency=medium
     none could be established (ricochet.mp3 is tagged "SoundEffectsFactory",
     a video channel rip). The attack animation now runs silently.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Mon, 23 Nov 2026 18:00:00 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Mon, 23 Nov 2026 18:00:00 +0000
 
 tlania-security (5.0.0.23) trixie; urgency=medium
 
   * Maintainer is the official project identity (FX-51); Homepage, Vcs and
     Source fields point at github.com/tlaniapbx.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Mon, 23 Nov 2026 04:13:26 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Mon, 23 Nov 2026 04:13:26 +0000
 
 tlania-security (5.0.0.22) trixie; urgency=medium
 
@@ -53,7 +53,7 @@ tlania-security (5.0.0.22) trixie; urgency=medium
     fail2ban failed to start at the first boot ("Have not found any log file
     for asterisk jail") until install_amp made Asterisk write that log.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Sun, 22 Nov 2026 23:30:00 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Sun, 22 Nov 2026 23:30:00 +0000
 
 tlania-security (5.0.0.21) trixie; urgency=medium
 
@@ -77,4 +77,4 @@ tlania-security (5.0.0.21) trixie; urgency=medium
   * prerm remove stops tlania-portknock.service and deletes table inet tlania;
     an upgrade keeps the table.
 
- -- Evert Daniel Romero Garrido <taniapbx@gmail.com>  Sun, 22 Nov 2026 12:00:00 +0000
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Sun, 22 Nov 2026 12:00:00 +0000
