@@ -31,6 +31,7 @@ Files: modules/sec_rules/themes/default/js/dataTables.1.min.js
        modules/sec_rules/themes/default/js/dataTables.rowReorder.min.js
        modules/sec_rules/themes/default/css/dataTables.rowReorder.min.css
        modules/sec_rules/themes/default/css/select.dataTables.min.css
+       modules/sec_rules/themes/default/css/select.dataTables.LICENSE.txt
 Copyright: 2008-2020 SpryMedia Ltd.
 License: Expat
 
@@ -41,6 +42,7 @@ License: Expat
 
 Files: modules/sec_rules/themes/default/js/toastr.min.js
        modules/sec_rules/themes/default/css/toastr.css
+       modules/sec_rules/themes/default/js/toastr.LICENSE.txt
 Copyright: John Papa, Hans Fjällemark and Tim Ferrell
 License: Expat
 
