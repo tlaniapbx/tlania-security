@@ -1,2 +1,2 @@
-# Expire port knocking authorizations older than one day (root, no arguments)
+# Expira las autorizaciones de port knocking con más de un día de antigüedad (root, sin argumentos)
 0 * * * * root /usr/bin/tlania-portknock-cleanup

@@ -76,7 +76,7 @@
   La consulta de IP pública de --homecountry (HTTP plano a un tercero, como
   root) fue eliminada: --homecountry busca las direcciones globales de las
   interfaces locales en la base GeoIP local y responde "CC,IP", o "ZZ" si no hay
-  ninguna (servidor detrás de NAT) o no hay datos GeoIP (Tlania T3.8).
+  ninguna (servidor detrás de NAT) o no hay datos GeoIP.
 */
 
 define('FW_T', 'inet tlania');     // familia y nombre de la tabla

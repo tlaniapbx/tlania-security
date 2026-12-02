@@ -32,7 +32,7 @@ require __DIR__.'/mod_bootstrap.inc.php';
 require_once 'modules/sec_ports/libs/paloSantoSecurityHelper.class.php';
 require_once 'modules/sec_whitelist/libs/Tlaniawhitelist.class.php';
 
-// ------------------------------------------------------------ whitelist
+// ------------------------------------------------------------ lista de permitidos
 $db = new FakePaloDB();
 $wl = new Tlaniawhitelist($db);
 check($wl->_DB === $db, 'Tlaniawhitelist constructor runs on PHP 8 (keeps the DB)');
@@ -74,7 +74,7 @@ check(count($HELPER_CALLS) == 0, 'deletewhitelist never passes an invalid stored
 check($db->getFirstRowQuery('SELECT COUNT(*) FROM whitelist WHERE ip_address = ?', FALSE, array('1.2.3.4 -j DROP'))[0] == 0,
     'deletewhitelist removes the invalid stored row');
 
-// ------------------------------------------------------------ geoip map
+// ------------------------------------------------------------ mapa geoip
 require_once 'modules/sec_geoip_map/libs/tlaniaGeoIPMap.class.php';
 $M = 'tlaniaGeoIPMap';
 
@@ -126,7 +126,7 @@ check(strpos($json, '<') === FALSE && strpos($json, '>') === FALSE && strpos($js
     'jsonForScript escapes markup for an inline script');
 check(json_decode($json, TRUE)['k'] === '</script><script>alert(1)</script>', 'jsonForScript round-trips the value');
 
-// ------------------------------------------------------------ geoip key
+// ------------------------------------------------------------ llave geoip
 require_once 'modules/sec_geoip_key/libs/tlaniaGeoIP_KEY.class.php';
 $K = new tlaniaGeoIP_KEY();
 foreach (array('abcDEF0123456789', 'AbCdEf_0123456789abcdefghij_mmk') as $k) {

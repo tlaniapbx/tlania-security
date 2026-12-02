@@ -1,16 +1,16 @@
 #!/bin/sh
-# postrm of tlania-security (R4, R5, D40). remove and upgrade keep every database and file
-# (the framework pass takes the menus out on remove). purge asks the framework pass to
-# delete the module databases (db.info: iptables.db, countries.db) and its record, and
-# deletes attacks.db, which the module installer creates outside db.info. The jail file goes with
-# ucf (debhelper part). Nothing else is assumed installed here (R4): literal paths only.
+# postrm de tlania-security. remove y upgrade conservan todas las bases de datos y archivos
+# (la fase del framework retira los menús al remover). purge solicita a la fase del framework
+# eliminar las bases de datos del módulo (db.info: iptables.db, countries.db) y su registro, y
+# elimina attacks.db, que el instalador del módulo crea fuera de db.info. El archivo de jails se elimina con
+# ucf (parte de debhelper). No se supone que nada más esté instalado aquí: solo rutas literales.
 set -e
 
 case "$1" in
     purge)
-        # rm unlinks the name only (never follows a link planted in /var/www/db)
+        # rm elimina solo el nombre (nunca sigue un enlace plantado en /var/www/db)
         rm -f /var/www/db/attacks.db
-        # purge request for the tlania-framework pass (D40: data only on purge)
+        # solicitud de purga para la fase del framework tlania-framework (los datos se eliminan solo al purgar)
         if [ -d /var/lib/tlania/modules ]; then
             : > /var/lib/tlania/modules/tlania-security.purge
             if command -v dpkg-trigger >/dev/null 2>&1; then

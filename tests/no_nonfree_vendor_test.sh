@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Gate (Tlania T6.11): no shipped file may carry, load or name the vendored libraries whose
-# terms do not allow a GPL distribution: amCharts (linkware with a no-sale clause), GSAP
-# 1.9.3 (revocable GreenSock no-charge license) and jqueryTooltip.js ("all rights reserved").
-# They were replaced by MIT code (jsVectorMap, CSS transitions, jQuery UI Tooltip).
-# The same file lives in every Tlania component repository that shipped one of them.
+# Compuerta: ningún archivo entregado puede contener, cargar ni nombrar las bibliotecas incluidas cuyos
+# términos no permiten una distribución GPL: amCharts (linkware con cláusula de no venta), GSAP
+# 1.9.3 (licencia gratuita revocable de GreenSock) y jqueryTooltip.js ("all rights reserved").
+# Se reemplazaron por código MIT (jsVectorMap, transiciones CSS, jQuery UI Tooltip).
+# El mismo archivo existe en cada repositorio de componente de Tlania que entregaba una de ellas.
 #
-# Allowed on purpose: tests/, the %changelog history of a spec, and the license inventory
-# files (THIRD_PARTY.md, LICENSE*, NOTICE*, LEGAL.md), which record the replacement.
+# Permitido a propósito: tests/, el historial %changelog de un spec y los archivos de inventario de
+# licencias (THIRD_PARTY.md, LICENSE*, NOTICE*, LEGAL.md), que registran el reemplazo.
 #
-# Usage: bash tests/no_nonfree_vendor_test.sh [repo-root]
-# Exit 0 when clean; 1 and one "path[:line]: text" per offending file name or line otherwise.
+# Uso: bash tests/no_nonfree_vendor_test.sh [raíz-del-repositorio]
+# Termina con 0 si está limpio; con 1 y una línea "ruta[:línea]: texto" por cada nombre de archivo o línea infractora.
 set -uo pipefail
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 cd "$root" || { echo "FAIL: cannot enter $root"; exit 2; }
-# Whole words only: base64 font data contains "gsap" inside longer runs.
+# Solo palabras completas: los datos de tipografías en base64 contienen "gsap" dentro de secuencias más largas.
 pat='(^|[^A-Za-z0-9_])(amcharts|am4core|am4maps|am4geodata|gsap|greensock|tweenmax|tweenlite|timelinemax|jquerytooltip)([^A-Za-z0-9_]|$)'
 
 list_files() {
@@ -43,7 +43,7 @@ while IFS= read -r -d '' f; do
     fi
     case "$f" in
         *.spec)
-            # the %changelog keeps the history of the removal
+            # el %changelog conserva el historial de la eliminación
             hits=$(sed '/^%changelog/,$d' "$f" | grep -Ein "$pat") ;;
         *)
             hits=$(grep -Ein "$pat" "$f" 2>/dev/null) ;;

@@ -250,10 +250,10 @@ check(!preg_match('/\$\.get\([^)]*(block|unblock|noneblock)=/', $tpl) && preg_ma
 $LE = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-le-'.getmypid();
 @mkdir($LE, 0700, TRUE);
 $TOKEN = str_repeat('cd', 32);
-// The endpoint includes the framework by absolute path (/var/www/html/...). It runs from a copy
-// whose framework includes point at stubs under $LE, so an installed tlania-framework (the CI
-// container of a sibling, a lab machine) never mixes its real classes with these stand-ins
-// (FX-06: "Cannot redeclare class paloDB" made every case below fail there).
+// El endpoint incluye el framework por ruta absoluta (/var/www/html/...). Se ejecuta desde una copia
+// cuyas inclusiones del framework apuntan a stubs bajo $LE, de modo que un tlania-framework instalado (el contenedor
+// de CI de un repositorio hermano, un equipo de laboratorio) nunca mezcla sus clases reales con estos sustitutos
+// (de lo contrario "Cannot redeclare class paloDB" hacía fallar todos los casos siguientes).
 @mkdir("$LE/www/libs", 0700, TRUE); @mkdir("$LE/www/configs", 0700, TRUE);
 file_put_contents("$LE/www/libs/misc.lib.php", "<?php\n");
 file_put_contents("$LE/www/configs/default.conf.php", '<?php $arrConf = array("tlania_dsn" => array("acl" => "fake://acl"));'."\n");

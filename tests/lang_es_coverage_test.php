@@ -21,29 +21,29 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * Spanish coverage of the pages a new user sees first (Tlania 0.1.0 alpha targets Spanish-speaking
- * users). Every literal string that the files of a listed page pass to _tr() must have a non-empty
- * Spanish entry in the catalogs that load_language_module() merges for that page: the page's own
- * lang/es.lang (plus the parent module's for a dashboard applet) over the framework catalog
- * lang/es.lang. The translation keeps the printf conversions of the key, in the same order.
- * PHP comments are ignored (examples in docblocks are not shown to anybody).
+ * Cobertura en español de las páginas que un usuario nuevo ve primero (Tlania 0.1.0 alpha está dirigido a
+ * usuarios hispanohablantes). Cada cadena literal que los archivos de una página listada pasan a _tr() debe tener una
+ * entrada en español no vacía en los catálogos que load_language_module() fusiona para esa página: el
+ * lang/es.lang de la propia página (más el del módulo padre para un applet del tablero) sobre el catálogo lang/es.lang
+ * del framework. La traducción conserva las conversiones printf de la clave, en el mismo orden.
+ * Los comentarios de PHP se ignoran (los ejemplos en docblocks no se muestran a nadie).
  *
- * The framework catalog is looked up in this repository, in the sibling clone ../tlania-framework
- * and in the installed /var/www/html/lang/es.lang; when none exists, a string missing from the
- * page's own catalogs is reported as SKIP instead of FAIL.
+ * El catálogo del framework se busca en este repositorio, en el clon hermano ../tlania-framework
+ * y en el /var/www/html/lang/es.lang instalado; cuando no existe ninguno, una cadena ausente de
+ * los catálogos propios de la página se reporta como SKIP en lugar de FAIL.
  *
- * Usage: php tests/lang_es_coverage_test.php   (exit 1 on any FAIL)
+ * Uso: php tests/lang_es_coverage_test.php   (termina con 1 ante cualquier FAIL)
  */
 error_reporting(E_ALL);
 
-/* scan: file, directory or glob of the page (relative to the repository);
-   catalogs: directories whose lang/es.lang the page loads, most specific first;
-   exclude: path prefixes not scanned (other pages, vendored code) */
+/* scan: archivo, directorio o glob de la página (relativo al repositorio);
+   catalogs: directorios cuyo lang/es.lang carga la página, el más específico primero;
+   exclude: prefijos de ruta que no se escanean (otras páginas, código incluido de terceros) */
 $PAGES = array(
-    // firewall rules, ports, whitelist, advanced settings and fail2ban pages
+    // páginas de reglas del firewall, puertos, whitelist, configuración avanzada y fail2ban
     array('scan' => 'modules/{sec_rules,sec_ports,sec_whitelist,sec_advanced_settings,sec_fb_admin,sec_fb_banned}',
           'catalogs' => array('{SCAN}')),
-    // access audit, GeoIP, Let's Encrypt, port knocking and weak keys pages
+    // páginas de auditoría de acceso, GeoIP, Let's Encrypt, port knocking y claves débiles
     array('scan' => 'modules/{sec_accessaudit,sec_geoip_key,sec_geoip_map,sec_letsencrypt,sec_portknock_if,sec_portknock_users,sec_weak_keys}',
           'catalogs' => array('{SCAN}')),
 );
@@ -60,7 +60,7 @@ function check($name, $ok, $detail = '')
 
 $top = dirname(__DIR__);
 
-/* key => translation of a lang/*.lang file ($arrLang or $arrLangModule) */
+/* clave => traducción de un archivo lang/*.lang ($arrLang o $arrLangModule) */
 function lang_entries($file)
 {
     if (!is_file($file)) return array();
@@ -89,7 +89,7 @@ function strip_php_comments($src)
     return $out;
 }
 
-/* literal first arguments of _tr('...') / _tr("...") (no interpolation) */
+/* primeros argumentos literales de _tr('...') / _tr("...") (sin interpolación) */
 function tr_literals($src)
 {
     preg_match_all('/(?<![A-Za-z0-9_>:$\\\\])_tr\(\s*(\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\$]|\\\\.)*")\s*[\),]/', $src, $m);

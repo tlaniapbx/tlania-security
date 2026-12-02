@@ -70,8 +70,8 @@ function as_path($key)
     return $defaults[$key];
 }
 
-/* chan_sip.so: the module directory of the platform layer first (dir.asterisk_modules; the
-   class is loaded only from /usr/share/tlania/libs/), then the previous candidates. */
+/* chan_sip.so: primero el directorio de módulos de la capa de plataforma (dir.asterisk_modules; la
+   clase se carga solo desde /usr/share/tlania/libs/), luego los candidatos anteriores. */
 function as_chan_sip_candidates()
 {
     $files = array();

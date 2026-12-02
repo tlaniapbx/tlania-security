@@ -31,7 +31,7 @@
  * lo lleve, ya sea en el encabezado X-CSRF-Token (AJAX, agregado por el prefilter
  * de jQuery que instala secCsrfScript()) o en el campo POST sec_csrf
  * (formularios normales, agregado por secCsrfInjectForms()). Las solicitudes de solo lectura no
- * checked.
+ * se verifican.
  */
 
 if (!defined('SEC_CSRF_KEY')) define('SEC_CSRF_KEY', 'sec_csrf');

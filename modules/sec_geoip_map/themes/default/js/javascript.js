@@ -11,9 +11,9 @@ var none_color       = "rgb(164,164,165)";
 var f2b_color        = "rgb(255,255,0)";
 var enableAnimations = 0;
 var chart;
-var worldMap = null;   // jsVectorMap world map data, kept by map.tpl
+var worldMap = null;   // datos del mapa mundial de jsVectorMap, conservados por map.tpl
 
-// Resize map on browser viewport resize
+// Redimensiona el mapa cuando cambia el tamaño de la ventana del navegador
 function resize() {
     wh = $(window).height();
     wh = wh - 120;
@@ -25,7 +25,7 @@ $( window  ).on('resize', function() {
     resize();
 });
 
-// Country name in the user's language (the browser knows them), else the map's English name
+// Nombre del país en el idioma del usuario (el navegador los conoce); si no, el nombre en inglés del mapa
 function countryName(iso) {
     try {
         if (typeof Intl !== 'undefined' && Intl.DisplayNames) {
@@ -41,8 +41,8 @@ function setCountryColor(iso, color) {
     if (chart && chart.regions[iso]) chart.regions[iso].element.setStyle('fill', color);
 }
 
-// Centre (latitude, longitude) of the largest outline of a country, or null. The world map
-// uses the Miller projection; this inverts the transform jsVectorMap applies to markers.
+// Centro (latitud, longitud) del contorno más grande de un país, o null. El mapa mundial
+// usa la proyección de Miller; esto invierte la transformación que jsVectorMap aplica a los marcadores.
 function countryCenter(iso) {
     if (!chart || !worldMap || !chart.regions[iso]) return null;
     var map = worldMap;
@@ -69,13 +69,13 @@ function countryCenter(iso) {
     };
 }
 
-// Pixel position of a country centre inside #chartdiv, or null
+// Posición en píxeles del centro de un país dentro de #chartdiv, o null
 function countryPoint(lat, lng) {
     var p = chart.coordsToPoint(lat, lng);
     return p === false ? null : p;
 }
 
-// Home button under the zoom buttons: centres the map on the server's country
+// Botón de inicio bajo los botones de zoom: centra el mapa en el país del servidor
 function addHomeButton() {
     var button = $("<div class='jvm-zoom-btn tlania-home-btn' role='button'>&#8962;</div>");
     button.attr('title', lang["My Tlania"]);
@@ -99,13 +99,13 @@ var current = 0;
 
 var keyHandler = function (event) {
 
-    // If the key isn't in the pattern, or isn't the current key in the pattern, reset
+    // Si la tecla no está en el patrón, o no es la tecla actual del patrón, se reinicia
     if (pattern.indexOf(event.key) < 0 || event.key !== pattern[current]) {
         current = 0;
         return;
     }
 
-    // Update how much of the pattern is complete
+    // Actualiza cuánto del patrón se ha completado
     current++;
 
     if (pattern.length === current) {
@@ -128,13 +128,13 @@ function atacar(origen,destino,hora,nombre) {
 
     if(enableAnimations==0) return;
 
-    // Without a known home location the attack is only logged
+    // Sin una ubicación de origen conocida, el ataque solo se registra
     if(origen==destino || typeof(homeLatitude) == 'undefined' || !chart.regions[origen]) {
         logAttack(hora, nombre);
         return
     }
 
-    // The missile flies over the map from the attacking country to the home mark
+    // El misil vuela sobre el mapa desde el país atacante hasta la marca de origen
     var origin = countryCenter(origen);
     var from = origin === null ? null : countryPoint(origin.lat, origin.lng);
     var to = countryPoint(homeLatitude, homeLongitude);
@@ -144,7 +144,7 @@ function atacar(origen,destino,hora,nombre) {
     }
     var dx = to.x - from.x, dy = to.y - from.y;
     var animduration = Math.min(4000, Math.max(800, Math.sqrt(dx * dx + dy * dy) * 4));
-    var angle = Math.atan2(dy, dx) * 180 / Math.PI + 45;  // the icon points to the upper right
+    var angle = Math.atan2(dy, dx) * 180 / Math.PI + 45;  // el icono apunta hacia la parte superior derecha
 
     var bomb = $("<img class='tlania-missile' alt=''>").attr('src', "modules/sec_geoip_map/images/misil.svg");
     bomb.css({ left: from.x + 'px', top: from.y + 'px', transform: 'translate(-50%,-50%) rotate(' + angle + 'deg)' });
@@ -152,7 +152,7 @@ function atacar(origen,destino,hora,nombre) {
     var start = Date.now();
     function fly() {
         var t = Math.min(1, (Date.now() - start) / animduration);
-        var e = 0.5 - Math.cos(Math.PI * t) / 2;  // sine in-out
+        var e = 0.5 - Math.cos(Math.PI * t) / 2;  // seno de entrada y salida
         bomb.css({ left: (from.x + dx * 0.9 * e) + 'px', top: (from.y + dy * 0.9 * e) + 'px' });
         if (t < 1) {
             setTimeout(fly, 20);
@@ -188,5 +188,5 @@ if (!String.prototype.format) {
         });
     };
 }
-// Listen for keydown events
+// Escucha los eventos keydown
 document.addEventListener('keydown', keyHandler, false);

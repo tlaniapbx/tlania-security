@@ -18,26 +18,26 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# shellcheck disable=SC2016,SC2034  # check() evaluates its condition text later, in eval (variables are read there)
-# Install, upgrade, remove and purge of the tlania-security .deb on a booted Debian 13 system
-# (systemd as PID 1, root, nftables usable, apt able to reach a Debian mirror): T15.4e Verify.
+# shellcheck disable=SC2016,SC2034  # check() evalúa el texto de su condición más tarde, con eval (ahí se leen las variables)
+# Instalación, actualización, remove y purga del .deb de tlania-security en un sistema Debian 13 iniciado
+# (systemd como PID 1, root, nftables utilizable, apt con acceso a un espejo de Debian).
 #
-#   TLANIA_DEB_DIR=<dir with the .deb files> tests/deb_lifecycle_test.sh
+#   TLANIA_DEB_DIR=<directorio con los archivos .deb> tests/deb_lifecycle_test.sh
 #
-# Destructive for the system it runs on: run it only in a throwaway container started from
-# tlania/base:deb13 (listed in .github/ci/skip: the CI container has no systemd as PID 1).
-# tlania-framework and tlania-config-helpers come from $TLANIA_DEB_DIR/siblings when they are
-# not installed; tlaniapbx, tlania-pbx, tlania-system and tlania-reports, when neither installed
-# nor in $TLANIA_DEB_DIR, are replaced by empty stand-in packages built here (the module pass,
-# the firewall and fail2ban do not need them). Asserts:
-# - install: the framework pass applies the module (menus, iptables.db, attacks.db by the
-#   installer as asterisk); units enabled and not started; the jail file placed by ucf, root
-#   0644; fail2ban accepts the configuration (fail2ban-client -t); fail2ban.service is enabled
-#   by its own package; starting tlania-firewall.service loads table inet tlania;
-# - upgrade (same .deb reinstalled, the upgrade code path): the table never disappears
-#   (sampled during the whole dpkg run) and keeps the same rule count;
-# - remove: table gone, units disabled, menus gone, databases and jail file kept;
-# - purge: databases (db.info), attacks.db, the module record and the jail file gone.
+# Destructiva para el sistema donde se ejecuta: ejecútela solo en un contenedor desechable iniciado desde
+# tlania/base:deb13 (listada en .github/ci/skip: el contenedor de CI no tiene systemd como PID 1).
+# tlania-framework y tlania-config-helpers provienen de $TLANIA_DEB_DIR/siblings cuando no están
+# instalados; tlaniapbx, tlania-pbx, tlania-system y tlania-reports, cuando no están instalados
+# ni en $TLANIA_DEB_DIR, se reemplazan por paquetes de sustitución vacíos construidos aquí (la fase de módulos,
+# el firewall y fail2ban no los necesitan). Verifica:
+# - instalación: la fase del framework aplica el módulo (menús, iptables.db, attacks.db por el
+#   instalador como asterisk); unidades habilitadas y no iniciadas; el archivo de jails colocado por ucf, root
+#   0644; fail2ban acepta la configuración (fail2ban-client -t); fail2ban.service queda habilitado
+#   por su propio paquete; iniciar tlania-firewall.service carga la tabla inet tlania;
+# - actualización (el mismo .deb reinstalado, la ruta de código de actualización): la tabla nunca desaparece
+#   (muestreada durante toda la ejecución de dpkg) y conserva el mismo número de reglas;
+# - remove: tabla eliminada, unidades deshabilitadas, menús retirados, bases de datos y archivo de jails conservados;
+# - purge: bases de datos (db.info), attacks.db, el registro del módulo y el archivo de jails eliminados.
 set -u
 pass=0; fail=0
 ok()  { pass=$((pass + 1)); echo "PASS: $*"; }
@@ -60,7 +60,7 @@ DB=/var/www/db
 JAIL=/etc/fail2ban/jail.d/tlania.conf
 REC=/var/lib/tlania/modules/$P.version
 
-# stand-ins for the Tlania packages this test does not exercise
+# paquetes de sustitución para los paquetes de Tlania que esta prueba no ejercita
 stub() { # <package> <version>
     dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'ok installed' && return 0
     ls "$D/$1"_*.deb "$D/siblings/$1"_*.deb >/dev/null 2>&1 && return 0
@@ -82,7 +82,7 @@ for f in "$D"/tlania-*.deb; do
     case $f in *"/${P}_"*) ;; *) extra="$extra $f";; esac
 done
 
-# --- install ---
+# --- instalación ---
 apt-get -qq update > "$T/update.log" 2>&1 || true
 apt-get -y -q install $sibs $extra "$deb" > "$T/install.log" 2>&1; rc=$?
 check "apt-get install resolves every dependency (rc=$rc)" '[ $rc = 0 ]'
@@ -110,7 +110,7 @@ rules() { nft -a list table inet tlania 2>/dev/null | grep -c '# handle'; }
 n1=$(rules)
 check "table inet tlania has rules ($n1)" '[ "${n1:-0}" -gt 0 ]'
 
-# --- upgrade: the same .deb again takes the upgrade path ($2 = installed version) ---
+# --- actualización: el mismo .deb de nuevo toma la ruta de actualización ($2 = versión instalada) ---
 ( while :; do nft list table inet tlania >/dev/null 2>&1 || echo gap >> "$T/gap"; sleep 0.05; done ) &
 sampler=$!
 dpkg -i "$deb" > "$T/upgrade.log" 2>&1; rc=$?
@@ -122,8 +122,8 @@ check "upgrade: same rule count ($n1 -> $n2)" '[ "$n1" = "$n2" ]'
 check "upgrade: tlania-firewall.service still active" 'systemctl is-active -q tlania-firewall.service'
 check "upgrade: databases kept" '[ -s $DB/iptables.db ] && [ -s $DB/attacks.db ]'
 
-# --- remove ---
-# tlania-menuremove needs the ACL tables of tlania-system (framework defect, guide 6.4)
+# --- remoción ---
+# tlania-menuremove necesita las tablas ACL de tlania-system (defecto del framework)
 if [ -z "$(sqlite3 $DB/acl.db "select name from sqlite_master where name='acl_user_profile'")" ]; then
     sqlite3 $DB/acl.db "CREATE TABLE IF NOT EXISTS acl_profile_properties (id_profile INTEGER NOT NULL,
         property VARCHAR(32) NOT NULL, value VARCHAR(256), PRIMARY KEY (id_profile, property));

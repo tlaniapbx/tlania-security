@@ -49,7 +49,7 @@ function _moduleContent(&$smarty, $module_name) {
     if (file_exists("$base_dir/$lang_file")) include_once "$lang_file";
     else include_once "modules/$module_name/lang/en.lang";
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     global $arrLang;
@@ -121,7 +121,7 @@ function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $a
 }
 
 function getAction() {
-    if(getParameter("block")) //Get parameter by POST (submit)
+    if(getParameter("block")) //Obtener parámetro por POST (envío del formulario)
         return "block";
     else if(getParameter("unblock"))
         return "unblock";

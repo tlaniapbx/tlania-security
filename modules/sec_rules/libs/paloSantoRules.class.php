@@ -73,7 +73,7 @@ class paloSantoRules {
         }
     }
 
-    /*HERE YOUR FUNCTIONS*/
+    /*AQUÍ VAN SUS FUNCIONES*/
 
     function hasField($table,$field) {
         $hasfield=0;
@@ -328,7 +328,7 @@ class paloSantoRules {
         if (count(array_unique($families)) > 1)
             return _tr('Source and destination addresses must belong to the same IP family');
 
-        // Protocol details
+        // Detalles del protocolo
         $v['geoipcountries'] = self::_toCodeArray(isset($v['geoipcountries']) ? $v['geoipcountries'] : '');
         $v['geoipcontinents'] = self::_toCodeArray(isset($v['geoipcontinents']) ? $v['geoipcontinents'] : '');
         switch ($v['protocol']) {

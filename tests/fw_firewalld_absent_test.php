@@ -21,12 +21,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * fwconfig without firewalld (T14.6, Debian 13 ships no firewalld): fw_firewalld_active()
- * keeps its behaviour and reports "not active" without any error when the unit does not
- * exist, so --load/--boot go on with the Tlania rules. systemctl is a stub; no root needed.
- * (fw_nft_test.php stays byte-identical: this file only pins the firewalld check.)
+ * fwconfig sin firewalld (Debian 13 no incluye firewalld): fw_firewalld_active()
+ * conserva su comportamiento e informa "not active" sin ningún error cuando la unidad no
+ * existe, de modo que --load/--boot continúan con las reglas de Tlania. systemctl es un stub; no se necesita root.
+ * (fw_nft_test.php permanece idéntico byte por byte: este archivo solo fija la comprobación de firewalld.)
  *
- * Run: php tests/fw_firewalld_absent_test.php   (exit 1 on any failure)
+ * Ejecutar: php tests/fw_firewalld_absent_test.php   (salida 1 ante cualquier fallo)
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -47,7 +47,7 @@ function check($cond, $name)
 
 $tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-fw-firewalld-test-'.getmypid();
 @mkdir($tmp, 0700, TRUE);
-// systemctl stub: logs argv, exits $SC_RC and prints $SC_ERR on stderr
+// stub de systemctl: registra argv, termina con $SC_RC e imprime $SC_ERR en stderr
 file_put_contents("$tmp/systemctl", "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> \"\$SC_LOG\"\n".
     "[ -n \"\$SC_ERR\" ] && printf '%s\\n' \"\$SC_ERR\" >&2\nexit \${SC_RC:-0}\n");
 chmod("$tmp/systemctl", 0755);

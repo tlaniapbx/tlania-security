@@ -1,10 +1,10 @@
 <?php
-/* Licensing clean-up (Tlania T6.11): the GeoIP map no longer ships amCharts 4 (linkware
- * with a no-sale clause, not OSI); it draws the countries with jsVectorMap (MIT) and keeps
- * its behaviour: click cycles a country through block / allow / none with POST, fail2ban
- * counts as circles, the home mark from the reported country, the attack animation.
- * The vendored files whose license was "not stated" carry their upstream license text.
- * Run: php tests/mod_geoip_map_licensing_test.php  (GEO_ROOT=<other checkout> to test another tree) */
+/* Depuración de licencias: el mapa GeoIP ya no incluye amCharts 4 (linkware
+ * con cláusula de no venta, no OSI); dibuja los países con jsVectorMap (MIT) y conserva
+ * su comportamiento: el clic recorre un país entre bloquear / permitir / ninguno con POST, los bloqueos de fail2ban
+ * se muestran como círculos, la marca de origen proviene del país informado y la animación del ataque.
+ * Los archivos incluidos cuya licencia "no estaba indicada" llevan el texto de su licencia original.
+ * Ejecutar: php tests/mod_geoip_map_licensing_test.php  (GEO_ROOT=<otra copia> para probar otro árbol) */
 error_reporting(E_ALL);
 $root = getenv('GEO_ROOT') ? getenv('GEO_ROOT') : dirname(__DIR__);
 $fails = 0;
@@ -51,9 +51,9 @@ check(strpos($js, "attr('src', \"modules/sec_geoip_map/images/misil.svg\")") !==
     'javascript.js: the attack animation and log need no chart library');
 check(strpos($js, "attacklog.text(latestAttacks.join(") !== FALSE, 'javascript.js: the attack log is set as text, not HTML');
 
-// FX-99: the three attack sound effects (fast_rocket, mehackit_7, ricochet) had no recorded
-// origin or license (ricochet.mp3 was tagged "SoundEffectsFactory"): they are gone and the map
-// animates silently.
+// Los tres efectos de sonido de ataque (fast_rocket, mehackit_7, ricochet) no tenían origen
+// ni licencia registrados (ricochet.mp3 estaba etiquetado "SoundEffectsFactory"): se eliminaron y el mapa
+// se anima en silencio.
 check(!file_exists("$root/modules/sec_geoip_map/sounds"), 'sec_geoip_map: the unlicensed sounds directory is gone (FX-99)');
 check($js !== '' && !preg_match('/\.mp3|new Audio\(|Sound\.(play|init)|sec_geoip_map\/sounds/', $js),
     'javascript.js: no sound file is loaded or played (FX-99)');
@@ -63,7 +63,7 @@ check(strpos($js, 'function atacar(') !== FALSE && strpos($js, 'Sound.') === FAL
 $css = read("$theme/css/geo.css");
 check(strpos($css, '#chartdiv.chart {') !== FALSE, 'geo.css keeps the map over the star field (jsvectormap.css makes it relative)');
 
-// Upstream license texts next to the vendored copies whose bundled file states none.
+// Textos de licencia originales junto a las copias incluidas cuyo archivo empaquetado no indica ninguna.
 check(strpos(read("$root/modules/sec_rules/themes/default/js/toastr.LICENSE.txt"), 'Permission is hereby granted') !== FALSE,
     'toastr ships its MIT license text');
 check(strpos(read("$root/modules/sec_rules/themes/default/css/select.dataTables.LICENSE.txt"), 'MIT license') !== FALSE,

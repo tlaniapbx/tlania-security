@@ -41,7 +41,7 @@
  * JSZip, moment, amCharts, ...) se omiten en las comprobaciones de API.
  *
  * Uso: php tests/jquery3_compat_test.php
- *        JQ3_REPO=<other checkout> php tests/jquery3_compat_test.php
+ *        JQ3_REPO=<otra copia> php tests/jquery3_compat_test.php
  * Imprime una línea PASS/FAIL por comprobación; sale con 1 cuando alguna falla.
  */
 

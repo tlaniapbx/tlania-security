@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * sec_weak_keys sobre PJSIP (S6): la auditoría lista dispositivos sip, pjsip e iax2
+ * sec_weak_keys sobre PJSIP: la auditoría lista dispositivos sip, pjsip e iax2
  * con su secret (tlaniaPBX guarda los secrets de pjsip en la tabla sip,
  * palabra clave 'secret'), los conteos coinciden con las filas listadas, el filtro funciona, y un
  * secret nuevo para un dispositivo pjsip se escribe donde lo escribe tlaniaPBX.

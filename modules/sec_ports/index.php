@@ -48,7 +48,7 @@ function _moduleContent(&$smarty, $module_name)
 
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
@@ -58,10 +58,10 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion
+    //conexión
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    //actions
+    //acciones
     $accion = getAction();
     $content = "";
 
@@ -449,7 +449,7 @@ function savePuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf
             return NewViewPuerto($smarty, $module_name, $local_templates_dir, $pDB, $arrConf, $mode);
         }
     }
-    else{//edit
+    else{//editar
         if($oPalo->updatePuertos($id_except, $name, $protocol, $port, $type, $code, $protocol_number, $comment, $desactivated)){
 	    $msg = _tr("Update correctly");
 	    if($desactivated)
@@ -500,9 +500,9 @@ function deletePuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
 
 function getAction()
 {
-    if(getParameter("show")) //Get parameter by POST (submit)
+    if(getParameter("show")) //Obtener parámetro por POST (envío del formulario)
         return "show";
-    if(getParameter("delete")) //Get parameter by POST (submit)
+    if(getParameter("delete")) //Obtener parámetro por POST (envío del formulario)
         return "delete";
     else if(getParameter("new"))
         return "new";
@@ -512,9 +512,9 @@ function getAction()
         return "edit";
     else if(getParameter("cancel"))
         return "cancel";
-    else if(getParameter("action")=="show") //Get parameter by GET (command pattern, links)
+    else if(getParameter("action")=="show") //Obtener parámetro por GET (patrón de comando, enlaces)
         return "show";
-    else if(getParameter("action")=="view") //Get parameter by GET (command pattern, links)
+    else if(getParameter("action")=="view") //Obtener parámetro por GET (patrón de comando, enlaces)
         return "view";
     else
         return "report";

@@ -53,7 +53,7 @@ function _moduleContent(&$smarty, $module_name)
 
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
 
@@ -64,10 +64,10 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion resource
+    //recurso de conexión
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    //actions
+    //acciones
     $accion = getAction();
 
     // Toda acción que cambia reglas o el firewall debe ser un POST con el token de sesión

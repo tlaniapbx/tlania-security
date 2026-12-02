@@ -42,7 +42,7 @@ function _moduleContent(&$smarty, $module_name)
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
@@ -52,10 +52,10 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion
+    //conexión
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    //actions
+    //acciones
     $accion = getAction();
     $content = "";
 
@@ -211,7 +211,7 @@ function deleteBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
 
 function getAction()
 {
-    if(getParameter("delete")) //Get parameter by POST (submit)
+    if(getParameter("delete")) //Obtener parámetro por POST (envío del formulario)
         return "delete";
     else 
         return "report";

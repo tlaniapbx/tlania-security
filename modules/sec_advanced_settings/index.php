@@ -49,7 +49,7 @@ function _moduleContent(&$smarty, $module_name)
 
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
@@ -59,10 +59,10 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion resource
+    //recurso de conexión
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    //actions
+    //acciones
     $action = getAction();
     $content = "";
 
@@ -185,7 +185,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
     $arrFormAdvancedSecuritySettings = createFieldForm();
     $oForm                           = new paloForm($smarty,$arrFormAdvancedSecuritySettings);
 
-    //GET FIELDS
+    //OBTENER CAMPOS
     $ipbx_password 	  = '';
     $ipbx_confirm_passwrod = '';
     if(isset($_POST["ipbx_password"]))        $ipbx_password         = getParameter("ipbx_password");
@@ -210,7 +210,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
     if(!validateConfirmationPassword($ipbx_password, $ipbx_confirm_passwrod))
       $msgValidationConfirPassword = _tr("Password and confirmation do not match!");
 
-    //ERROR MESSAGE
+    //MENSAJE DE ERROR
     if($msgValidationEmptyFields != '' || $msgValidationPassword != '' || $msgValidationConfirPassword != ''){
 	$smarty->assign("mb_title", _tr("Validation Error"));
 	if($msgValidationEmptyFields != ''){
@@ -229,7 +229,7 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
         $smarty->assign("mb_message", $strErrorMsg);
     }
     else{
-        //SAVE CONFIGURATIONS
+        //GUARDAR CONFIGURACIONES
 	$pAdvancedSecuritySettings = new paloSantoAdvancedSecuritySettings($arrConf,$pDB);
         //Guardar la configuración ChangePassword
 	$resultChangePass = $pAdvancedSecuritySettings->changeTlaniaPBXPassword($ipbx_password, $arrConf);
@@ -306,7 +306,7 @@ function createFieldForm()
 
 function getAction()
 {
-    if(getParameter("update_advanced_security_settings")) //Get parameter by POST (submit)
+    if(getParameter("update_advanced_security_settings")) //Obtener parámetro por POST (envío del formulario)
         return "update_advanced_security_settings";
     if(getParameter("action")=="update_status_ipbx_frontend")
         return "update_status_ipbx_frontend";

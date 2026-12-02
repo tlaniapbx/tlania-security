@@ -9,7 +9,7 @@ function _moduleContent(&$smarty, $module_name)
 
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
@@ -33,7 +33,7 @@ function _moduleContent(&$smarty, $module_name)
     $smarty->assign("valuedomain", htmlspecialchars($sHostname, ENT_QUOTES, 'UTF-8'));
     $smarty->assign("valueemail", "");
 
-    // No ServerName in the SSL vhost: add one (certbot needs it). El
+    // Sin ServerName en el vhost SSL: se agrega uno (certbot lo necesita). El
     // helper valida el nombre de host de nuevo.
     $sHostDomain = le_valid_domain($sHostname);
     if (!is_null($sHostDomain) && !le_has_server_name(le_ssl_vhost())) {

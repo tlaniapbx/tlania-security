@@ -23,15 +23,15 @@ Description=Tlania port knocking listeners (udp-portknock)
 Documentation=file:///usr/src/portknock-client-sample
 After=network-online.target tlania-firewall.service
 Wants=network-online.target
-# udp-portknock comes from tlania-portknock (only Recommends): without it the
-# unit is skipped instead of failing (no degraded system)
+# udp-portknock proviene de tlania-portknock (solo Recommends): sin él la
+# unidad se omite en lugar de fallar (sin sistema degradado)
 ConditionFileIsExecutable=/usr/sbin/udp-portknock
 
 [Service]
-# One udp-portknock per interface of iptables.db (portknock_eth). The
-# listeners daemonize themselves and stay in this unit's cgroup: stop and
-# restart kill all of them (KillMode=control-group); a configuration change is
-# applied with "systemctl restart tlania-portknock".
+# Un udp-portknock por interfaz de iptables.db (portknock_eth). Los
+# listeners se ejecutan como demonios y permanecen en el cgroup de esta unidad: stop y
+# restart los terminan a todos (KillMode=control-group); un cambio de configuración se
+# aplica con "systemctl restart tlania-portknock".
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/libexec/tlania-portknock-launcher
