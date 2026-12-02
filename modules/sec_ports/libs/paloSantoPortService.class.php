@@ -67,7 +67,7 @@ class paloSantoPortService {
         }
     }
 
-    /*HERE YOUR FUNCTIONS*/
+    /*AQUÍ VAN SUS FUNCIONES*/
 
     /**
      * Valida una definición de puerto tal como se ingresa en la GUI. port2 es el

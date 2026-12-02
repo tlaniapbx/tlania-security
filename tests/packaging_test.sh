@@ -18,14 +18,14 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# shellcheck disable=SC2016,SC2034,SC2044  # ev() evaluates its condition text later (variables are read there); the .lang loop is over names without spaces
-# Packaging checks of tlania-security (T15.4e; R2-R9, D25, D40): the built .deb read with
-# dpkg-deb (control fields, contents, conffiles, ucf template, module installer directory,
-# maintainer scripts; no spec parsing), the jail.d hardening block of the built postinst run
-# on a planted directory, plus static checks of the installer and the privileged helpers.
-# Packages: $TLANIA_DEB_DIR (exported by .github/ci/deb13.sh). Fails, never skips, when unset.
-# SEC_TEST_ROOT=/path/to/tree runs the source checks against another tree.
-# Needs: dpkg-dev, shellcheck, php-cli.
+# shellcheck disable=SC2016,SC2034,SC2044  # ev() evalúa el texto de su condición más tarde (ahí se leen las variables); el bucle de .lang recorre nombres sin espacios
+# Verificaciones de empaquetado de tlania-security: el .deb construido leído con
+# dpkg-deb (campos de control, contenido, conffiles, plantilla ucf, directorio del instalador de módulos,
+# scripts de mantenedor; sin analizar el spec), el bloque de endurecimiento de jail.d del postinst construido ejecutado
+# sobre un directorio plantado, además de comprobaciones estáticas del instalador y los ayudantes privilegiados.
+# Paquetes: $TLANIA_DEB_DIR (exportado por .github/ci/deb13.sh). Falla, nunca omite, cuando no está definido.
+# SEC_TEST_ROOT=/ruta/al/árbol ejecuta las comprobaciones del código fuente contra otro árbol.
+# Requiere: dpkg-dev, shellcheck, php-cli.
 set -u
 
 REPO=${SEC_TEST_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
@@ -34,15 +34,15 @@ PRIV=$REPO/setup/usr/share/tlania/privileged
 fails=0; passes=0
 pass() { passes=$((passes + 1)); echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
-# check "description" command...: PASS when the command succeeds
+# check "descripción" comando...: PASS cuando el comando tiene éxito
 check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
-# refute "description" command...: PASS when the command fails (pattern absent)
+# refute "descripción" comando...: PASS cuando el comando falla (patrón ausente)
 refute() { local d=$1; shift; if "$@" >/dev/null 2>&1; then fail "$d"; else pass "$d"; fi; }
-# ev "description" 'condition text': PASS when the condition (evaluated later) holds
+# ev "descripción" 'texto de la condición': PASS cuando la condición (evaluada más tarde) se cumple
 ev() { if eval "$2" >/dev/null 2>&1; then pass "$1"; else fail "$1"; fi; }
 finish() { echo "tests: pass=$passes fail=$fails"; [ "$fails" -eq 0 ]; exit $?; }
 
-# --- installer and privileged helpers (source tree) ---
+# --- instalador y ayudantes privilegiados (árbol de código fuente) ---
 # --- scripts de configuración y helpers ---
 for f in checkFields compareVersion updateDatabase reloadTlaniaconf; do
     check "setup/$f removed (installer.php does it)" test ! -e "$REPO/setup/$f"
@@ -73,7 +73,7 @@ check "module.conf: menus removed with the package" grep -qx 'menu_remove=securi
 check "module.conf: installer.php on every apply" grep -qx 'installer=always' "$REPO/module.conf"
 check "module.conf: databases of setup/db" grep -qx 'db=setup/db' "$REPO/module.conf"
 
-# --- the built package ---
+# --- el paquete construido ---
 P=tlania-security
 [ -n "${TLANIA_DEB_DIR:-}" ] || { fail "TLANIA_DEB_DIR names the directory of the built packages"; finish; }
 ver=$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Version 2>/dev/null)
@@ -91,7 +91,7 @@ deps() { tr ',' '\n' <<<"$dep" | sed 's/^ *//; s/ .*//'; }
 inst=/usr/share/tlania/module_installer/$P
 PI=$T/ctl/postinst; PR=$T/ctl/prerm; PU=$T/ctl/postrm
 
-# control fields (D24, R1-R3)
+# campos de control
 ev "version continues the RPM line (5.0.0-20 -> 5.0.0.21 or later)" 'dpkg --compare-versions "$ver" ge 5.0.0.21'
 ev "changelog distribution trixie" '[ "$(dpkg-parsechangelog -l "$REPO/debian/changelog" -S Distribution)" = trixie ]'
 ev "source format 3.0 (native)" '[ "$(cat "$REPO/debian/source/format")" = "3.0 (native)" ]'
@@ -110,7 +110,7 @@ done
 ev "R3: no Provides/Replaces/Breaks/Conflicts" '[ -z "$(for f in Provides Replaces Breaks Conflicts; do field $f; done)" ]'
 ev "R3: no relation names issabel or elastix" '! { field Depends; field Recommends; field Suggests; } | grep -qiE "issabel|elastix"'
 
-# contents (R9, D25)
+# contenido
 ev "installer directory without version: menu.xml, module.conf, setup/db, installer.php" \
     'has "$inst/menu.xml" && has "$inst/module.conf" && has "$inst/setup/db/db.info" && has "$inst/setup/installer.php"'
 ev "module.conf in the package names the menus removed with it" 'grep -qx "menu_remove=security" "$T/root$inst/module.conf"'
@@ -135,8 +135,8 @@ ev "jail.d/tlania.conf is not a dpkg conffile (fb_client edits it; ucf, root-saf
     '! grep -q jail.d "$T/ctl/conffiles" && ! has /etc/fail2ban/jail.d/tlania.conf'
 ev "ucf template of jail.d/tlania.conf shipped" 'has /usr/share/tlania-security/jail.d/tlania.conf'
 ev "postinst places jail.d/tlania.conf with ucf" 'grep -Fq "ucf \"/usr/share/tlania-security/jail.d/tlania.conf\" \"/etc/fail2ban/jail.d/tlania.conf\"" "$PI"'
-# T15.5 B4: the asterisk jails read /var/log/asterisk/messages; fail2ban does not start while a
-# jail has no log file, and Asterisk writes it only after install_amp (first boot)
+# los jails de asterisk leen /var/log/asterisk/messages; fail2ban no inicia mientras un
+# jail no tenga archivo de registro, y Asterisk lo escribe solo después de install_amp (primer arranque)
 TF=/usr/lib/tmpfiles.d/tlania-security.conf
 ev "tmpfiles.d creates the log of the asterisk jails: f /var/log/asterisk/messages 0640 asterisk asterisk" \
     'has $TF && [ "$(grep -v "^#" "$T/root$TF" | grep -v "^\$" | xargs)" = "f /var/log/asterisk/messages 0640 asterisk asterisk -" ]'
@@ -149,10 +149,10 @@ ev "R9: nothing under /usr/local, /tftpboot or /etc/init.d" '! awk "{print \$3}"
 ev "every file root:root in the archive (R7)" '! awk "\$2 != \"root/root\"" "$T/list" | grep -q .'
 ev "no world-writable file" '! awk "\$1 ~ /^-.......w/" "$T/list" | grep -q .'
 
-# maintainer scripts (R4, R5, R6, R8)
+# scripts de mantenedor
 for s in postinst prerm postrm; do
     ev "$s exists" '[ -f "$T/ctl/$s" ]'
-    # SC2006: the backticks of the dh_ucf autoscript in postrm (debhelper code, not ours)
+    # SC2006: los acentos graves del autoscript dh_ucf en postrm (código de debhelper, no nuestro)
     ev "$s: shellcheck -s sh clean" 'shellcheck -s sh -e SC2006 "$T/ctl/$s"'
     ev "$s: set -e" 'grep -qx "set -e" "$T/ctl/$s"'
     ev "$s: never runs the menu/DB tools (R5)" '! grep -qE "tlania-(menumerge|menuremove|dbprocess)|installer\.php" "$T/ctl/$s"'
@@ -179,8 +179,8 @@ ev "postrm: purge files the purge request and activates the trigger (D25)" \
 ev "postrm: purge deletes attacks.db (created by installer.php, not in db.info)" 'sed -n "/^ *purge)/,/;;/p" "$PU" | grep -q "/var/www/db/attacks.db"'
 ev "postrm: remove and upgrade delete nothing (D40)" '! sed -n "/^ *remove|upgrade/,/;;/p" "$PU" | grep -q "rm "'
 
-# jail.d hardening of the built postinst, run on a planted directory: as a regular user every
-# file here counts as "not root-owned"
+# endurecimiento de jail.d del postinst construido, ejecutado sobre un directorio plantado: como usuario normal todo
+# archivo aquí cuenta como "no propiedad de root"
 AUDIT=$(sed -n '/# BEGIN jail.d audit/,/# END jail.d audit/p' "$PI")
 ev "postinst has the jail.d audit block" '[ -n "$AUDIT" ]'
 JD=$T/jd; mkdir -p "$JD/jail.d"

@@ -66,7 +66,7 @@ class paloSantoWeakKeys {
         }
     }
 
-    /*HERE YOUR FUNCTIONS*/
+    /*AQUÍ VAN SUS FUNCIONES*/
 
     /**
      * Dispositivos con secret: los dispositivos chan_sip y PJSIP lo guardan en la tabla

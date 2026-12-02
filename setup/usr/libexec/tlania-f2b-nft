@@ -130,7 +130,7 @@ function banTimeout($s)
     return ($t >= 1) ? $t : FALSE;
 }
 
-// Tabla y sets de fail2ban con exactamente las definiciones del contrato compartido (D2)
+// Tabla y sets de fail2ban con exactamente las definiciones del contrato compartido
 function ensureRuleset()
 {
     $t = NFT_TABLE;

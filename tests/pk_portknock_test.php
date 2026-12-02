@@ -35,7 +35,7 @@ $VALIDATE = "$REPO/setup/usr/bin/tlania-portknock-validate";
 $CLEANUP = "$REPO/setup/usr/bin/tlania-portknock-cleanup";
 $UNIT = "$REPO/setup/usr/lib/systemd/system/tlania-portknock.service";
 
-/* --- packaging files -------------------------------------------------- */
+/* --- archivos de empaquetado ------------------------------------------ */
 ok(!file_exists("$REPO/setup/etc/rc.d") && !file_exists("$REPO/setup/etc/init.d"), 'SysV init script removed (no rc.d/init.d in setup/etc)');
 $unit = is_file($UNIT) ? parseF2bConf($UNIT) : array();
 ok(isset($unit['Service']['ExecStart']) && $unit['Service']['ExecStart'] === '/usr/libexec/tlania-portknock-launcher',
@@ -60,9 +60,9 @@ $arrLangModule = array();
 include "$REPO/modules/sec_rules/lang/en.lang";
 ok(isset($arrLangModule['Wrong Mask']) && $arrLangModule['Wrong Mask'] === 'Wrong Mask', 'sec_rules en.lang: "Wrong Mask" in English');
 
-/* --- service restart through the framework wrapper (T14.3b) ------------- */
-// sudo -n -u root /usr/sbin/tlania-service <unit> <verb>: the only sudo line for services
-// (tlania-framework sudoers); /sbin/service generic-cloexec no longer exists.
+/* --- reinicio del servicio mediante el envoltorio del framework --------- */
+// sudo -n -u root /usr/sbin/tlania-service <unit> <verb>: la única línea de sudo para servicios
+// (sudoers de tlania-framework); /sbin/service generic-cloexec ya no existe.
 require_once "$REPO/modules/sec_portknock_if/libs/paloSantoPortKnockInterfaces.class.php";
 $pkTmp = sys_get_temp_dir().'/tlania-pk-restart-'.getmypid();
 @mkdir($pkTmp, 0700);
@@ -80,7 +80,7 @@ ok((string)@file_get_contents("$pkTmp/sudo.log") === str_repeat("-n -u root /usr
 ok($rOk === TRUE && $rFail === FALSE, 'portknock restart: the exit status of sudo is the result');
 @unlink("$pkTmp/sudo.log"); @unlink("$pkTmp/sudo"); @rmdir($pkTmp);
 
-/* --- launcher --------------------------------------------------------- */
+/* --- lanzador ---------------------------------------------------------- */
 $sb = new Sandbox('launcher');
 $upk = $sb->stub('udp-portknock');
 $db = "$sb->dir/iptables.db";
@@ -144,7 +144,7 @@ list($rc, , $err) = runPhp($script2, array());
 ok($rc === 0 && count($sb2->calls()) == 0 && strpos($err, 'udp-portknock is not installed') !== FALSE,
     'launcher without udp-portknock: warning, nothing started, exit 0');
 
-/* --- validate --------------------------------------------------------- */
+/* --- validación -------------------------------------------------------- */
 $sb = new Sandbox('validate');
 $fw = $sb->stub('fwconfig');
 $acl = "$sb->dir/acl.db";
@@ -246,7 +246,7 @@ foreach (array('validate' => $VALIDATE, 'cleanup' => $CLEANUP) as $name => $file
     ok(strpos($src, "array('/usr/sbin/runuser', '-u', 'asterisk', '--'") !== FALSE, "$name: as root, the database child runs as asterisk");
 }
 
-/* --- cleanup ---------------------------------------------------------- */
+/* --- limpieza ---------------------------------------------------------- */
 $sb = new Sandbox('cleanup');
 $fw = $sb->stub('fwconfig');
 $script = $sb->helper($CLEANUP, array(

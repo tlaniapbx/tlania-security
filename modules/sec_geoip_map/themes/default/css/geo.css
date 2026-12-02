@@ -54,9 +54,9 @@
 
 
 
-/* jsVectorMap overlays (Tlania T6.11) */
+/* Superposiciones de jsVectorMap */
 #chartdiv.chart {
-    position: absolute;  /* jsvectormap.css makes its container relative */
+    position: absolute;  /* jsvectormap.css hace que su contenedor sea relativo */
 }
 #chartdiv .jvm-region {
     vector-effect: non-scaling-stroke;

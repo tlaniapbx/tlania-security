@@ -170,7 +170,7 @@ class paloSantoAdvancedSecuritySettings{
      */
     static function isAnonymousSIPApplicable()
     {
-        // the module directory of the platform layer first (T14.7), then the EL candidates
+        // primero el directorio de módulos de la capa de plataforma, luego los candidatos de EL
         $dirs = array();
         if (!class_exists('TlaniaPlatform', FALSE) && is_file('/usr/share/tlania/libs/TlaniaPlatform.class.php'))
             require_once '/usr/share/tlania/libs/TlaniaPlatform.class.php';
@@ -178,7 +178,7 @@ class paloSantoAdvancedSecuritySettings{
             try {
                 $dirs[] = TlaniaPlatform::get('dir.asterisk_modules');
             } catch (RuntimeException $e) {
-                // no usable layer: only the legacy candidates below
+                // sin capa utilizable: solo los candidatos heredados de abajo
             }
         }
         $dirs[] = '/usr/lib64/asterisk/modules';

@@ -1,6 +1,6 @@
 #!/usr/bin/make -f
-# tlania-security: PHP modules, privileged helpers, units and fail2ban files; nothing to
-# compile. The repository tests run in CI (.github/ci/deb13.sh), never during the build.
+# tlania-security: módulos PHP, ayudantes privilegiados, unidades y archivos de fail2ban; nada que
+# compilar. Las pruebas del repositorio se ejecutan en CI (.github/ci/deb13.sh), nunca durante la construcción.
 
 PKG := debian/tlania-security
 
@@ -10,20 +10,20 @@ PKG := debian/tlania-security
 override_dh_auto_build override_dh_auto_test:
 	:
 
-# renames a .install line cannot do (compat 13 without dh-exec): the cron.d name without a
-# dot, and the ucf template of the jail file that fb_client edits (debian/tlania-security.ucf)
+# renombrados que una línea de .install no puede hacer (compat 13 sin dh-exec): el nombre de cron.d sin
+# punto, y la plantilla ucf del archivo de jails que edita fb_client (debian/tlania-security.ucf)
 execute_after_dh_install:
 	install -D -m 0644 setup/etc/cron.d/tlania-portknock.cron $(PKG)/etc/cron.d/tlania-portknock
 	install -D -m 0644 setup/etc/fail2ban/jail.d/tlania.conf $(PKG)/usr/share/tlania-security/jail.d/tlania.conf
 
-# both units are enabled on install and never started by the package (image builds have no
-# running systemd or CAP_NET_ADMIN; the firewall loads at the next boot or when the
-# administrator enables it); remove stops them, an upgrade never does (the preinst stop
-# debhelper adds otherwise would kill the knock listeners and deactivate the firewall unit)
+# ambas unidades se habilitan en la instalación y el paquete nunca las inicia (las construcciones de imagen no tienen
+# systemd en ejecución ni CAP_NET_ADMIN; el firewall se carga en el siguiente arranque o cuando el
+# administrador lo habilita); remove las detiene, una actualización nunca lo hace (la detención en el preinst
+# que debhelper agrega de otro modo mataría a los listeners de knock y desactivaría la unidad del firewall)
 override_dh_installsystemd:
 	dh_installsystemd --no-start --no-stop-on-upgrade tlania-firewall.service tlania-portknock.service
 
-# dh_fixperms keeps stray x bits on data files: modules are data, helpers must run
+# dh_fixperms conserva bits x sobrantes en archivos de datos: los módulos son datos, los ayudantes deben poder ejecutarse
 execute_after_dh_fixperms:
 	find $(PKG)/var/www/html/modules $(PKG)/usr/share/tlania/module_installer -type f -exec chmod 0644 {} +
 	chmod 0755 $(PKG)/usr/share/tlania/privileged/* $(PKG)/usr/libexec/tlania-* \

@@ -35,7 +35,7 @@ require_once 'modules/sec_rules/libs/paloSantoRules.class.php';
 
 $V = 'paloSantoFirewallInput';
 
-// ------------------------------------------------------------ validator tables
+// ------------------------------------------------------------ tablas de validadores
 $table = array(
     'isIPv4' => array(
         'accept' => array('10.0.0.1', '0.0.0.0', '255.255.255.255', '192.168.1.10'),
@@ -93,7 +93,7 @@ check($V::normalizeCidr('10.1.2.3/32') === '10.1.2.3', 'normalizeCidr /32 is a h
 check($V::normalizeCidr('10.1.2.3') === '10.1.2.3', 'normalizeCidr plain address');
 check(is_null($V::normalizeCidr('10.1.2.3/40')), 'normalizeCidr rejects bad prefix');
 
-// ------------------------------------------------------------ rules fixture
+// ------------------------------------------------------------ datos de prueba de reglas
 function rules_db()
 {
     $db = new FakePaloDB();
@@ -218,7 +218,7 @@ $threw = FALSE;
 try { $pRules->resort(array(array('newPosition' => 0, 'oldPosition' => 0))); } catch (Throwable $e) { $threw = $e->getMessage(); }
 check($threw === FALSE, 'resort runs without errors'.($threw ? ": $threw" : ''));
 
-// ------------------------------------------------------------ port validation
+// ------------------------------------------------------------ validación de puertos
 $pPort = new paloSantoPortService($db);
 check(method_exists($pPort, 'validatePort'), 'paloSantoPortService::validatePort exists');
 $pcases = array(

@@ -34,7 +34,7 @@ echo "PASS: tlania-f2b-nft runs PHP without the CLI opcache (shebang)\n";
  * Acción de fail2ban nftables-tlania (action.d/nftables-tlania.conf) y su
  * backend root /usr/libexec/tlania-f2b-nft: los comandos nft generados para
  * bloqueos y desbloqueos IPv4/IPv6, las definiciones idempotentes de tabla/sets del
- * contrato de firewall compartido (D2), la validación de argumentos y el registro
+ * contrato de firewall compartido, la validación de argumentos y el registro
  * attacks.db seguro frente a SQL.
  *
  * Uso: php tests/f2b_action_test.php   (estado de salida 1 ante cualquier FAIL)
@@ -47,7 +47,7 @@ $D2_SETS = "add table inet tlania\n".
     "add set inet tlania f2b_v4 { type ipv4_addr; flags timeout; }\n".
     "add set inet tlania f2b_v6 { type ipv6_addr; flags timeout; }\n";
 
-/* --- action file ------------------------------------------------------ */
+/* --- archivo de la acción --------------------------------------------- */
 ok(glob("$REPO/setup/etc/fail2ban/action.d/iptables*") === array(),
     'no iptables action is shipped (the el8 iptables-multiport action is gone)');
 $ini = parseF2bConf($ACTION);
@@ -101,7 +101,7 @@ function nftCalls(Sandbox $sb)
     return $r;
 }
 
-// start / check: un nft -f - con exactamente las definiciones D2, dos veces lo mismo
+// start / check: un nft -f - con exactamente las definiciones del contrato compartido, dos veces lo mismo
 foreach (array('actionstart', 'actioncheck') as $k) {
     $sb->reset();
     list($rc) = runPhp($script, actionArgs(isset($def[$k]) ? $def[$k] : 'x start', array()));
@@ -144,7 +144,7 @@ runPhp($script, array('ban', '198.51.100.1', '600.5'));
 ok(array_values(nftCalls($sb)) === array(array('add', 'element', 'inet', 'tlania', 'f2b_v4', '{ 198.51.100.1 timeout 601s }')),
     'fractional bantime is rounded up to whole seconds');
 
-// unban
+// desbloqueo
 foreach (array(array('203.0.113.5', 'f2b_v4', '203.0.113.5'), array('2001:db8::7', 'f2b_v6', '2001:db8::7')) as $u) {
     $sb->reset();
     list($rc) = runPhp($script, actionArgs(isset($def['actionunban']) ? $def['actionunban'] : '', array('ip' => $u[0], 'name' => 'sshd')));

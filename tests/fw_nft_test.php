@@ -63,7 +63,7 @@ function rrmdir($d)
     rmdir($d);
 }
 
-// ---------------------------------------------------------------- stub setup
+// ---------------------------------------------------------------- configuración de stubs
 $tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-fw-test-'.getmypid();
 rrmdir($tmp);
 mkdir($tmp, 0700, TRUE);
@@ -158,7 +158,7 @@ function run(array $args)
     return array($rc, $out, $e);
 }
 
-// --------------------------------------------------------------- DB fixtures
+// --------------------------------------------------------------- datos de prueba de la BD
 function make_db($path, $old = FALSE)
 {
     global $ROOT;
@@ -221,7 +221,7 @@ function geo_expr($set, $verdict)
 }
 $ACTIVE_FX = array('nft -j list chain inet tlania tlania_input' => json_chain('tlania_input'));
 
-// -------------------------------------------------------------- GeoIP fixture
+// -------------------------------------------------------------- datos de prueba de GeoIP
 mkdir($GEO, 0700);
 file_put_contents("$GEO/GeoLite2-Country-Locations-en.csv",
     "geoname_id,locale_code,continent_code,continent_name,country_iso_code,country_name,is_in_european_union\n".
@@ -244,7 +244,7 @@ file_put_contents("$GEO/GeoLite2-Country-Blocks-IPv6.csv",
     "2001:db8::/32,6252001,6252001,,0,0,\n".
     "2a00:1450::/32,2921044,2921044,,0,0,\n");
 
-// =================================================================== validators
+// =================================================================== validadores
 echo "--- validators\n";
 check(fw_parse_addr('192.168.1.10') === array(4, '192.168.1.10'), 'IPv4 host');
 check(fw_parse_addr('192.168.1.10/24') === array(4, '192.168.1.0/24'), 'IPv4 prefix, host bits cleared');
@@ -287,7 +287,7 @@ check(count($l) == 1 && strpos($l[0]['file'], 'bad') === FALSE, 'invalid whiteli
 $c = calls();
 check(isset($c[0]['argv']) && $c[0]['argv'] === array('systemctl', 'is-active', '--quiet', 'firewalld.service'), 'firewalld state checked first');
 
-// Orden de la cadena base input (D2 enmendado, L4): los bloqueos cortan los flujos establecidos, así que la
+// Orden de la cadena base input: los bloqueos cortan los flujos establecidos, así que la
 // whitelist y los sets de fail2ban van antes del accept de conntrack.
 function input_chain($text)
 {
@@ -340,7 +340,7 @@ foreach ($all as $k => $text) {
     }
 }
 
-// ================================================================ --flush output
+// ================================================================ salida de --flush
 echo "--- --flush\n";
 fixtures(array('nft -j list chain inet tlania geoip' => json_chain('geoip', array(geo_expr('geoip_cn_v4', 'drop'), geo_expr('geoip_cn_v6', 'drop')))));
 list($rc, $out, $err) = run(array('--flush'));
@@ -467,7 +467,7 @@ $rows = array(
     array('INPUT', 'ANY', '', '', '', 'STATE', '', '', 'ACCEPT', 'New'),
     array('FORWARD', 'eth1', 'eth2', '', '', 'IP', '', '', 'REJECT', ''),
     array('OUTPUT', '', 'eth0', '', '198.51.100.1', 'ALL', '', '', 'DROP', ''),
-    // invalid ones
+    // inválidas
     array('INPUT', 'eth0"; flush ruleset; "', '', '', '', 'ALL', '', '', 'ACCEPT', ''),
     array('INPUT', 'ANY', '', '1.2.3.4; flush ruleset', '', 'ALL', '', '', 'ACCEPT', ''),
     array('INPUT', 'ANY', '', '', '', 'ALL', '', '', 'LOG', ''),
@@ -529,7 +529,7 @@ $pdo->exec("INSERT INTO filter (traffic, eth_in, eth_out, ip_source, ip_destiny,
     ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','GEOIP','DROP',100003,1,'C1',''),
     ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','GEOIP','DROP',100004,1,'','XX'),
     ('OUTPUT','ANY','','0.0.0.0/0','0.0.0.0/0','GEOIP','DROP',100005,1,'DE','')");
-// without data
+// sin datos
 fixtures(array());
 list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
@@ -574,7 +574,7 @@ check(strpos($err, 'invalid country code') !== FALSE && strpos($err, 'invalid co
     && strpos($err, 'only supported for INPUT') !== FALSE, 'invalid GeoIP rows reported');
 check(strpos($text, "jump geoip\nadd rule inet tlania input jump tlania_input\n") !== FALSE, 'input jumps geoip before tlania_input');
 
-// ============================================================== listing (JSON)
+// ============================================================== listado (JSON)
 echo "--- nft -j parsing\n";
 fixtures($ACTIVE_FX);
 list($rc, $out) = run(array('--isactive'));
@@ -619,7 +619,7 @@ check($rc === 0 && is_array($j) && $j == array('CN' => 1, 'US' => 2, 'ZZ' => 1, 
 fixtures(array());
 list($rc, $out) = run(array('--listfail2banblocked'));
 check($rc === 0 && $out === '[]', '--listfail2banblocked prints [] with no bans');
-// Tlania T3.8: --homecountry busca las direcciones globales de este equipo en la base GeoIP
+// --homecountry busca las direcciones globales de este equipo en la base GeoIP
 // local (sin consultas de red); las direcciones privadas, CGNAT o de loopback no cuentan
 $GLOBALS['TLANIA_PRIV_ADDRS'] = array('127.0.0.1', '10.0.0.5', '100.64.0.1', 'fe80::1', '8.8.8.8');
 list($rc, $out) = run(array('--homecountry'));
@@ -661,7 +661,7 @@ fixtures($ACTIVE_FX);
 list($rc) = run(array('--save_wl'));
 check($rc === 0 && count(loaded()) == 1, '--save_wl resynchronises the sets');
 
-// ======================================================== country options
+// ======================================================== opciones de país
 echo "--- country options\n";
 $pdo->exec("DELETE FROM filter WHERE protocol = 'GEOIP'");
 fixtures($ACTIVE_FX + array('nft -j list chain inet tlania geoip' => json_chain('geoip', array(geo_expr('geoip_ru_v4', 'drop')))));
@@ -683,7 +683,7 @@ list($rc) = run(array('--none_country=CN'));
 $r = $pdo->query("SELECT countries FROM filter WHERE protocol = 'GEOIP'")->fetchAll(PDO::FETCH_COLUMN);
 check($rc === 0 && $r === array('US'), '--none_country removes the row');
 
-// ============================================================ injection attempts
+// ============================================================ intentos de inyección
 echo "--- argv validation (no command may run)\n";
 $evil = array("CN' OR '1'='1", 'CN; id', 'cn', 'CNN', '$(id)', "CN\n", '', "C'", 'C"');
 $evilIp = array('1.2.3.4; nft flush ruleset', '1.2.3.4 } ; flush ruleset ; {', '$(id)', '`id`', "1.2.3.4\nflush ruleset",
@@ -722,7 +722,7 @@ check($ok, 'malformed command lines rejected without running anything');
 list($rc, $out, $err) = run(array());
 check($rc === 1 && strpos($err, 'No action specified') !== FALSE, 'no action -> usage error');
 
-// ================================================================ old database
+// ================================================================ base de datos antigua
 echo "--- old database migration\n";
 $old = make_db("$tmp/iptables.db", TRUE);
 $cols = array();
@@ -764,7 +764,7 @@ if (function_exists('posix_geteuid') && posix_geteuid() != 0) {
     echo "SKIP: command-line --flush (running as root or no posix)\n";
 }
 
-// ============================================================ systemd unit
+// ============================================================ unidad de systemd
 echo "--- tlania-firewall.service\n";
 $unit = (string)@file_get_contents("$ROOT/setup/usr/lib/systemd/system/tlania-firewall.service");
 foreach (array('Type=oneshot', 'RemainAfterExit=yes', 'ExecStart=/usr/share/tlania/privileged/fwconfig --boot',
@@ -840,7 +840,7 @@ $php --isactive || echo 'inactive-ok'
     check(strpos($out, 'inactive-ok') !== FALSE, '--isactive reports disabled after --flush');
 }
 
-// ------------------------------------------------------------------- cleanup
+// ------------------------------------------------------------------- limpieza
 echo "\nscratch: $tmp\n";
 echo "\n$passes passed, $failures failed\n";
 if ($failures == 0) rrmdir($tmp);

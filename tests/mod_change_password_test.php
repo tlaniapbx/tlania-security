@@ -92,7 +92,7 @@ function q_has(array $queries, $sqlRe, $param = NULL)
     return FALSE;
 }
 
-// 1. everything works
+// 1. todo funciona
 list($r, $q) = run_change(NULL, 0);
 check('all steps succeed: result true', is_array($r) && $r['result'] === TRUE, json_encode($r));
 check('admin hash and asteriskuser set to the new password',
@@ -112,7 +112,7 @@ check('ALTER USER fails: result false', (is_array($r) ? $r['result'] : $r) === F
 check('admin keeps its previous hash', q_has($q, '/UPDATE ampusers SET password_sha1 = \? WHERE/', 'oldsha1'));
 check('configuration files not touched', TestSettings::$helperCalls == 0);
 
-// chan_sip lookup: the platform layer's dir.asterisk_modules first (T14.7, Debian: /usr/lib/asterisk/modules)
+// búsqueda de chan_sip: primero el dir.asterisk_modules de la capa de plataforma (Debian: /usr/lib/asterisk/modules)
 $plat = dirname($repo) . '/tlania-config_helpers/platform/TlaniaPlatform.class.php';
 if (!is_file($plat)) {
     check('platform layer sibling ../tlania-config_helpers present (clone it next to this repo)', FALSE, $plat);

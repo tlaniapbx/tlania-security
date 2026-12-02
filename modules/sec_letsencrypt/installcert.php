@@ -67,7 +67,7 @@ if (!le_certbot_installed()) {
     exit;
 }
 
-// Renew
+// Renovar
 if (isset($_POST['renew'])) {
     list($ret, $lines) = le_run(array(LE_HELPER, 'ssl_certbot', 'renewcertificate'));
     echo json_encode(array('result' => le_output_html($lines)));
@@ -93,7 +93,7 @@ if (is_null($domain) || is_null($email)) {
 }
 $staging = le_staging_requested($_POST);
 
-// certbot needs a ServerName in the SSL vhost
+// certbot necesita un ServerName en el vhost SSL
 le_run(array(LE_HELPER, 'ssl_certbot',
     le_has_server_name(le_ssl_vhost()) ? 'editservername' : 'insertservername', $domain));
 

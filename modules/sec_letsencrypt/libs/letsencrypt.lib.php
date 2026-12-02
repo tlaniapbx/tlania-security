@@ -112,8 +112,8 @@ function le_read_values($file = LE_VALUES_FILE)
 }
 
 /**
- * Apache SSL vhost (file.apache_ssl_vhost of the platform layer, T14.4), or NULL when the layer
- * is not available: the page still renders and the helper reports the error.
+ * vhost SSL de Apache (file.apache_ssl_vhost de la capa de plataforma), o NULL cuando la capa
+ * no está disponible: la página aún se muestra y el helper informa el error.
  */
 function le_ssl_vhost()
 {
@@ -126,7 +126,7 @@ function le_ssl_vhost()
     }
 }
 
-/** Does the SSL vhost have an active ServerName directive? (NULL: unknown vhost, no) */
+/** ¿El vhost SSL tiene una directiva ServerName activa? (NULL: vhost desconocido, no) */
 function le_has_server_name($sslfile)
 {
     $lines = (is_string($sslfile) && is_readable($sslfile)) ? file($sslfile) : FALSE;

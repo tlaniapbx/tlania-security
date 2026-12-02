@@ -1,7 +1,7 @@
 <link rel="stylesheet" href="modules/sec_geoip_map/themes/default/vendor/jsvectormap/jsvectormap.min.css">
 <script src="modules/sec_geoip_map/themes/default/vendor/jsvectormap/jsvectormap.min.js"></script>
 <script>
-// keep the world map data (outlines, names, projection) for the centres and the names
+// conserva los datos del mapa mundial (contornos, nombres, proyección) para los centros y los nombres
 (function(addMap) {
     jsVectorMap.addMap = function(name, data) {
         if (name == 'world') worldMap = data;
@@ -22,7 +22,7 @@ $(function() {
 
     resize();
 
-    // World map (jsVectorMap, MIT): one region per ISO 3166-1 alpha-2 code
+    // Mapa mundial (jsVectorMap, MIT): una región por cada código ISO 3166-1 alfa-2
     chart = new jsVectorMap({
         selector: "#chartdiv",
         map: "world",
@@ -43,7 +43,7 @@ $(function() {
             if (f2b.hasOwnProperty(code)) text += ": " + f2b[code];
             tooltip.text(text);
         },
-        // Click
+        // Clic
         onRegionClick: function(event, iso2) {
             if(blockState[iso2]==1) {
                 setCountryColor(iso2, none_color);
@@ -68,7 +68,7 @@ $(function() {
         }
     });
 
-    // Every country starts neither blocked nor allowed; the lists below refine it
+    // Cada país comienza sin bloquear ni permitir; las listas de abajo lo ajustan
     Object.keys(chart.regions).forEach(function(iso) { blockState[iso] = -1; });
 
     addHomeButton();
@@ -113,8 +113,8 @@ $(function() {
     $.when(
         $.ajax( "index.php?menu=sec_geoip_map&rawmode=yes&homecountry=1" ),
     ).done(function(data) {
-        // fwconfig --homecountry answers "CC,IP" from the local GeoIP data; "ZZ" means unknown.
-        // The home mark goes on the country: no third-party lookup from the browser (Tlania T3.8)
+        // fwconfig --homecountry responde "CC,IP" a partir de los datos locales de GeoIP; "ZZ" significa desconocido.
+        // La marca de origen se coloca en el país: el navegador no hace consultas a terceros.
         ret = String(data).split(",");
         home     = /^[A-Z]{2}$/.test(ret[0]) && ret[0] != 'ZZ' ? ret[0] : '';
 
@@ -122,8 +122,8 @@ $(function() {
             if (isNaN(lat) || isNaN(lon)) return;
             homeLatitude  = lat;
             homeLongitude = lon;
-            // a hair off the country centre: a marker on the same point as a fail2ban
-            // circle would be taken for a duplicate and dropped
+            // ligeramente desplazado del centro del país: un marcador en el mismo punto que un círculo de fail2ban
+            // se tomaría por un duplicado y se descartaría
             chart.addMarkers([{
                 name:   lang["My Tlania"],
                 coords: [lat + 0.001, lon],
@@ -140,9 +140,9 @@ $(function() {
         addHomeFromCountry();
     });
 
-    // check for attacks
+    // consulta de ataques
     const interval = setInterval(function() {
-        // method to be executed;
+        // método que se ejecuta;
         if (enableAnimations == 1) {
             $.get("index.php?menu=sec_geoip_map&rawmode=yes&getattacks=1",function(data) {
                 if(data.length>0) {

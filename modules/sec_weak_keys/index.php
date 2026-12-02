@@ -47,7 +47,7 @@ function _moduleContent(&$smarty, $module_name)
 
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
@@ -57,11 +57,11 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion resource
+    //recurso de conexión
     $dsn_asterisk = generarDSNSistema("asteriskuser","asterisk");
     $pDB = new paloDB($dsn_asterisk);
 
-    //actions
+    //acciones
     $action = getAction();
     $content = "";
 
@@ -327,6 +327,6 @@ function getAction()
     else if(getParameter("save"))
         return "save";
     else
-        return "report"; //cancel
+        return "report"; //cancelar
 }
 ?>

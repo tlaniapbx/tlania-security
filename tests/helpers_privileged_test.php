@@ -36,9 +36,9 @@
  * Ejecutar: php tests/helpers_privileged_test.php   (salida 1 ante cualquier fallo)
  * SEC_TEST_ROOT=/path/to/tree ejecuta las mismas comprobaciones contra otro árbol.
  *
- * Platform layer (T14.1): the "platform" cases run a copy of the helper in which the
- * installed path /usr/share/tlania/libs/TlaniaPlatform.class.php is replaced by the sibling
- * checkout ../tlania-config_helpers (or TLANIA_CONFIG_HELPERS); the runner injects
+ * Capa de plataforma: los casos "platform" ejecutan una copia del helper en la que la
+ * ruta instalada /usr/share/tlania/libs/TlaniaPlatform.class.php se reemplaza por el
+ * clon hermano ../tlania-config_helpers (o TLANIA_CONFIG_HELPERS); el ejecutor inyecta
  * $GLOBALS['TLANIA_PLATFORM'] / $GLOBALS['TLANIA_PLATFORM_FILE'].
  */
 error_reporting(E_ALL);
@@ -67,7 +67,7 @@ function rrmdir($d)
     rmdir($d);
 }
 
-// ---------------------------------------------------------------- scratch
+// ---------------------------------------------------------------- directorio temporal
 $tmp = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-helpers-test-'.getmypid();
 rrmdir($tmp);
 mkdir($tmp, 0700, TRUE);
@@ -153,7 +153,7 @@ function call_argvs()
     return array_map(function ($c) { return $c['argv']; }, calls());
 }
 
-// Platform layer of the sibling checkout ("platform" cases)
+// Capa de plataforma del clon hermano (casos "platform")
 $CFG = getenv('TLANIA_CONFIG_HELPERS') ?: dirname($ROOT).'/tlania-config_helpers';
 if (!is_file("$CFG/platform/TlaniaPlatform.class.php") || !is_file("$CFG/platform/platform.d/debian13.conf")
     || !is_file("$CFG/tests/fixtures/platform.d/test-el10.conf")) {
@@ -164,7 +164,7 @@ $LAYER_CLASS = "$CFG/platform/TlaniaPlatform.class.php";
 $LAYER_DEBIAN = "$CFG/platform/platform.d/debian13.conf";
 $LAYER_EL10 = "$CFG/tests/fixtures/platform.d/test-el10.conf";
 
-/** Copy of helper $name with the installed class path replaced by the sibling checkout. */
+/** Copia del helper $name con la ruta de clase instalada reemplazada por el clon hermano. */
 function sandbox_helper($name)
 {
     global $tmp, $PRIV, $LAYER_CLASS;
@@ -175,8 +175,8 @@ function sandbox_helper($name)
 }
 
 /** Ejecuta el helper $name con $argv; devuelve array(rc, stdout, stderr).
- *  $platform: NULL (the helper as installed) or array('map' => key => value and/or 'file' => path):
- *  runs the sandbox_helper() copy with that layer injected. */
+ *  $platform: NULL (el helper tal como se instala) o array('map' => clave => valor y/o 'file' => ruta):
+ *  ejecuta la copia de sandbox_helper() con esa capa inyectada. */
 function run_helper($name, $main, array $argv, array $paths, $stdin = '', $platform = NULL)
 {
     global $tmp, $PRIV;
@@ -376,7 +376,7 @@ foreach (array(array(array('writepem', 'relative/dir'), "$CERT_D$KEY_D", 'relati
 }
 
 
-// ---- ssl_certbot: vhost and default pair from the platform layer (T14.4, T14.5)
+// ---- ssl_certbot: vhost y par predeterminado de la capa de plataforma
 echo "--- ssl_certbot platform\n";
 $lr = "$tmp/sslrootlayer";
 foreach (array('apache2', 'tls', 'keys') as $d) mkdir("$lr/$d", 0755, TRUE);
@@ -502,7 +502,7 @@ list($rc) = $as(array('--bogus'));
 check($rc == 1, 'unknown option: exit 1');
 
 
-// ---- anonymoussip: chan_sip searched in dir.asterisk_modules first (T14.7)
+// ---- anonymoussip: chan_sip se busca primero en dir.asterisk_modules
 echo "--- anonymoussip platform\n";
 $AL = $AS; unset($AL['chan_sip']);
 mkdir("$ar/layermods", 0755);

@@ -42,7 +42,7 @@ function _moduleContent(&$smarty, $module_name)
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
     load_language_module($module_name);
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     $arrConf = array_merge($arrConf,$arrConfModule);
@@ -52,10 +52,10 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion
+    //conexión
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    //actions
+    //acciones
     $accion = getAction();
     $content = "";
 
@@ -360,7 +360,7 @@ function saveJail($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 
 function getAction()
 {
-    if(getParameter("show")) //Get parameter by POST (submit)
+    if(getParameter("show")) //Obtener parámetro por POST (envío del formulario)
         return "show";
     else if(getParameter("save"))
         return "save";
@@ -368,13 +368,13 @@ function getAction()
         return "edit";
     else if(getParameter("cancel"))
         return "cancel";
-    else if(getParameter("action")=="show") //Get parameter by GET (command pattern, links)
+    else if(getParameter("action")=="show") //Obtener parámetro por GET (patrón de comando, enlaces)
         return "show";
-    else if(getParameter("action")=="view") //Get parameter by GET (command pattern, links)
+    else if(getParameter("action")=="view") //Obtener parámetro por GET (patrón de comando, enlaces)
         return "view";
-    else if(getParameter("start")) //Get parameter by GET (command pattern, links)
+    else if(getParameter("start")) //Obtener parámetro por GET (patrón de comando, enlaces)
         return "start";
-    else if(getParameter("stop")) //Get parameter by GET (command pattern, links)
+    else if(getParameter("stop")) //Obtener parámetro por GET (patrón de comando, enlaces)
         return "stop";
     else
         return "report";

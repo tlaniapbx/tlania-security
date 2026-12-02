@@ -42,7 +42,7 @@ $ROOT = dirname(__DIR__);
 $case = json_decode($argv[1], TRUE);
 $module = $case['module'];
 
-// ------------------------------------------------------------ null objects
+// ------------------------------------------------------------ objetos nulos
 class SecStub implements ArrayAccess, Countable, IteratorAggregate
 {
     public static $calls = array();
@@ -74,7 +74,7 @@ class SecStub implements ArrayAccess, Countable, IteratorAggregate
 }
 class SecNull extends SecStub { }
 
-// ------------------------------------------------------------ framework stubs
+// ------------------------------------------------------------ stubs del framework
 $STUBDIR = rtrim(sys_get_temp_dir(), '/').'/tlania-sec-csrftest-'.getmypid();
 function stubFile($STUBDIR, $rel, array $classes)
 {

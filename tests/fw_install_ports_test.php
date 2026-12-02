@@ -21,13 +21,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * FX-62: TCP 587 (submission), 8088-8089 (Asterisk HTTP/WebSocket for WebRTC) and 5281 (XMPP
- * BOSH/WebSocket) are added by the update scripts 5_* and 7_*, not by 1_schema.sql. A fresh
- * install still gets them: tlania-dbprocess install (run by tlania-module-sync) executes the
- * install schema followed by every version_sql script (getSQLUpdateString from version 0.0.0-0),
- * and update runs the scripts whose target version is newer than the recorded one. Every path
- * must end with exactly one ACCEPT rule per port, before the INPUT catch-all REJECT.
- * Run: php tests/fw_install_ports_test.php   (exit 1 on any failure)
+ * TCP 587 (submission), 8088-8089 (HTTP/WebSocket de Asterisk para WebRTC) y 5281 (XMPP
+ * BOSH/WebSocket) los agregan los scripts de actualización 5_* y 7_*, no 1_schema.sql. Una
+ * instalación nueva igualmente los recibe: tlania-dbprocess install (ejecutado por tlania-module-sync) ejecuta el
+ * esquema de instalación seguido de cada script version_sql (getSQLUpdateString desde la versión 0.0.0-0),
+ * y update ejecuta los scripts cuya versión de destino es más nueva que la registrada. Todo camino
+ * debe terminar con exactamente una regla ACCEPT por puerto, antes del REJECT general de INPUT.
+ * Ejecutar: php tests/fw_install_ports_test.php   (salida 1 ante cualquier fallo)
  */
 $fails = 0;
 function check($name, $ok, $detail = '')
@@ -49,8 +49,8 @@ function db_from($sql)
     $db->exec($sql);
     return $db;
 }
-// the scripts tlania-dbprocess runs from a version (V-R form): those whose target version
-// (third field of N_before_current.sql) is newer
+// los scripts que tlania-dbprocess ejecuta desde una versión (forma V-R): aquellos cuya versión de destino
+// (tercer campo de N_before_current.sql) es más nueva
 function updates_after(array $files, $from)
 {
     $r = array();
@@ -92,13 +92,13 @@ function assert_ports(PDO $db, $label)
     check("$label: rule order stays unique", count($orders) == count(array_unique($orders)), json_encode($orders));
 }
 
-// fresh install: what tlania-dbprocess install executes (schema, then every update script)
+// instalación nueva: lo que ejecuta tlania-dbprocess install (esquema, luego cada script de actualización)
 check('update scripts present', count($updates) >= 7);
 $db = db_from($schema);
 apply($db, updates_after($updates, '0.0.0-0'));
 assert_ports($db, 'fresh install');
 
-// the same installation upgraded later: no script that adds these ports runs again
+// la misma instalación actualizada después: ningún script que agregue estos puertos se ejecuta de nuevo
 foreach (array('5.0.0-16', '5.0.0-23') as $from) {
     $run = updates_after($updates, $from);
     $before = $db->query('SELECT COUNT(*) FROM filter')->fetchColumn();
@@ -107,7 +107,7 @@ foreach (array('5.0.0-16', '5.0.0-23') as $from) {
     check("update from $from adds no filter row", $db->query('SELECT COUNT(*) FROM filter')->fetchColumn() == $before);
 }
 
-// an installation that predates 5_* (4.0.0-4) updated to the current version
+// una instalación anterior a 5_* (4.0.0-4) actualizada a la versión actual
 $db = db_from($schema);
 apply($db, updates_after($updates, '0.0.0-0'));
 $db->exec("DELETE FROM filter WHERE dport IN (SELECT CAST(id AS TEXT) FROM port WHERE protocol = 'TCP' AND details IN ('587','8088:8089','5281'))");

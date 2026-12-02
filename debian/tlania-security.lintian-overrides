@@ -1,14 +1,14 @@
-# Tlania is a web application whose document root is /var/www/html by design (D28, S-WEB):
-# every module lives in /var/www/html/modules, where the framework loads it from.
+# Tlania es una aplicación web cuya raíz de documentos es /var/www/html por diseño:
+# cada módulo reside en /var/www/html/modules, desde donde el framework lo carga.
 dir-or-file-in-var-www [var/www/*]
-# tlania-portknock-validate and tlania-portknock-cleanup are internal programs of the port
-# knocking chain (run by udp-portknock and by cron.d/tlania-portknock), never by a user;
-# their arguments are documented in their headers and in README.md.
+# tlania-portknock-validate y tlania-portknock-cleanup son programas internos de la cadena de
+# port knocking (los ejecutan udp-portknock y cron.d/tlania-portknock), nunca un usuario;
+# sus argumentos están documentados en sus encabezados y en README.md.
 no-manual-page [usr/bin/tlania-portknock-validate]
 no-manual-page [usr/bin/tlania-portknock-cleanup]
-# The T15.4e block keeps the RPM cron jobs as conffiles the administrator may edit
-# (cron.d/tlania-portknock hourly clean-up, cron.daily renewssl and purgeattacks); moving
-# them to timers is a behaviour change outside the packaging phase.
+# Este bloque conserva las tareas cron de RPM como conffiles que el administrador puede editar
+# (limpieza cada hora de cron.d/tlania-portknock, renewssl y purgeattacks de cron.daily); migrarlas
+# a temporizadores sería un cambio de comportamiento ajeno al empaquetado.
 missing-systemd-timer-for-cron-script [etc/cron.d/tlania-portknock]
 missing-systemd-timer-for-cron-script [etc/cron.daily/renewssl]
 missing-systemd-timer-for-cron-script [etc/cron.daily/purgeattacks]

@@ -1,7 +1,7 @@
 #!/bin/sh
-# prerm of tlania-security (R4, D40). remove: the port knocking listeners stop and the
-# Tlania rule set (table inet tlania, bans included) is deleted; an upgrade keeps the table
-# and the listeners (no gap). The units are disabled by the debhelper part of postrm.
+# prerm de tlania-security. remove: los listeners de port knocking se detienen y el
+# conjunto de reglas de Tlania (tabla inet tlania, incluidos los bloqueos) se elimina; una actualización conserva la tabla
+# y los listeners (sin interrupción). La parte de debhelper de postrm deshabilita las unidades.
 set -e
 
 case "$1" in

@@ -64,7 +64,7 @@ class TlaniaF2BService {
         }
     }
 
-    /*HERE YOUR FUNCTIONS*/
+    /*AQUÍ VAN SUS FUNCIONES*/
 
     function creaTablaSiNoExiste() {
         $query = "SELECT name FROM sqlite_master WHERE type='table' AND name='jails'";

@@ -214,11 +214,11 @@ check(strpos($leSrc, 'many domains comma separated') === FALSE && strpos($leSrc,
     'letsencrypt help: one domain, like the validator');
 
 
-// ===================================================================== built .deb (T15.4e)
-// The module list of the package: every modules/sec_* directory of the tree is shipped under
-// /var/www/html/modules, nothing else is, and the installer directory carries what the
-// tlania-framework pass needs (menu.xml, module.conf, setup/db, setup/installer.php).
-// Reads $TLANIA_DEB_DIR (exported by .github/ci/deb13.sh); fails, never skips, when unset.
+// ===================================================================== .deb construido
+// La lista de módulos del paquete: todo directorio modules/sec_* del árbol se entrega bajo
+// /var/www/html/modules, nada más se entrega, y el directorio del instalador lleva lo que la
+// fase de tlania-framework necesita (menu.xml, module.conf, setup/db, setup/installer.php).
+// Lee $TLANIA_DEB_DIR (exportado por .github/ci/deb13.sh); falla, nunca omite, cuando no está definido.
 echo "--- built package\n";
 $debDir = getenv('TLANIA_DEB_DIR');
 $ver = trim((string)shell_exec('dpkg-parsechangelog -l '.escapeshellarg("$ROOT/debian/changelog").' -S Version 2>/dev/null'));

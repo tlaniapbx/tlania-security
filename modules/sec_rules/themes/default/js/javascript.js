@@ -54,7 +54,7 @@ $(document).ready(function(){
         return true;
     });
 
-    // new event handler for cancel as form is inside a modal now
+    // nuevo manejador de eventos para cancelar, pues el formulario ahora está dentro de un modal
     $(document).on('click',"[name*='cancel']", function(e) {
         e.preventDefault();
         $('#editRule').modal('hide');

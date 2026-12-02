@@ -51,7 +51,7 @@ function _moduleContent(&$smarty, $module_name)
     if (file_exists("$base_dir/$lang_file")) include_once "$lang_file";
     else include_once "modules/$module_name/lang/en.lang";
 
-    //global variables
+    //variables globales
     global $arrConf;
     global $arrConfModule;
     global $arrLang;
@@ -63,10 +63,10 @@ function _moduleContent(&$smarty, $module_name)
     $templates_dir=(isset($arrConf['templates_dir']))?$arrConf['templates_dir']:'themes';
     $local_templates_dir="$base_dir/modules/$module_name/".$templates_dir.'/'.$arrConf['theme'];
 
-    //conexion resource
+    //recurso de conexión
     $pDB = new paloDB($arrConf['dsn_conn_database']);
 
-    //actions
+    //acciones
     $action = getAction();
     $content = "";
 
@@ -268,7 +268,7 @@ function createFieldForm(){
 
 function getAction()
 {
-    if(getParameter("save")) //Get parameter by POST (submit)
+    if(getParameter("save")) //Obtener parámetro por POST (envío del formulario)
         return "save";
     else if(getParameter("new"))
         return "new";
@@ -278,11 +278,11 @@ function getAction()
         return "delete";
     else if(getParameter("new_open")) 
         return "view_form";
-    else if(getParameter("action")=="view")      //Get parameter by GET (command pattern, links)
+    else if(getParameter("action")=="view")      //Obtener parámetro por GET (patrón de comando, enlaces)
         return "view_form";
     else if(getParameter("action")=="view_edit")
         return "view_form";
     else
-        return "report"; //cancel
+        return "report"; //cancelar
 }
 ?>

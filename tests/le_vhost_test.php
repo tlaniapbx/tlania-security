@@ -21,12 +21,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * sec_letsencrypt (T14.4): the module reads the SSL vhost of Apache from the platform layer
- * (file.apache_ssl_vhost) instead of /etc/httpd/conf.d/ssl.conf, through le_ssl_vhost().
- * The web stub /var/www/html/libs/TlaniaPlatform.class.php is replaced here by the class of
- * the sibling checkout ../tlania-config_helpers (or TLANIA_CONFIG_HELPERS), loaded first.
+ * sec_letsencrypt: el módulo lee el vhost SSL de Apache desde la capa de plataforma
+ * (file.apache_ssl_vhost) en lugar de /etc/httpd/conf.d/ssl.conf, mediante le_ssl_vhost().
+ * El stub web /var/www/html/libs/TlaniaPlatform.class.php se reemplaza aquí por la clase del
+ * clon hermano ../tlania-config_helpers (o TLANIA_CONFIG_HELPERS), cargada primero.
  *
- * Run: php tests/le_vhost_test.php   (exit 1 on any failure)
+ * Ejecutar: php tests/le_vhost_test.php   (salida 1 ante cualquier fallo)
  */
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
@@ -61,7 +61,7 @@ if (function_exists('le_ssl_vhost')) {
     unset($GLOBALS['TLANIA_PLATFORM'], $GLOBALS['TLANIA_PLATFORM_FILE']);
 }
 
-// le_has_server_name(): previous behaviour kept, and NULL (no vhost known) is "no ServerName"
+// le_has_server_name(): se conserva el comportamiento anterior, y NULL (ningún vhost conocido) es "sin ServerName"
 $tmp = sys_get_temp_dir().'/tlania-le-vhost-test-'.getmypid();
 @mkdir($tmp, 0700);
 file_put_contents("$tmp/with.conf", "<VirtualHost *:443>\n\tServerName pbx.example.com\n</VirtualHost>\n");

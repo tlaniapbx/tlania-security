@@ -16,7 +16,7 @@
  * módulo Let's Encrypt y el cron de renovación diaria.
  *
  *  insertservername DOMAIN              establece ServerName en el vhost SSL de Apache
- *                                       (file.apache_ssl_vhost of the platform layer)
+ *                                       (file.apache_ssl_vhost de la capa de plataforma)
  *  editservername DOMAIN                (igual; se conserva por compatibilidad)
  *  newcertificate EMAIL DOMAIN [staging]  ejecuta certbot (instalador apache,
  *                                       autenticador webroot) para DOMAIN
@@ -31,18 +31,18 @@
  * Cada argumento se valida con una lista de permitidos anclada; los programas se ejecutan con
  * un array argv (sin shell). asterisk.pem se construye solo a partir de rutas fijas: los archivos
  * "live" de certbot del dominio validado, o el par autofirmado por defecto
- * (file.tls_cert and file.tls_key of the platform layer). Root nunca escribe en
+ * (file.tls_cert y file.tls_key de la capa de plataforma). Root nunca escribe en
  * /etc/asterisk/keys, propiedad de asterisk: entrega el PEM a "writepem" ejecutándose como el usuario
  * asterisk (runuser), de modo que un enlace simbólico puesto en lugar del directorio o del archivo
  * no da nada más allá de los permisos propios de asterisk. El archivo se escribe
  * mediante un archivo temporal y un rename (un enlace simbólico plantado se reemplaza,
- * never followed).
+ * nunca se sigue).
  */
 
 // Rutas de programas y archivos externos. Solo puede sobrescribirlas el código que
 // incluye este archivo (la suite de pruebas); nunca desde la línea de comandos.
-// Platform-dependent defaults come from the platform layer (T14.1), loaded only from the
-// root-owned /usr/share/tlania/libs/; a missing key is an error (exit 1), never a fallback.
+// Los valores predeterminados que dependen de la plataforma provienen de la capa de plataforma, que se carga solo desde el
+// /usr/share/tlania/libs/ propiedad de root; una clave ausente es un error (salida 1), nunca un valor de respaldo.
 function sc_path($key)
 {
     static $defaults = array(

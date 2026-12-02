@@ -132,7 +132,7 @@ class paloSantoPortKnockInterfaces
     }
 
     /* Reinicia tlania-portknock.service para que los listeners sigan a portknock_eth.
-     * /usr/sbin/tlania-service (tlania-framework, allowed by sudoers) runs
+     * /usr/sbin/tlania-service (tlania-framework, permitido por sudoers) ejecuta
      * systemctl restart tlania-portknock.service; array argv, sin shell. */
     static function restartService()
     {

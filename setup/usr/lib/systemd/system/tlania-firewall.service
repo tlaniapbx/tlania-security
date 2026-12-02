@@ -17,13 +17,13 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Tlania firewall: loads table inet tlania (nftables) from
-# /var/www/db/iptables.db at boot. With the firewall disabled in the web
-# interface only the fail2ban drop path is installed. Stopping the unit
-# leaves the rules in place; use the web interface (fwconfig --flush) to
-# disable the firewall. While firewalld is active only the fail2ban drop
-# path is installed (the Tlania rules are not loaded) and a warning is
-# logged.
+# Firewall de Tlania: carga la tabla inet tlania (nftables) desde
+# /var/www/db/iptables.db en el arranque. Con el firewall deshabilitado en la interfaz
+# web solo se instala la ruta de descarte de fail2ban. Detener la unidad
+# deja las reglas en su lugar; use la interfaz web (fwconfig --flush) para
+# deshabilitar el firewall. Mientras firewalld está activo solo se instala la ruta
+# de descarte de fail2ban (las reglas de Tlania no se cargan) y se
+# registra una advertencia.
 [Unit]
 Description=Tlania firewall (nftables table inet tlania)
 DefaultDependencies=no
