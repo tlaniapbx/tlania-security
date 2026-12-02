@@ -1,4 +1,4 @@
-# Copyright - tlania-security
+# Copyright and authorship: tlania-security
 
 Este documento no constituye asesoría legal ni una certificación de cumplimiento legal. Los datos
 provienen de las cabeceras de los archivos, de `NOTICE`, de `THIRD_PARTY.md` y del historial de git;
