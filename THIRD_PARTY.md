@@ -1,29 +1,29 @@
-# Third-party components
+# Componentes de terceros
 
-Code written by others and bundled (vendored) in this repository. Each component keeps its own
-license; the license file or header named here is the authority. Versions and licenses are read
-from the files themselves; "not stated" means the bundled file does not say it.
+Código escrito por otros e incluido (vendorizado) en este repositorio. Cada componente conserva su
+propia licencia; la autoridad es el archivo de licencia o la cabecera que se nombra aquí. Las
+versiones y las licencias se leen de los propios archivos; «not stated» significa que el archivo
+incluido no la declara.
 
-| Component | Version | License | Path |
+| Componente | Versión | Licencia | Path |
 |---|---|---|---|
-| jsVectorMap (Mustafa Omar), with its `world` map | 1.7.0 | MIT (`modules/sec_geoip_map/themes/default/vendor/jsvectormap/LICENSE`) | `modules/sec_geoip_map/themes/default/vendor/jsvectormap/` |
-| DataTables | 1.10.21 (Issabel patch) | MIT (JS header); the CSS files carry no license text, MIT per the upstream project | `modules/sec_rules/themes/default/js/dataTables.1.min.js`, `modules/sec_rules/themes/default/css/datatables.min.css`, `modules/sec_rules/themes/default/css/dataTables.bootstrap.min.css` |
-| DataTables Buttons | 1.6.2 (Issabel patch) | MIT (upstream; the bundled header only points to datatables.net/license) | `modules/sec_rules/themes/default/js/dataTables.buttons.min.js`, `modules/sec_rules/themes/default/css/buttons.dataTables.min.css` |
-| DataTables RowReorder | 1.2.7 | MIT (JS header; the CSS carries no license text) | `modules/sec_rules/themes/default/js/dataTables.rowReorder.min.js`, `modules/sec_rules/themes/default/css/dataTables.rowReorder.min.css` |
-| DataTables Select (CSS, SpryMedia) | not stated | MIT (upstream `License.txt`; `select.dataTables.LICENSE.txt` next to it) | `modules/sec_rules/themes/default/css/select.dataTables.min.css` |
-| Chosen (Harvest) | 1.1.0 (Issabel patch) | MIT (JS header; `chosen.css` and `chosen-sprite.png` carry no notice) | `modules/sec_rules/themes/default/js/chosen.jquery.js`, `modules/sec_rules/themes/default/css/chosen.css` |
-| toastr | 2.1.3 (Issabel patch) | MIT (`package.json` of tag 2.1.3; upstream `LICENSE` in `js/toastr.LICENSE.txt`) | `modules/sec_rules/themes/default/js/toastr.min.js`, `modules/sec_rules/themes/default/css/toastr.css` |
+| jsVectorMap (Mustafa Omar), con su mapa `world` | 1.7.0 | MIT (`modules/sec_geoip_map/themes/default/vendor/jsvectormap/LICENSE`) | `modules/sec_geoip_map/themes/default/vendor/jsvectormap/` |
+| DataTables | 1.10.21 (parche de Issabel) | MIT (cabecera del JS); los archivos CSS no llevan texto de licencia, MIT según el proyecto original | `modules/sec_rules/themes/default/js/dataTables.1.min.js`, `modules/sec_rules/themes/default/css/datatables.min.css`, `modules/sec_rules/themes/default/css/dataTables.bootstrap.min.css` |
+| DataTables Buttons | 1.6.2 (parche de Issabel) | MIT (original; la cabecera incluida solo remite a datatables.net/license) | `modules/sec_rules/themes/default/js/dataTables.buttons.min.js`, `modules/sec_rules/themes/default/css/buttons.dataTables.min.css` |
+| DataTables RowReorder | 1.2.7 | MIT (cabecera del JS; el CSS no lleva texto de licencia) | `modules/sec_rules/themes/default/js/dataTables.rowReorder.min.js`, `modules/sec_rules/themes/default/css/dataTables.rowReorder.min.css` |
+| DataTables Select (CSS, SpryMedia) | not stated | MIT (`License.txt` original; `select.dataTables.LICENSE.txt` junto al archivo) | `modules/sec_rules/themes/default/css/select.dataTables.min.css` |
+| Chosen (Harvest) | 1.1.0 (parche de Issabel) | MIT (cabecera del JS; `chosen.css` y `chosen-sprite.png` no llevan aviso) | `modules/sec_rules/themes/default/js/chosen.jquery.js`, `modules/sec_rules/themes/default/css/chosen.css` |
+| toastr | 2.1.3 (parche de Issabel) | MIT (`package.json` de la etiqueta 2.1.3; `LICENSE` original en `js/toastr.LICENSE.txt`) | `modules/sec_rules/themes/default/js/toastr.min.js`, `modules/sec_rules/themes/default/css/toastr.css` |
 
-## Notes for review
+## Notas
 
-- **amCharts 4** (4.10.17, free "linkware" license with a no-sale clause, not OSI) was removed in T6.11. The GeoIP map now uses jsVectorMap 1.7.0 (MIT, from the npm package `jsvectormap`); its `world` map ships inside the same MIT package. Country names come from the browser (`Intl.DisplayNames`), so no translated geodata is vendored.
-- **Upstream licenses confirmed (T6.11):** toastr 2.1.3 is MIT (its `package.json`; the upstream `LICENSE` text ships next to the script) and DataTables Select is MIT (upstream `License.txt`, shipped next to the CSS).
+- **amCharts 4** (4.10.17, licencia gratuita «linkware» con cláusula de no venta, no OSI) se eliminó antes de la primera versión pública. El mapa de GeoIP usa ahora jsVectorMap 1.7.0 (MIT, del paquete npm `jsvectormap`); su mapa `world` viene dentro del mismo paquete MIT. Los nombres de los países los da el navegador (`Intl.DisplayNames`), por lo que no se incluyen datos geográficos traducidos.
+- **Licencias originales confirmadas:** toastr 2.1.3 es MIT (su `package.json`; el texto del `LICENSE` original se incluye junto al script) y DataTables Select es MIT (`License.txt` original, incluido junto al CSS).
+- **Mapa del mundo de jsVectorMap:** el paquete no indica la licencia de la geometría del mapa dentro de `maps/world.js`; origen NOASSERTION (asignado a `LicenseRef-Tlania-Unresolved` en `REUSE.toml`).
+- **Imágenes:** los iconos de la interfaz y las capturas de la ayuda son material heredado de Issabel/Elastix sin aviso por archivo; su licencia es NOASSERTION (`media-inventory.csv` en tlania-distro) y `REUSE.toml` las asigna a `LicenseRef-Tlania-Unresolved`.
 
-- **jsVectorMap world map:** the license of the map geometry inside `maps/world.js` is not stated by the package; origin NOASSERTION (mapped to `LicenseRef-Tlania-Unresolved` in `REUSE.toml`).
-- **Images:** the UI icons and help screenshots are inherited Issabel/Elastix material with no per-file notice; their license is NOASSERTION (`media-inventory.csv` in tlania-distro) and `REUSE.toml` maps them to `LicenseRef-Tlania-Unresolved`.
+## Verificación cruzada
 
-## Cross-check
-
-Every `LICENSE*` file of the repository, except the root `LICENSE`, maps to an entry above:
-`vendor/jsvectormap/LICENSE` is jsVectorMap, `js/toastr.LICENSE.txt` is toastr and
-`css/select.dataTables.LICENSE.txt` is DataTables Select.
+Cada archivo `LICENSE*` del repositorio, salvo el `LICENSE` de la raíz, corresponde a una entrada de
+arriba: `vendor/jsvectormap/LICENSE` es jsVectorMap, `js/toastr.LICENSE.txt` es toastr y
+`css/select.dataTables.LICENSE.txt` es DataTables Select.
