@@ -44,9 +44,9 @@ if [ "$1" = configure ]; then
     /usr/share/tlania/privileged/ssl_certbot writeasteriskcert >/dev/null 2>&1 || true
 
     if [ -n "$2" ]; then
-        # upgrade only: an active firewall reloads with the new rule generator (the table
-        # is replaced atomically, no gap); a kept el8 jail file moves to nftables-tlania
-        # before fail2ban restarts
+        # solo en actualización: un firewall activo se recarga con el nuevo generador de reglas
+        # (la tabla se reemplaza de forma atómica, sin interrupción); un archivo jail el8
+        # conservado pasa a nftables-tlania antes de reiniciar fail2ban
         if /usr/share/tlania/privileged/fwconfig --isactive >/dev/null 2>&1; then
             /usr/share/tlania/privileged/fwconfig --load >/dev/null 2>&1 || true
         fi

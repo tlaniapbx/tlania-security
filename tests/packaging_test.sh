@@ -168,7 +168,7 @@ ev "postinst: anonymoussip --conddisable and ssl_certbot writeasteriskcert" \
 ev "postinst: order jail.d hardening -> anonymoussip -> ssl_certbot" \
     'awk "/BEGIN jail.d audit/{a=NR} /anonymoussip --conddisable/{b=NR} /ssl_certbot writeasteriskcert/{c=NR} END{exit !(a && a<b && b<c)}" "$PI"'
 ev "postinst: on upgrade only, fwconfig --load when active, fb_client migrate, fail2ban try-restart" \
-    'sed -n "/upgrade only/,/^ *else\$/p" "$PI" | grep -q "fwconfig --isactive" && sed -n "/upgrade only/,/^ *else\$/p" "$PI" | grep -q "fwconfig --load" && sed -n "/upgrade only/,/^ *else\$/p" "$PI" | grep -q "fb_client migrate"'
+    'sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fwconfig --isactive" && sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fwconfig --load" && sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fb_client migrate"'
 ev "prerm: remove stops tlania-portknock.service and deletes table inet tlania" \
     'sed -n "/^ *remove)/,/;;/p" "$PR" | grep -q "nft delete table inet tlania" && sed -n "/^ *remove)/,/;;/p" "$PR" | grep -q "stop tlania-portknock.service"'
 ev "prerm: upgrade never deletes the table" '[ "$(grep -c "nft delete table" "$PR")" = 1 ]'
