@@ -231,6 +231,7 @@ path = [
   ".github/ci/noinstall",
   ".github/ci/skip",
   ".github/workflows/deb13.yml",
+  ".gitignore",
   ".gitleaks.toml",
   "CONTRIBUTING.md",
   "README.md",
