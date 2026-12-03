@@ -108,7 +108,7 @@ foreach (array('actionstart', 'actioncheck') as $k) {
     $calls = nftCalls($sb);
     $first = key($calls);
     ok($rc === 0 && count($calls) == 1 && current($calls) === array('-f', '-'), "$k runs nft -f - once");
-    ok(!is_null($first) && $sb->stdinOf($first) === $D2_SETS, "$k ruleset equals the D2 table/set definitions");
+    ok(!is_null($first) && $sb->stdinOf($first) === $D2_SETS, "$k ruleset equals the expected table/set definitions");
 }
 $sb->reset();
 runPhp($script, array('start'));

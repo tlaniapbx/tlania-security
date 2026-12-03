@@ -174,10 +174,10 @@ ev "prerm: remove stops tlania-portknock.service and deletes table inet tlania" 
 ev "prerm: upgrade never deletes the table" '[ "$(grep -c "nft delete table" "$PR")" = 1 ]'
 ev "upgrade never stops the units (firewall stays active, listeners keep running)" \
     '[ ! -f "$T/ctl/preinst" ] || ! grep -Eq "stop .*tlania-(firewall|portknock)" "$T/ctl/preinst"'
-ev "postrm: purge files the purge request and activates the trigger (D25)" \
+ev "postrm: purge files the purge request and activates the trigger" \
     'grep -q "$P.purge" "$PU" && grep -q "dpkg-trigger --no-await /usr/share/tlania/module_installer" "$PU"'
 ev "postrm: purge deletes attacks.db (created by installer.php, not in db.info)" 'sed -n "/^ *purge)/,/;;/p" "$PU" | grep -q "/var/www/db/attacks.db"'
-ev "postrm: remove and upgrade delete nothing (D40)" '! sed -n "/^ *remove|upgrade/,/;;/p" "$PU" | grep -q "rm "'
+ev "postrm: remove and upgrade delete nothing" '! sed -n "/^ *remove|upgrade/,/;;/p" "$PU" | grep -q "rm "'
 
 # endurecimiento de jail.d del postinst construido, ejecutado sobre un directorio plantado: como usuario normal todo
 # archivo aquí cuenta como "no propiedad de root"
