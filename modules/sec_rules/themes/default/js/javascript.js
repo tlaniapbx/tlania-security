@@ -852,7 +852,7 @@ function styleForm() {
      $('#geoipcountries___chosen').find('.chosen-choices > li > input').css('width','300px');
 
      mainContentWidth = $('.main-content').css('width');
-     $('#editRule').modal('show').css('top',$(window).scrollTop());
+     $('#editRule').modal('show');
 }
 
 $(document).on('submit','form', function(e) {
