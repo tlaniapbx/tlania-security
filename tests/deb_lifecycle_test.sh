@@ -135,7 +135,7 @@ check "remove succeeds (rc=$rc)" '[ $rc = 0 ]'
 check "remove: table inet tlania gone" '! nft list table inet tlania'
 check "remove: units disabled" '! systemctl is-enabled -q tlania-firewall.service && ! systemctl is-enabled -q tlania-portknock.service'
 check "remove: security menus gone" '[ "$(sqlite3 $DB/menu.db "select count(*) from menu where id=\"security\"")" = 0 ]'
-check "remove: databases kept (D40)" '[ -s $DB/iptables.db ] && [ -s $DB/countries.db ] && [ -s $DB/attacks.db ]'
+check "remove: databases kept" '[ -s $DB/iptables.db ] && [ -s $DB/countries.db ] && [ -s $DB/attacks.db ]'
 check "remove: jail file kept until purge" '[ -f $JAIL ]'
 
 # --- purge ---
