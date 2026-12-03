@@ -204,7 +204,7 @@ $last = $db2->getFirstRowQuery("SELECT traffic, rule_order FROM filter ORDER BY 
 check($last['traffic'] === 'OUTPUT' && (int)$last['rule_order'] === 5, 'a chain without a catch-all still appends at the end', json_encode($last));
 
 // Un REJECT limitado a una interfaz no es el catch-all de la cadena: las reglas agregadas
-// después de él deben quedar después (hallazgo de la revisión)
+// después de él deben quedar después.
 $db3 = rules_db(); $p3 = new paloSantoRules($db3); $p3->updateStructure();
 $db3->exec("INSERT INTO filter(traffic,eth_in,eth_out,ip_source,ip_destiny,protocol,target,rule_order,activated,state) VALUES
     ('INPUT','eth1','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',1,1,''), ('INPUT','ANY','','0.0.0.0/0','0.0.0.0/0','ALL','REJECT',2,1,'')");
