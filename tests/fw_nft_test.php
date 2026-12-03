@@ -277,7 +277,9 @@ list($rc, $out, $err) = run(array('--load'));
 $l = loaded();
 check($rc === 0, '--load exits 0');
 check(count($l) == 1, '--load runs nft -f exactly once');
-$golden = file_get_contents(__DIR__.'/fw_golden_default.nft');
+// el archivo dorado lleva al inicio el encabezado de licencia (comentarios y una línea en blanco);
+// el conjunto de reglas que carga nft no lo incluye, por lo que se compara sin ese encabezado
+$golden = preg_replace('/\A(?:#[^\n]*\n)+\n/', '', file_get_contents(__DIR__.'/fw_golden_default.nft'));
 check(count($l) == 1 && $l[0]['file'] === $golden, 'default install ruleset matches tests/fw_golden_default.nft');
 if (count($l) == 1 && $l[0]['file'] !== $golden) file_put_contents("$tmp/actual_default.nft", $l[0]['file']);
 check(count($l) == 1 && $l[0]['file_mode'] === '600' && $l[0]['dir_mode'] === '700', 'ruleset file 0600 in a 0700 directory');
