@@ -28,9 +28,9 @@
 # tlania/base:deb13 (listada en .github/ci/skip: el contenedor de CI no tiene systemd como PID 1).
 # tlania-framework y tlania-config-helpers provienen de $TLANIA_DEB_DIR/siblings cuando no están
 # instalados; tlaniapbx, tlania-pbx, tlania-system y tlania-reports, cuando no están instalados
-# ni en $TLANIA_DEB_DIR, se reemplazan por paquetes de sustitución vacíos construidos aquí (la fase de módulos,
+# ni en $TLANIA_DEB_DIR, se reemplazan por paquetes de sustitución vacíos construidos aquí (el procesamiento de módulos,
 # el firewall y fail2ban no los necesitan). Verifica:
-# - instalación: la fase del framework aplica el módulo (menús, iptables.db, attacks.db por el
+# - instalación: el procesamiento de módulos del framework aplica el módulo (menús, iptables.db, attacks.db por el
 #   instalador como asterisk); unidades habilitadas y no iniciadas; el archivo de jails colocado por ucf, root
 #   0644; fail2ban acepta la configuración (fail2ban-client -t); fail2ban.service queda habilitado
 #   por su propio paquete; iniciar tlania-firewall.service carga la tabla inet tlania;
