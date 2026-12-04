@@ -21,10 +21,14 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * QA-002: Auditoría (sec_accessaudit) muestra en español el tipo y el mensaje de cada evento.
+ * QA-002 y SEG-014: Auditoría (sec_accessaudit) muestra en español el tipo y el mensaje de cada evento.
  * El registro audit.log no cambia (fail2ban y otras herramientas leen el texto en inglés): la
  * traducción se hace al mostrar, con las cadenas de lang/es.lang. Con el catálogo en inglés la
  * salida queda idéntica a la línea registrada, y las líneas desconocidas se muestran tal cual.
+ *
+ * SEG-014: la columna «Fecha» muestra el mes con la abreviatura del idioma activo («dic 04»),
+ * derivada de los nombres de mes del catálogo general (la misma regla que el campo de fecha del
+ * framework); el registro y la salida en inglés («Dec 04») no cambian.
  *
  * Uso: php tests/sec_accessaudit_spanish_test.php   (estado de salida 1 ante cualquier FAIL)
  */
@@ -38,6 +42,17 @@ function lang_catalog($l)
     $arrLangModule = array();
     include "$ROOT/modules/sec_accessaudit/lang/$l.lang";
     return $arrLangModule;
+}
+
+// Nombres de mes del catálogo general del framework (lang/<idioma>.lang), que se mezcla con el
+// del módulo en la interfaz
+function month_catalog($l)
+{
+    if ($l !== 'es') return array();
+    return array('January' => 'Enero', 'February' => 'Febrero', 'March' => 'Marzo', 'April' => 'Abril',
+        'May' => 'May', 'May (month name)' => 'Mayo', 'June' => 'Junio', 'July' => 'Julio',
+        'August' => 'Agosto', 'September' => 'Septiembre', 'October' => 'Octubre',
+        'November' => 'Noviembre', 'December' => 'Diciembre');
 }
 
 $src = file_get_contents($ROOT.'/modules/sec_accessaudit/index.php');
@@ -69,7 +84,7 @@ $cases = array(
           'Consola de Asterisk', "'core show version' desde 10.0.0.5."),
 );
 
-$CATALOG = lang_catalog('es');
+$CATALOG = array_merge(month_catalog('es'), lang_catalog('es'));
 foreach ($cases as $c) {
     list($tipo, $linea) = translateAuditEntry($c[0], $c[1]);
     check($tipo === $c[2], "es: type {$c[0]} is shown as \"{$c[2]}\" (got \"$tipo\")");
@@ -85,9 +100,26 @@ check(translateAuditEntry('LOGIN', 'User admin visited "X" from 1.2.3.4.')[1] ==
     'es: messages are only translated under their own type');
 
 // Inglés: la salida es idéntica a lo registrado (comportamiento previo)
-$CATALOG = lang_catalog('en');
+check(function_exists('translateAuditDate'), 'index.php defines translateAuditDate()');
+if (function_exists('translateAuditDate')) {
+    // SEG-014: fecha tal como la escribe audit.log («Mmm dd hh:mm:ss»)
+    $dates = array('Dec 04 10:23:45' => 'dic 04 10:23:45', 'Jan 15 08:00:01' => 'ene 15 08:00:01',
+        'Apr  1 00:00:00' => 'abr  1 00:00:00', 'May 30 23:59:59' => 'may 30 23:59:59',
+        'Aug 09 12:00:00' => 'ago 09 12:00:00');
+    foreach ($dates as $in => $out) {
+        check(translateAuditDate($in) === $out, "es: date \"$in\" is shown as \"$out\" (got \"".translateAuditDate($in)."\")");
+    }
+    check(translateAuditDate('') === '', 'es: empty date stays empty');
+    check(translateAuditDate('2026-12-04 10:23:45') === '2026-12-04 10:23:45', 'es: dates without a month name are shown unchanged');
+}
+
+// Inglés: la salida es idéntica a lo registrado (comportamiento previo)
+$CATALOG = array_merge(month_catalog('en'), lang_catalog('en'));
 foreach ($cases as $c) {
     check(translateAuditEntry($c[0], $c[1]) === array($c[0], $c[1]), "en: {$c[0]} line is shown exactly as logged");
+}
+if (function_exists('translateAuditDate')) {
+    check(translateAuditDate('Dec 04 10:23:45') === 'Dec 04 10:23:45', 'en: date is shown exactly as logged');
 }
 
 finish();

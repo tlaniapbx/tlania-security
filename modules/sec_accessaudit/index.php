@@ -247,7 +247,8 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     if(is_array($arrResult) && $totalBytes>0){
         foreach($arrResult as $key => $value){
             $arrTmp = array();
-            $arrTmp[0] = $isExport ? $value['fecha'] : htmlspecialchars((string)$value['fecha']);
+            $sFecha = translateAuditDate($value['fecha']);
+            $arrTmp[0] = $isExport ? $sFecha : htmlspecialchars((string)$sFecha);
             list($sTipo, $sLinea) = translateAuditEntry($value['tipo'], $value['linea']);
             $arrTmp[1] = $isExport ? $sTipo : htmlspecialchars((string)$sTipo);
             $arrTmp[2] = $isExport ? $value['origen'] : htmlspecialchars((string)$value['origen']);
@@ -334,6 +335,36 @@ function translateAuditEntry($sTipo, $sLinea)
     }
     $sEtiqueta = _tr($tipos[$sTipo]);
     return array(($sEtiqueta === $tipos[$sTipo]) ? $sTipo : $sEtiqueta, $sMensaje);
+}
+
+/*
+ * SEG-014: muestra la fecha de una entrada de audit.log («Dec 04 10:23:45») con la abreviatura
+ * del mes en el idioma activo («dic 04 10:23:45»). El archivo no cambia. La abreviatura son las
+ * tres primeras letras, en minúsculas, del nombre del mes del catálogo general, la misma regla
+ * que el campo de fecha del framework («04 dic 2026»). Si el idioma no traduce los meses
+ * (inglés) o la fecha no empieza con un mes, se devuelve sin cambios.
+ */
+function translateAuditDate($sFecha)
+{
+    static $posted = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+    static $names = array('January', 'February', 'March', 'April', 'May (month name)', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December');
+
+    $sFecha = (string)$sFecha;
+    if (!preg_match('/^([A-Za-z]{3})(\s.*)$/s', $sFecha, $regs)) return $sFecha;
+    $i = array_search(ucfirst(strtolower($regs[1])), $posted, TRUE);
+    if ($i === FALSE) return $sFecha;
+
+    // «May» es nombre y abreviatura en inglés; el nombre completo tiene su propia clave
+    $shown = array();
+    foreach ($names as $sClave) {
+        $sNombre = _tr($sClave);
+        if ($sNombre === $sClave && $sClave === 'May (month name)') $sNombre = _tr('May');
+        $shown[] = mb_strtolower(preg_match('/^.{1,3}/u', $sNombre, $m) ? $m[0] : $sNombre, 'UTF-8');
+    }
+    if ($shown === array_map('strtolower', $posted) || $shown[$i] === '') return $sFecha;
+    return $shown[$i].$regs[2];
 }
 
 function formatLogEntry($s, $sCadenaHighlight)
