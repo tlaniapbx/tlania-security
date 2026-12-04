@@ -434,7 +434,6 @@ path = [
   "modules/sec_geoip_map/lang/en.lang",
   "modules/sec_geoip_map/lang/es.lang",
   "modules/sec_geoip_map/lang/uk.lang",
-  "modules/sec_letsencrypt/configs/default.conf.php",
   "modules/sec_letsencrypt/lang/bg.lang",
   "modules/sec_letsencrypt/lang/br.lang",
   "modules/sec_letsencrypt/lang/ca.lang",
