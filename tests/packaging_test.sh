@@ -167,6 +167,8 @@ ev "postinst: anonymoussip --conddisable and ssl_certbot writeasteriskcert" \
     'grep -q "privileged/anonymoussip --conddisable" "$PI" && grep -q "privileged/ssl_certbot writeasteriskcert" "$PI"'
 ev "postinst: order jail.d hardening -> anonymoussip -> ssl_certbot" \
     'awk "/BEGIN jail.d audit/{a=NR} /anonymoussip --conddisable/{b=NR} /ssl_certbot writeasteriskcert/{c=NR} END{exit !(a && a<b && b<c)}" "$PI"'
+ev "postinst: fb_client localnets before fail2ban is reloaded or restarted (SEG-005)" \
+    'awk "/fb_client localnets/{a=NR} /try-restart fail2ban.service/{b=NR} /try-reload-or-restart fail2ban.service/{c=NR} END{exit !(a && a<b && a<c)}" "$PI"'
 ev "postinst: on upgrade only, fwconfig --load when active, fb_client migrate, fail2ban try-restart" \
     'sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fwconfig --isactive" && sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fwconfig --load" && sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fb_client migrate"'
 ev "prerm: remove stops tlania-portknock.service and deletes table inet tlania" \

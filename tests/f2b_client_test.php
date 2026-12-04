@@ -217,4 +217,56 @@ ok($rc === 0 && file_get_contents($jailFile) ===
 $c = parseF2bConf($jailFile);
 ok($c['sshd']['ignoreip'] === '203.0.113.9' && $c['sshd']['maxretry'] === '5', 'setjail: fail2ban reads the new ignoreip only');
 
+/* localnets (SEG-005): las redes privadas (RFC 1918) de las interfaces del equipo se
+ * agregan a la lista blanca de los jails que conservan la de fábrica (127.0.0.1 ::1);
+ * las listas que el administrador cambió no se tocan. Las interfaces vienen de
+ * net_get_interfaces(), que la prueba sustituye por un arreglo fijo. */
+$IFACES = array(
+    'lo'   => array('unicast' => array(array('family' => 2, 'address' => '127.0.0.1', 'netmask' => '255.0.0.0'),
+                                       array('family' => 10, 'address' => '::1', 'netmask' => 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'))),
+    'eth0' => array('unicast' => array(array('family' => 17),
+                                       array('family' => 2, 'address' => '192.168.1.10', 'netmask' => '255.255.255.0'),
+                                       array('family' => 10, 'address' => 'fd00::10', 'netmask' => 'ffff:ffff:ffff:ffff::'))),
+    'eth1' => array('unicast' => array(array('family' => 2, 'address' => '203.0.113.5', 'netmask' => '255.255.255.0'),
+                                       array('family' => 2, 'address' => '10.20.30.40', 'netmask' => '255.255.0.0'))),
+    'eth2' => array('unicast' => array(array('family' => 2, 'address' => '172.20.1.2', 'netmask' => '255.255.255.252'))),
+);
+function localnetsScript($script, $ifaces)
+{
+    if (is_null($script)) return NULL;
+    $code = file_get_contents($script);
+    if (strpos($code, 'net_get_interfaces()') === FALSE) return NULL;
+    $dst = dirname($script).'/fb_client_localnets';
+    file_put_contents($dst, str_replace('net_get_interfaces()', var_export($ifaces, TRUE), $code));
+    return $dst;
+}
+$lnScript = localnetsScript($script, $IFACES);
+ok(!is_null($lnScript), 'fb_client reads the interfaces with net_get_interfaces()');
+file_put_contents($jailFile, "[asterisk]\nenabled = 1\nignoreip = 127.0.0.1 ::1\n\n[sshd]\nenabled = 1\nignoreip = 127.0.0.1 ::1 203.0.113.9\n\n".
+    "[tlania-gui]\nenabled = 1\nignoreip = ::1, 127.0.0.1\n");
+$sb->reset();
+list($rc, $out, $err) = runPhp($lnScript, array('localnets'));
+ok($rc === 0 && file_get_contents($jailFile) ===
+    "[asterisk]\nenabled = 1\nignoreip = 127.0.0.1 ::1 10.20.0.0/16 172.20.1.0/30 192.168.1.0/24\n\n".
+    "[sshd]\nenabled = 1\nignoreip = 127.0.0.1 ::1 203.0.113.9\n\n".
+    "[tlania-gui]\nenabled = 1\nignoreip = 127.0.0.1 ::1 10.20.0.0/16 172.20.1.0/30 192.168.1.0/24\n",
+    'localnets: private networks added to factory-default lists only (public network and custom list untouched)'.($rc ? " (rc=$rc $err)" : ''));
+ok($out === "10.20.0.0/16 172.20.1.0/30 192.168.1.0/24\n", 'localnets prints the local networks');
+ok($sb->calls() === array(array('systemctl', 'is-active', '--quiet', 'fail2ban.service'), array('fail2ban-client', 'reload')),
+    'localnets reloads fail2ban when it changed the file and fail2ban is active');
+$before = file_get_contents($jailFile);
+$sb->reset();
+list($rc) = runPhp($lnScript, array('localnets'));
+ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'localnets is idempotent (second run: no change, no reload)');
+// sin redes privadas (solo una dirección pública): nada cambia
+$noLan = localnetsScript($script, array('lo' => $IFACES['lo'], 'eth1' => array('unicast' => array($IFACES['eth1']['unicast'][0]))));
+file_put_contents($jailFile, "[asterisk]\nenabled = 1\nignoreip = 127.0.0.1 ::1\n");
+$sb->reset();
+list($rc, $out) = runPhp($noLan, array('localnets'));
+ok($rc === 0 && file_get_contents($jailFile) === "[asterisk]\nenabled = 1\nignoreip = 127.0.0.1 ::1\n" && $out === "\n" && count($sb->calls()) == 0,
+    'localnets without private networks changes nothing');
+$sb->reset();
+list($rc) = runPhp($lnScript, array('localnets', '10.0.0.0/8'));
+ok($rc === 2 && count($sb->calls()) == 0, 'rejected: localnets 10.0.0.0/8 (takes no arguments)');
+
 finish();
