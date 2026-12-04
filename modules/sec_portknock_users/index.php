@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-11-21.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-04.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2021 Issabel Foundation
  * SPDX-FileCopyrightText: Copyright (c) 2006 Palosanto Solutions S. A.
@@ -128,9 +128,26 @@ function listPortKnockUsers(&$smarty, $module_name, $local_templates_dir, &$pDB,
                 "<a href=\"?menu=$module_name&amp;action=edit&amp;id_user=".(int)$id_user."\">["._tr('Add/Remove Ports')."]</a>"
             );
     	}
+
+        // Un usuario recién autorizado no puede tocar hasta que su clave de knock
+        // (acl_user.md5_password) se guarde al iniciar sesión o al cambiar su contraseña
+        $sinClave = paloSantoPortKnockUsers::listUsersWithoutKnockKey($pACL->_DB, array_keys($recordset));
+        if (!empty($sinClave)) {
+            $nombres = array();
+            foreach ($sinClave as $nombre) $nombres[] = htmlspecialchars($nombre, ENT_QUOTES, 'UTF-8');
+            $aviso = sprintf(_tr('These users are authorized but cannot knock yet: %s. Ask each of them to log in to Tlania again (or change their password) before knocking; until then the server rejects their knocks.'),
+                implode(', ', $nombres));
+            $previo = $smarty->get_template_vars('mb_message');
+            if (empty($previo)) {
+                $smarty->assign("mb_title", _tr("Message"));
+                $smarty->assign("mb_message", $aviso);
+            } else {
+                $smarty->assign("mb_message", $previo.'<br />'.$aviso);
+            }
+        }
     }
-    
-    
+
+
     $oGrid->pagingShow(false);
     $url = array(
         "menu"         =>  $module_name,
