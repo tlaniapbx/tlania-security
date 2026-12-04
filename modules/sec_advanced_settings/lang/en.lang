@@ -54,5 +54,7 @@ $arrLangModule=array(
 'Dismiss'=>'Dismiss',
 'is licensed under' => 'is licensed under',
 'Not applicable (PJSIP only, chan_sip is not installed)' => 'Not applicable (PJSIP only, chan_sip is not installed)',
+"Switch on" => "On",
+"Switch off" => "Off",
 );
 ?>

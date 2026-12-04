@@ -248,9 +248,10 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
         foreach($arrResult as $key => $value){
             $arrTmp = array();
             $arrTmp[0] = $isExport ? $value['fecha'] : htmlspecialchars((string)$value['fecha']);
-            $arrTmp[1] = $isExport ? $value['tipo'] : htmlspecialchars((string)$value['tipo']);
+            list($sTipo, $sLinea) = translateAuditEntry($value['tipo'], $value['linea']);
+            $arrTmp[1] = $isExport ? $sTipo : htmlspecialchars((string)$sTipo);
             $arrTmp[2] = $isExport ? $value['origen'] : htmlspecialchars((string)$value['origen']);
-            $arrTmp[3] = $isExport ? $value['linea'] : formatLogEntry($value['linea'], (($busqueda != '') ? $busqueda : NULL));
+            $arrTmp[3] = $isExport ? $sLinea : formatLogEntry($sLinea, (($busqueda != '') ? $busqueda : NULL));
             $arrData[] = $arrTmp;
         }
     }
@@ -277,6 +278,62 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl", "", $_POST);
     $oGrid->showFilter(trim($htmlFilter));
     return $oGrid->fetchGrid();
+}
+
+/*
+ * Traduce al mostrar el tipo y el mensaje de una entrada de audit.log. El archivo conserva el
+ * texto en inglés que escriben el framework, la consola de Asterisk y la PBX (fail2ban lo lee);
+ * aquí cada mensaje conocido se reconoce por su formato y se vuelve a armar con la cadena
+ * traducida de lang/<idioma>.lang. Los tipos o mensajes desconocidos se devuelven sin cambios.
+ * Devuelve array(tipo, mensaje).
+ */
+function translateAuditEntry($sTipo, $sLinea)
+{
+    // Formatos por tipo, tal como se escriben en audit.log
+    static $formatos = array(
+        'LOGIN' => array(
+            'Web Interface login successful. Accepted password for %s from %s using two factor authentication.',
+            'Web Interface login successful. Accepted password for %s from %s.',
+            'Authentication Failure to Web Interface login. Failed two factore code for %s from %s.',
+            'Authentication Failure to Web Interface login. Invalid user %s from %s.',
+            'Authentication Failure to Web Interface login. Failed password for %s from %s.',
+        ),
+        'LOGOUT' => array(
+            'Web Interface logout successful. Accepted logout for %s from %s.',
+        ),
+        'NAVIGATION' => array(
+            'User %s visited "%s" from %s.',
+        ),
+        'PBX' => array(
+            'User %s performed an action [%s] from %s.',
+        ),
+        'ASTCLI' => array(
+            '%s from %s.',
+        ),
+    );
+    static $tipos = array(
+        'LOGIN'      => 'Audit type LOGIN',
+        'LOGOUT'     => 'Audit type LOGOUT',
+        'NAVIGATION' => 'Audit type NAVIGATION',
+        'PBX'        => 'Audit type PBX',
+        'ASTCLI'     => 'Audit type ASTCLI',
+    );
+
+    $sTipo = (string)$sTipo;
+    $sLinea = (string)$sLinea;
+    if (!isset($formatos[$sTipo])) return array($sTipo, $sLinea);
+
+    $sMensaje = $sLinea;
+    foreach ($formatos[$sTipo] as $sFormato) {
+        $regex = '/^'.str_replace('%s', '(.+?)', preg_quote($sFormato, '/')).'$/su';
+        if (preg_match($regex, $sLinea, $regs)) {
+            array_shift($regs);
+            $sMensaje = vsprintf(_tr($sFormato), $regs);
+            break;
+        }
+    }
+    $sEtiqueta = _tr($tipos[$sTipo]);
+    return array(($sEtiqueta === $tipos[$sTipo]) ? $sTipo : $sEtiqueta, $sMensaje);
 }
 
 function formatLogEntry($s, $sCadenaHighlight)
