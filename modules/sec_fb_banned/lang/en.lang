@@ -1,4 +1,17 @@
 <?php
+/*
+ * Tlania PBX
+ * Open Source IP Telephony and Unified Communications
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Modified by Tlania: English text of the IP unban confirmation, matching the key used by the module.
+ * Modifications Copyright (c) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 /* vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   Codificación: UTF-8
   +----------------------------------------------------------------------+
@@ -24,12 +37,12 @@ $arrLangModule=array(
 "Fail2Ban Banned IPs" => "Fail2Ban Banned IPs",
 "Unbanned correctly" => "Unbanned correctly",
 "Unban" => "Unban",
+"Are you sure you wish to unban the selected IP addresses?" => "Are you sure you wish to unban the selected IP addresses?",
 "Error" => "Error",
 "Name" => "Name",
 "Country" => "Country",
 "The following fields contain errors" => "The following fields contain errors",
 "Validation Error" => "Validation Error",
-"Are you sure you wish to unban the record(s).?" => "Are you sure you wish to unban the record(s)?",
 "Geolocation data provided either by %s or %s" => "Geolocation data provided either by %s or %s",
 );
 ?>

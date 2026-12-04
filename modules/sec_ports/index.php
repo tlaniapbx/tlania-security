@@ -104,7 +104,7 @@ function reportPuertos($smarty, $module_name, $local_templates_dir, &$pDB, $arrC
     //inicio de los parámetros del grid
     $oGrid  = new paloSantoGrid($smarty);
     $oGrid->addNew("new",_tr("Define Port"));
-    $oGrid->deleteList("Are you sure you wish to delete the port(s).?","delete",_tr("Delete"));
+    $oGrid->deleteList("Are you sure you wish to delete the port(s).","delete",_tr("Delete"));
 
     $totalPuertos = $pPuertos->ObtainNumPuertos($field_type, $field_pattern);
 

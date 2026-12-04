@@ -1,4 +1,18 @@
 <?php
+/*
+ * Tlania PBX
+ * Open Source IP Telephony and Unified Communications
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Modified by Tlania: port delete confirmation key matching the one used by the module.
+ * Modifications Copyright (c) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * SPDX-FileCopyrightText: Copyright (c) 2006 Palosanto Solutions S. A.
+ * SPDX-FileCopyrightText: The Initial Developer of the Original Code is PaloSanto Solutions
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
   /* vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   Codificación: UTF-8
   +----------------------------------------------------------------------+
@@ -39,7 +53,7 @@ $arrLangModule=array(
 "Details" => "Детали",
 "Message" => "Сообщение",
 "Error" => "Ошибка",
-"Are you sure you wish to delete the port(s).?" => "Вы уверены, что хотите удалить порт(ы)?",
+"Are you sure you wish to delete the port(s)." => "Вы уверены, что хотите удалить порт(ы)?",
 "Filter by" => "Фильтровать по",
 "Name" => "Название",
 "Define Ports" => "Определение Портов",

@@ -1,4 +1,17 @@
 <?php
+/*
+ * Tlania PBX
+ * Open Source IP Telephony and Unified Communications
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Modified by Tlania: Spanish punctuation of the IP address delete confirmation.
+ * Modifications Copyright (c) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * SPDX-FileCopyrightText: Copyright (c) 2020 Issabel Foundation
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
   /* vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   Codificación: UTF-8
   +----------------------------------------------------------------------+
@@ -29,7 +42,7 @@ $arrLangModule=array(
 "Add IP Address"   => "Agregar Dirección IP",
 "The IP address or network format is not valid" => "Formato de dirección IP o Red incorrecto",
 "This IP address had already been defined" => "Esta dirección IP ya está definida",
-"Are you sure you wish to delete the IP address?" => "Está seguro de querer borrar esta dirección IP?",
+"Are you sure you wish to delete the IP address?" => "¿Está seguro de que desea eliminar esta dirección IP?",
 "The address was removed from the list but the firewall could not be updated" => "La dirección se quitó de la lista pero no se pudo actualizar el firewall",
 "The address was saved but the firewall could not be updated" => "La dirección se guardó pero no se pudo actualizar el firewall",
 "Invalid Format" => "Formato no válido",

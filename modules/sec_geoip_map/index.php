@@ -114,8 +114,12 @@ function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $a
     $smarty->assign("lang",strtoupper($lang));
     $smarty->assign("LANG_JSON", tlaniaGeoIPMap::jsonForScript((object)$arrLang));
     $smarty->assign('module_name', $module_name);
-    $smarty->assign('GEOIP_UNAVAILABLE', tlaniaGeoIPMap::geoipAvailable()
+    // Sin los datos GeoLite2 el mapa no puede colorear países: el aviso explica qué falta y dónde poner la clave (SEG-006)
+    $geoipAvailable = tlaniaGeoIPMap::geoipAvailable();
+    $smarty->assign('GEOIP_UNAVAILABLE', $geoipAvailable
         ? '' : _tr('GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available'));
+    $smarty->assign('GEOIP_KEY_HINT', _tr('To download the MaxMind GeoLite2 country data, save your free MaxMind license key in Security > Firewall > GeoIP KEY.'));
+    $smarty->assign('GEOIP_KEY_LINK', _tr('Open GeoIP KEY'));
     $content = $smarty->fetch("$local_templates_dir/map.tpl");
     return $content.secCsrfScript();
 }
