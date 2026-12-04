@@ -71,7 +71,7 @@ attempt('installer', function () use ($ROOT, $tmp) {
     $pdo->exec('CREATE TABLE tmp_execute (id integer primary key, exec_in_sys integer not null)');
     $pdo->exec('INSERT INTO tmp_execute (exec_in_sys) VALUES (0)');
     $pdo = NULL;
-    check(securityInstall($db) === TRUE, 'securityInstall succeeds');
+    check(securityInstall($db, array()) === TRUE, 'securityInstall succeeds');
     $pdo = new PDO("sqlite:$db/iptables.db");
     $cols = function ($t) use ($pdo) {
         return array_map(function ($r) { return $r['name']; }, $pdo->query("PRAGMA table_info($t)")->fetchAll());
@@ -82,7 +82,7 @@ attempt('installer', function () use ($ROOT, $tmp) {
         'jails table created with the default jails (ignoreip "127.0.0.1 ::1" as in jail.d)');
     $pdo->exec("UPDATE jails SET maxretry = 9 WHERE name = 'sshd'");
     $pdo = NULL;
-    check(securityInstall($db) === TRUE, 'securityInstall is idempotent (upgrade)');
+    check(securityInstall($db, array()) === TRUE, 'securityInstall is idempotent (upgrade)');
     $pdo = new PDO("sqlite:$db/iptables.db");
     check($pdo->query('SELECT COUNT(*) FROM jails')->fetchColumn() == 5 &&
         $pdo->query("SELECT maxretry FROM jails WHERE name = 'sshd'")->fetchColumn() == 9, 'upgrade keeps the edited jails');
@@ -92,6 +92,29 @@ attempt('installer', function () use ($ROOT, $tmp) {
     check($c == array('source', 'datetime', 'done', 'ip'), 'attacks.db: attacks(source, datetime, done, ip)');
     check((fileperms("$db/attacks.db") & 0777) == 0640, 'attacks.db mode 0640 (owner: the installing user, asterisk)');
     check(securityInstall("$tmp/missing") === FALSE, 'securityInstall reports a missing iptables.db');
+    // SEG-005: las redes privadas de las interfaces se agregan a las listas blancas de fábrica
+    // (127.0.0.1 ::1); la lista que el administrador cambió y las redes públicas no
+    $ifaces = array(
+        'lo'   => array('unicast' => array(array('family' => 2, 'address' => '127.0.0.1', 'netmask' => '255.0.0.0'))),
+        'eth0' => array('unicast' => array(array('family' => 2, 'address' => '192.168.1.10', 'netmask' => '255.255.255.0'),
+                                           array('family' => 10, 'address' => 'fd00::10', 'netmask' => 'ffff:ffff:ffff:ffff::'))),
+        'eth1' => array('unicast' => array(array('family' => 2, 'address' => '203.0.113.5', 'netmask' => '255.255.255.0'))),
+    );
+    $pdo = new PDO("sqlite:$db/iptables.db");
+    $pdo->exec("UPDATE jails SET ignoreip = '127.0.0.1 ::1 203.0.113.9' WHERE name = 'sshd'");
+    $pdo = NULL;
+    check(securityInstall($db, $ifaces) === TRUE, 'securityInstall with a LAN interface succeeds');
+    $pdo = new PDO("sqlite:$db/iptables.db");
+    $ign = $pdo->query('SELECT name, ignoreip FROM jails ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+    check($ign['asterisk'] === '127.0.0.1 ::1 192.168.1.0/24' && $ign['apache'] === '127.0.0.1 ::1 192.168.1.0/24',
+        'local network 192.168.1.0/24 added to the factory-default whitelists');
+    check($ign['sshd'] === '127.0.0.1 ::1 203.0.113.9', 'a whitelist changed by the administrator is kept as is');
+    $pdo = NULL;
+    securityInstall($db, $ifaces);
+    $pdo = new PDO("sqlite:$db/iptables.db");
+    check($pdo->query("SELECT ignoreip FROM jails WHERE name = 'asterisk'")->fetchColumn() === '127.0.0.1 ::1 192.168.1.0/24',
+        'local network added only once (idempotent)');
+    $pdo = NULL;
 });
 $src = file_get_contents("$ROOT/setup/installer.php");
 check(!preg_match('/(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen|proc_open)\s*\(|`/', $src), 'installer.php runs no shell commands');

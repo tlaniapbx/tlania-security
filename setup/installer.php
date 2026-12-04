@@ -46,6 +46,8 @@
  *     (antiguo checkFields) y la tabla "jails" de fail2ban con sus filas por defecto
  *     (antigua recarga de la configuración de fail2ban). /etc/fail2ban/jail.d/tlania.conf es de root
  *     (lo escribe el helper fb_client), aquí nunca se toca.
+ *   - jails: las listas blancas de fábrica reciben las redes privadas de las interfaces
+ *     (SEG-005); el postinst hace lo mismo en jail.d/tlania.conf con fb_client localnets.
  *   - attacks.db: el registro de ataques de fail2ban que lee el mapa GeoIP. Pertenece a
  *     asterisk (este usuario), modo 0640; la acción de fail2ban también lo escribe como
  *     asterisk (runuser), root nunca lo abre.
@@ -61,11 +63,15 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
     exit(securityInstall('/var/www/db') ? 0 : 1);
 }
 
-function securityInstall($dbDir)
+function securityInstall($dbDir, $ifaces = NULL)
 {
     $ok = TRUE;
     $ok = runStep('iptables.db', function () use ($dbDir) {
         setupIptablesDB("$dbDir/iptables.db");
+    }) && $ok;
+    $ok = runStep('jails local networks', function () use ($dbDir, $ifaces) {
+        if (is_null($ifaces)) $ifaces = net_get_interfaces();
+        addLocalNetworks("$dbDir/iptables.db", localNetworks(is_array($ifaces) ? $ifaces : array()));
     }) && $ok;
     $ok = runStep('attacks.db', function () use ($dbDir) {
         setupAttacksDB("$dbDir/attacks.db");
@@ -143,4 +149,46 @@ function setupAttacksDB($path)
         'done int default 0, ip text)');
     $db = NULL;
     if (!chmod($path, 0640)) throw new RuntimeException("cannot chmod $path");
+}
+
+/* Redes privadas IPv4 (RFC 1918) de las interfaces del equipo, en forma red/prefijo y
+ * ordenadas; $ifaces tiene la forma de net_get_interfaces(). Las direcciones públicas,
+ * de loopback e IPv6 no cuentan. La misma regla aplica fb_client localnets al archivo de jails. */
+function localNetworks(array $ifaces)
+{
+    $private = array(array('10.0.0.0', 8), array('172.16.0.0', 12), array('192.168.0.0', 16));
+    $nets = array();
+    foreach ($ifaces as $iface) {
+        if (!isset($iface['unicast']) || !is_array($iface['unicast'])) continue;
+        foreach ($iface['unicast'] as $a) {
+            if (!isset($a['family'], $a['address'], $a['netmask']) || $a['family'] != 2) continue;
+            $ip = ip2long($a['address']);
+            $mask = ip2long($a['netmask']);
+            if ($ip === FALSE || $mask === FALSE) continue;
+            $prefix = substr_count(decbin($mask), '1');
+            if ($prefix == 0 || (($mask << $prefix) & 0xFFFFFFFF) != 0) continue;   // máscara no contigua
+            foreach ($private as $p) {
+                $pmask = (0xFFFFFFFF << (32 - $p[1])) & 0xFFFFFFFF;
+                if ($prefix >= $p[1] && ($ip & $pmask) == ip2long($p[0])) {
+                    $nets[$ip & $mask] = long2ip($ip & $mask)."/$prefix";
+                    break;
+                }
+            }
+        }
+    }
+    ksort($nets);
+    return array_values($nets);
+}
+
+/* SEG-005: un administrador en la red local no debe quedar bloqueado. Las listas blancas
+ * que siguen siendo las de fábrica (127.0.0.1 ::1) reciben las redes locales; las que el
+ * administrador cambió se conservan tal cual. Idempotente: tras agregarlas la lista ya no
+ * es la de fábrica. */
+function addLocalNetworks($path, array $nets)
+{
+    if (count($nets) == 0) return;
+    $db = openSqlite($path);
+    if (!tableExists($db, 'jails')) return;
+    $st = $db->prepare('UPDATE jails SET ignoreip = ? WHERE ignoreip = ?');
+    $st->execute(array('127.0.0.1 ::1 '.implode(' ', $nets), '127.0.0.1 ::1'));
 }

@@ -24,6 +24,6 @@
             <li><b>Activada</b>: indica si la jaula está activada.</li>
             <li><b>Modificar</b>: guarda los cambios de la jaula.</li>
         </ol>
-        <p>Agregue a la lista blanca la dirección desde la que administra la central: de fábrica solo contiene 127.0.0.1 y ::1. Una jaula con pocos intentos y muchas horas de bloqueo es más estricta, pero también bloquea antes a un administrador que se equivoca de contraseña.</p>
+        <p>De fábrica, la lista blanca contiene 127.0.0.1, ::1 y las redes privadas (10.0.0.0/8, 172.16.0.0/12 y 192.168.0.0/16) de las interfaces de la central, para que un administrador en la red local no quede bloqueado. Si administra la central desde otra red, agregue esa dirección a la lista blanca. Si cambió la lista, la instalación y las actualizaciones la conservan tal cual. Una jaula con pocos intentos y muchas horas de bloqueo es más estricta, pero también bloquea antes a un administrador que se equivoca de contraseña.</p>
     </body>
 </html>

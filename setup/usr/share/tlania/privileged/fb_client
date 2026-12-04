@@ -34,12 +34,20 @@
  *                            elimina los ajustes de puerto obsoletos de la acción
  *                            iptables, da a [asterisk] una única instancia de acción
  *                            y deja el archivo con dueño root 0644.
+ *  localnets                 Agrega las redes privadas IPv4 (RFC 1918) de las interfaces
+ *                            del equipo al ignoreip de los jails que conservan la lista
+ *                            de fábrica (127.0.0.1 ::1), para que un administrador en la
+ *                            red local no quede bloqueado (SEG-005). Las listas cambiadas
+ *                            por el administrador no se tocan. Imprime las redes y recarga
+ *                            fail2ban si cambió el archivo y está en ejecución.
  */
 
 define('FAIL2BAN_CLIENT', '/usr/bin/fail2ban-client');
 define('SYSTEMCTL', '/usr/bin/systemctl');
 define('JAIL_FILE', '/etc/fail2ban/jail.d/tlania.conf');
 define('BANACTION', 'nftables-tlania');
+// Lista blanca de fábrica de jail.d/tlania.conf y de la tabla jails
+define('DEFAULT_IGNOREIP', '127.0.0.1 ::1');
 
 // Grupos de jails que muestra la interfaz web (tabla jails de fail2ban.db) => jails
 $JAIL_GROUPS = array(
@@ -89,6 +97,9 @@ function main(array $args)
     case 'migrate':
         if (count($args) != 0) return usage();
         return migrate();
+    case 'localnets':
+        if (count($args) != 0) return usage();
+        return localNets();
     default:
         return usage();
     }
@@ -98,7 +109,7 @@ function usage()
 {
     fwrite(STDERR, "Usage: fb_client status JAIL | unban JAIL IP | reload | isactive | start | stop |\n".
         "       setjail TARGET [--enabled=0|1] [--maxretry=N] [--bantime=S] [--findtime=S] [--ignoreip=LIST] |\n".
-        "       migrate\n");
+        "       migrate | localnets\n");
     return 2;
 }
 
@@ -259,6 +270,60 @@ function migrate()
     // dos filas en attacks.db por bloqueo. Misma línea que el archivo distribuido.
     if (isset($ini['index']['asterisk'])) setValue($ini, 'asterisk', 'action', '%(banaction)s');
     return writeJailFile($ini) ? 0 : 1;
+}
+
+function localNets()
+{
+    $nets = localNetworks(net_get_interfaces() ?: array());
+    print implode(' ', $nets)."\n";
+    if (count($nets) == 0) return 0;
+    $ini = readJailFile();
+    if (is_null($ini)) return 1;
+    $default = explode(' ', DEFAULT_IGNOREIP);
+    $changed = 0;
+    foreach ($ini['index'] as $jail => $keys) {
+        if (!isset($keys['ignoreip'])) continue;
+        $current = preg_split('/[\s,]+/', trim(preg_replace('/^[^=:]*[=:]/', '',
+            $ini['lines'][$keys['ignoreip']])), -1, PREG_SPLIT_NO_EMPTY);
+        foreach ($ini['cont'][$jail]['ignoreip'] as $n)
+            $current = array_merge($current, preg_split('/[\s,]+/', trim($ini['lines'][$n]), -1, PREG_SPLIT_NO_EMPTY));
+        // Solo la lista de fábrica (en cualquier orden); una lista cambiada se conserva
+        if (count($current) != 2 || count(array_diff($default, $current)) != 0) continue;
+        setValue($ini, $jail, 'ignoreip', DEFAULT_IGNOREIP.' '.implode(' ', $nets));
+        $changed++;
+    }
+    if ($changed == 0) return 0;
+    if (!writeJailFile($ini)) return 1;
+    return isActive() ? reload() : 0;
+}
+
+/* Redes privadas IPv4 (RFC 1918) de las interfaces del equipo, en forma red/prefijo y
+ * ordenadas; $ifaces tiene la forma de net_get_interfaces(). Las direcciones públicas,
+ * de loopback e IPv6 no cuentan. Misma regla que localNetworks() de installer.php. */
+function localNetworks(array $ifaces)
+{
+    $private = array(array('10.0.0.0', 8), array('172.16.0.0', 12), array('192.168.0.0', 16));
+    $nets = array();
+    foreach ($ifaces as $iface) {
+        if (!isset($iface['unicast']) || !is_array($iface['unicast'])) continue;
+        foreach ($iface['unicast'] as $a) {
+            if (!isset($a['family'], $a['address'], $a['netmask']) || $a['family'] != 2) continue;
+            $ip = ip2long($a['address']);
+            $mask = ip2long($a['netmask']);
+            if ($ip === FALSE || $mask === FALSE) continue;
+            $prefix = substr_count(decbin($mask), '1');
+            if ($prefix == 0 || (($mask << $prefix) & 0xFFFFFFFF) != 0) continue;   // máscara no contigua
+            foreach ($private as $p) {
+                $pmask = (0xFFFFFFFF << (32 - $p[1])) & 0xFFFFFFFF;
+                if ($prefix >= $p[1] && ($ip & $pmask) == ip2long($p[0])) {
+                    $nets[$ip & $mask] = long2ip($ip & $mask)."/$prefix";
+                    break;
+                }
+            }
+        }
+    }
+    ksort($nets);
+    return array_values($nets);
 }
 
 /* Parser que preserva las líneas del archivo de jails: 'lines' conserva cada línea,
