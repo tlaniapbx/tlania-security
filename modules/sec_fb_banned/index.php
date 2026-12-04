@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-11-21.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-04.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
@@ -179,7 +179,10 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
         $contenidoModulo = "<form  method='POST' style='margin-bottom:0;' action='?menu=$module_name'>$contenidoModulo</form>";
     //fin de los parámetros del grid
 
-    $attribution="<div style='font-size:8px;'>Geolocation data provided either by <a href='https://db-ip.com'>DB-IP</a> or <a href='https://www.maxmind.com'>MaxMind</a></div>";
+    // Atribución exigida por las licencias de DB-IP (CC BY 4.0) y MaxMind GeoLite2: se traduce
+    // la frase, pero los nombres y enlaces de ambos proveedores se conservan tal cual.
+    $attribution="<div style='font-size:8px;'>".sprintf(_tr('Geolocation data provided either by %s or %s'),
+        "<a href='https://db-ip.com'>DB-IP</a>", "<a href='https://www.maxmind.com'>MaxMind</a>")."</div>";
     return $contenidoModulo.$attribution;
 }
 

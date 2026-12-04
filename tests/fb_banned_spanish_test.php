@@ -25,6 +25,8 @@
  * el argv de fb_client enviado mediante tlania-helper cuando se guarda un jail.
  * sec_fb_banned in Spanish: the "Country" column and the unban confirmation that
  * paloSantoGrid::deleteList passes through _tr() must have a Spanish translation.
+ * The geolocation attribution under the table goes through _tr() too, keeping the
+ * DB-IP and MaxMind names and links required by their licences.
  *
  * Uso: php tests/fb_banned_spanish_test.php   (estado de salida 1 ante cualquier FAIL)
  */
@@ -44,7 +46,12 @@ $expected = array(
     'Country' => 'País',
     $confirm  => '¿Seguro que desea desbloquear las direcciones marcadas?',
 );
+$geo = 'Geolocation data provided either by %s or %s';
+$expected[$geo] = 'Datos de geolocalización proporcionados por %s o %s';
 foreach ($expected as $key => $value) {
     check(isset($es[$key]) && $es[$key] === $value, "es.lang: \"$key\" => \"$value\"");
 }
+check(strpos($index, "_tr('$geo')") !== false, 'index.php: geolocation attribution goes through _tr()');
+check(strpos($index, "<a href='https://db-ip.com'>DB-IP</a>") !== false, 'index.php: keeps the DB-IP attribution link');
+check(strpos($index, "<a href='https://www.maxmind.com'>MaxMind</a>") !== false, 'index.php: keeps the MaxMind attribution link');
 exit($fails ? 1 : 0);
