@@ -1,4 +1,17 @@
 <?php
+/*
+ * Tlania PBX
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Modified by Tlania: add the notice for authorized users without a knock key
+ * Modifications Copyright (c) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * SPDX-FileCopyrightText: Copyright (c) 2006 Palosanto Solutions S. A.
+ * SPDX-FileCopyrightText: The Initial Developer of the Original Code is PaloSanto Solutions
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 /* vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   Codificación: UTF-8
   +----------------------------------------------------------------------+
@@ -41,5 +54,6 @@ $arrLangModule = array(
 'Add/remove ports for user' => 'Add/remove ports for user',
 'Protocol' => 'Protocol',
 'Details' => 'Details',
+'These users are authorized but cannot knock yet: %s. Ask each of them to log in to Tlania again (or change their password) before knocking; until then the server rejects their knocks.' => 'These users are authorized but cannot knock yet: %s. Ask each of them to log in to Tlania again (or change their password) before knocking; until then the server rejects their knocks.',
 );
 ?>

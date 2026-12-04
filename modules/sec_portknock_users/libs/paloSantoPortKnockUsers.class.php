@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-19, last modification 2026-11-19.
+ * Modified for Tlania: first modification 2026-11-19, last modification 2026-12-04.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2021 Issabel Foundation
  * SPDX-FileCopyrightText: Copyright (c) 2006 Palosanto Solutions S. A.
@@ -96,6 +96,33 @@ class paloSantoPortKnockUsers
         return $userAuth;
     }
     
+    /**
+     * Usuarios de $ids que todavía no pueden tocar porque no tienen clave de knock:
+     * acl_user.md5_password no es un hash MD5 (32 dígitos hexadecimales, el mismo criterio
+     * que tlania-portknock-validate). paloACL solo guarda md5(password) al iniciar sesión o al
+     * cambiar la clave de un usuario ya autorizado; autorizar no conoce la clave.
+     *
+     * @param object $pAclDB  conexión paloDB a la base de datos acl
+     * @param array  $ids     id de los usuarios autorizados
+     *
+     * @return array  array(id => nombre de login), o NULL en caso de error
+     */
+    static function listUsersWithoutKnockKey($pAclDB, array $ids)
+    {
+        $missing = array();
+        foreach ($ids as $id_user) {
+            $row = $pAclDB->getFirstRowQuery(
+                'SELECT id, name, md5_password FROM acl_user WHERE id = ?',
+                TRUE, array($id_user));
+            if (!is_array($row)) return NULL;
+            if (count($row) == 0) continue;
+            if (!preg_match('/^[0-9a-fA-F]{32}$/D', (string)$row['md5_password'])) {
+                $missing[$row['id']] = (string)$row['name'];
+            }
+        }
+        return $missing;
+    }
+
     function listAuthorizationsForUser($id_user)
     {
     	$result = $this->_DB->fetchTable(
