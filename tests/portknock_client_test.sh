@@ -17,6 +17,7 @@
 # GNU General Public License for more details.
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Cliente de ejemplo de port knocking (setup/usr/src/portknock-client-sample, SEG-011): el
 # paquete lleva por omisión la dirección local del socket hacia el servidor, que es la que el
 # validador compara con la dirección de origen en la red local; -ip la sustituye (NAT). El
