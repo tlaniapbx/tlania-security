@@ -10,6 +10,6 @@
             <li><b>Ataque evitado en tiempo real</b>: conexiones que el cortafuegos rechaza en este momento.</li>
             <li><b>Atacantes bloqueados por Fail2ban</b>: direcciones que Fail2Ban tiene bloqueadas.</li>
         </ul>
-        <p>El mapa necesita los datos GeoLite2 de países. Guarde antes la clave de licencia en la página «GeoIP KEY»; sin esos datos la página no puede ubicar las direcciones y el mapa queda vacío.</p>
+        <p>El mapa necesita los datos GeoLite2 de países. Guarde antes la clave de licencia en la página «GeoIP KEY»; sin esos datos la central no puede ubicar las direcciones y el mapa no muestra ataques.</p>
     </body>
 </html>
