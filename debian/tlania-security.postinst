@@ -44,7 +44,7 @@ if [ "$1" = configure ]; then
     /usr/share/tlania/privileged/ssl_certbot writeasteriskcert >/dev/null 2>&1 || true
     # SEG-005: las listas blancas de fábrica (127.0.0.1 ::1) de jail.d/tlania.conf reciben las redes
     # privadas de las interfaces, para no bloquear a un administrador de la red local; las listas
-    # cambiadas se conservan. installer.php aplica la misma regla a la tabla jails que muestra la interfaz.
+    # cambiadas se conservan. el instalador del módulo aplica la misma regla a la tabla jails que muestra la interfaz.
     /usr/share/tlania/privileged/fb_client localnets >/dev/null 2>&1 || true
 
     if [ -n "$2" ]; then
