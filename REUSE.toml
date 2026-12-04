@@ -120,16 +120,36 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2020 Mustafa Omar"
 SPDX-License-Identifier = "MIT"
 
+# Tlania help screenshots, cropped from the Tlania user manual captures (tlania-docs docs/manual/img/ui/seguridad)
+[[annotations]]
+path = [
+  "modules/sec_accessaudit/images/es_hlp_audit.png",
+  "modules/sec_advanced_settings/images/es_hlp_advanced_settings.png",
+  "modules/sec_fb_admin/images/es_hlp_jail_view.png",
+  "modules/sec_fb_admin/images/es_hlp_jails.png",
+  "modules/sec_fb_banned/images/es_hlp_banned.png",
+  "modules/sec_geoip_key/images/es_hlp_geoip_key.png",
+  "modules/sec_letsencrypt/images/es_hlp_letsencrypt.png",
+  "modules/sec_ports/images/es_hlp_defineports.png",
+  "modules/sec_ports/images/es_hlp_defineports_new.png",
+  "modules/sec_rules/images/es_hlp_firewallrules1.png",
+  "modules/sec_rules/images/es_hlp_firewallrules4.png",
+  "modules/sec_weak_keys/images/es_hlp_weakkeys.png",
+  "modules/sec_whitelist/images/es_hlp_whitelist.png",
+  "modules/sec_whitelist/images/es_hlp_whitelist_new.png",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
 # media: no license evidence per file (MEDIA-LICENSE-COMPLIANCE.md; never assigned automatically)
 [[annotations]]
 path = [
   "docs/images/cenefa-greca-escalonada-01.webp",
   "docs/images/tlania-logo.webp",
-  "modules/sec_accessaudit/images/es_hlp_audit.png",
   "modules/sec_accessaudit/images/hlp_audit.png",
   "modules/sec_accessaudit/images/security_audit.png",
   "modules/sec_accessaudit/images/uk_hlp_audit.png",
-  "modules/sec_advanced_settings/images/es_hlp_advanced_settings.png",
   "modules/sec_advanced_settings/images/hlp_advanced_settings.png",
   "modules/sec_advanced_settings/images/password.png",
   "modules/sec_advanced_settings/images/security_advanced_settings.png",
@@ -169,10 +189,6 @@ path = [
   "modules/sec_letsencrypt/images/pbx_tools_asterisk_cli.png",
   "modules/sec_letsencrypt/themes/default/ajaxl.gif",
   "modules/sec_portknock_users/images/Check.png",
-  "modules/sec_ports/images/es_hlp_defineports.png",
-  "modules/sec_ports/images/es_hlp_defineports_edit.png",
-  "modules/sec_ports/images/es_hlp_defineports_new.png",
-  "modules/sec_ports/images/es_hlp_defineports_view.png",
   "modules/sec_ports/images/hlp_defineports.png",
   "modules/sec_ports/images/hlp_defineports_edit.png",
   "modules/sec_ports/images/hlp_defineports_new.png",
@@ -184,11 +200,6 @@ path = [
   "modules/sec_ports/images/uk_hlp_defineports_view.png",
   "modules/sec_rules/images/down.gif",
   "modules/sec_rules/images/edit.gif",
-  "modules/sec_rules/images/es_hlp_firewallrules1.png",
-  "modules/sec_rules/images/es_hlp_firewallrules2.png",
-  "modules/sec_rules/images/es_hlp_firewallrules4.png",
-  "modules/sec_rules/images/es_hlp_firewallrules_edit.png",
-  "modules/sec_rules/images/es_hlp_firewallrules_save.png",
   "modules/sec_rules/images/firewall.png",
   "modules/sec_rules/images/foco_off.gif",
   "modules/sec_rules/images/foco_on.gif",
@@ -211,8 +222,6 @@ path = [
   "modules/sec_rules/themes/default/img/off.png",
   "modules/sec_rules/themes/default/img/on.png",
   "modules/sec_rules/themes/default/img/output.png",
-  "modules/sec_weak_keys/images/es_hlp_weakkeys.png",
-  "modules/sec_weak_keys/images/es_hlp_weakkeys_change.png",
   "modules/sec_weak_keys/images/hlp_weakkeys.png",
   "modules/sec_weak_keys/images/hlp_weakkeys_change.png",
   "modules/sec_weak_keys/images/security_weak_keys.png",

@@ -5,8 +5,23 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-	<p>La opción "Lista Blanca" del menú "Seguridad" le permite definir direcciones IP individuales o subredes que tendrás acceso irrestricto al equipo, pasando por alto cualquier regla de Cortafuegos que pueda tener definida y pasando también por alto la lista negra de tiepo real Tlania Guru RBL.</p>
-        <p>Pulse el botón "Agregar" para añadir una dirección IP individual con el formato 192.168.1.1 o bien una IP/máscara de red con el formato 192.168.1.0/24</p>
-        <p>No hay necesidad de "Aplicar Relgas" en el Cortafuegos cada vez que agregue o quite direcciones de la lista blanca.</p>
+        <p>La página «Lista Blanca» del menú «Seguridad ▸ Cortafuegos» define direcciones IP individuales o redes que siempre tienen acceso a la central: el cortafuegos nunca las bloquea, aunque alguna regla lo indique.</p>
+        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_whitelist.png" border="0" />
+        <p>Figura 1</p></div>
+        <ol>
+            <li><b>Agregar Dirección IP</b>: agrega una dirección o una red a la lista blanca.</li>
+            <li><b>Eliminar</b>: quita las direcciones marcadas.</li>
+            <li>Columnas: dirección IP y nota.</li>
+        </ol>
+        <h2>Agregar una dirección</h2>
+        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_whitelist_new.png" border="0" />
+        <p>Figura 2</p></div>
+        <ol>
+            <li><b>Dirección IP</b>: una dirección individual con el formato 192.168.1.1, o una red con el formato 192.168.1.0/24.</li>
+            <li><b>Nota</b>: motivo por el que la dirección está permitida.</li>
+            <li><b>Guardar</b>: guarda la dirección.</li>
+            <li><b>Cancelar</b>: vuelve sin guardar.</li>
+        </ol>
+        <p>Si lo escrito no es una dirección IP válida, la página muestra un aviso y no guarda nada. Los cambios de la lista blanca se aplican de inmediato: no hace falta aplicar cambios en las reglas del cortafuegos. Se recomienda agregar aquí la dirección desde la que administra la central.</p>
     </body>
 </html>

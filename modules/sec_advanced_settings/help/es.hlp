@@ -5,17 +5,16 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-        <p align="Justify"></p>
-        <!-- Form to add images -->
-        <!--<div><img src="../modules/{$node_id}/images/images.png" border="0"></div> -->
-	<p>El módulo "Configuraciones Avanzadas" del menú "Seguridad" permite cambiar las contraseñas de la base de datos y la web de administración de TlaniaPBX así como también habilitar el acceso no embebido a esta. Es posible también habilitar las llamadas SIP anónimas.</p>
+        <p>La página «Configuraciones Avanzadas» del menú «Seguridad» cambia la forma de acceder a la central y la contraseña de la base de datos y de la administración web de TlaniaPBX.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_advanced_settings.png" border="0" />
         <p>Figura 1</p></div>
-        <br />
-	<p>Para habilitar estas opciones cámbielas a estado ON y para deshabilitarlas a estado OFF. El acceso no embebido a TlaniaPBX puede resolver inconvenientes de seguridad.</p>
-	<p>En la sección Cambiar Contraseña se ingresa la nueva clave para estos servicios. La contraseña debe contener sólo caracteres alfanuméricos, espacios y los siguientes caracteres: .&amp;-@=_!&lt;&gt;.</p>
-	<p>Una vez realizado los cambios haga click en el botón "Guardar".</p>
-	<br />
-
+        <ol>
+            <li><b>Guardar</b>: guarda los cambios de esta página.</li>
+            <li><b>Habilitar accesos</b>: active o desactive el acceso directo (no embebido) a TlaniaPBX y las llamadas SIP anónimas.</li>
+            <li><b>Contraseña Base de Datos y Administración Web TlaniaPBX</b>: escriba la contraseña nueva.</li>
+            <li><b>Confirmación de la Contraseña</b>: repita la contraseña nueva.</li>
+        </ol>
+        <p>Cambie cada opción a ON para habilitarla o a OFF para deshabilitarla y pulse «Guardar». La contraseña solo puede tener letras, números, espacios y los caracteres .&amp;-@=_!&lt;&gt;. Si la contraseña y su confirmación no coinciden, la página muestra un aviso y no cambia nada.</p>
+        <p>La misma contraseña se usa para la base de datos y para la administración web de la PBX: cámbiela solo cuando tenga anotada la nueva. Con PJSIP la opción de llamadas SIP anónimas no aplica y la página lo indica.</p>
     </body>
 </html>

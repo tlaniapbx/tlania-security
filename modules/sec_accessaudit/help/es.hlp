@@ -5,11 +5,15 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-	<p>El módulo "Auditoría" del menú "Seguridad" muestra información de todos los inicios de sesión en el sistema mostrando fecha, nombre de usuario, dirección IP y otros detalles. Los resultados pueden ser filtrados por fecha y por una cadena de texto.</p>
+        <p>La página «Auditoría» del menú «Seguridad» registra los accesos a la interfaz web de Tlania: quién entró, cuándo y qué páginas visitó. Sirve para detectar accesos que usted no reconoce.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_audit.png" border="0" />
         <p>Figura 1</p></div>
-        <br />
-	<p>Los resultados pueden ser descargados en diferentes formatos tales como CSV, XLS o PDF. Para esto haga click en el botón "Download".</p>
-        <br />
+        <ol>
+            <li><b>Mostrar Filtro</b>: muestra u oculta el filtro por fecha, tipo de evento (LOGIN, NAVIGATION) y usuario.</li>
+            <li><b>Descargar</b>: descarga el registro que se muestra.</li>
+            <li><b>Página</b>: número de página; use las flechas para avanzar o retroceder.</li>
+            <li>Columnas: fecha, tipo, usuario y mensaje.</li>
+        </ol>
+        <p>De forma predeterminada se muestra el día de hoy. Cada visita a una página genera un renglón, así que el registro crece rápido; use el filtro para encontrar lo que busca.</p>
     </body>
 </html>
