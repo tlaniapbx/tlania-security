@@ -109,3 +109,40 @@ body.waiting * {
   line-height: 2.8em;
   height: 2.8em;
 }
+
+/* Selectores Chosen del diálogo de reglas (tráfico, interfaz, protocolo, acción) con los tokens del tema, como el
+   resto del diálogo: chosen.css (de terceros, no se modifica) los dejaba claros sobre el diálogo oscuro (SEG-007).
+   Sin tokens (tema sin tania-tokens.css) se usan los colores de Chosen. */
+.modal-content .chosen-container .chosen-single,
+.modal-content .chosen-container-multi .chosen-choices {
+    background: var(--tl-sidebar, #fff) !important;
+    color: var(--tl-text, #444) !important;
+    border: 1px solid var(--tl-border, #aaa) !important;
+    box-shadow: none !important;
+}
+.modal-content .chosen-container .chosen-single span { color: var(--tl-text, #444) !important; }
+.modal-content .chosen-container-active .chosen-single,
+.modal-content .chosen-container-active .chosen-choices { border-color: var(--tl-focus, #5897fb) !important; }
+.modal-content .chosen-container .chosen-drop {
+    background: var(--tl-surface-raised, #fff) !important;
+    border: 1px solid var(--tl-border, #aaa) !important;
+    box-shadow: var(--tl-shadow-2, 0 4px 5px rgba(0, 0, 0, .15)) !important;
+}
+.modal-content .chosen-container .chosen-search input[type="text"] {
+    background: url(chosen-sprite.png) no-repeat 100% -20px, var(--tl-sidebar, #fff) !important;
+    color: var(--tl-text, #444) !important;
+    border: 1px solid var(--tl-border, #aaa) !important;
+}
+.modal-content .chosen-container .chosen-results li { color: var(--tl-text, #444) !important; }
+.modal-content .chosen-container .chosen-results li.disabled-result { color: var(--tl-text-muted, #ccc) !important; }
+.modal-content .chosen-container .chosen-results li.highlighted {
+    background: var(--tl-royal, #3875d7) !important;
+    color: var(--tl-on-royal, #fff) !important;
+}
+.modal-content .chosen-container-multi .chosen-choices li.search-choice {
+    background: var(--tl-surface-raised, #eee) !important;
+    color: var(--tl-text, #333) !important;
+    border-color: var(--tl-border, #aaa) !important;
+    box-shadow: none !important;
+}
+.modal-content .chosen-container-multi .chosen-choices li.search-field input[type="text"] { color: var(--tl-text, #444) !important; }

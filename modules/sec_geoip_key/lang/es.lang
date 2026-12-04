@@ -1,4 +1,18 @@
 <?php
+/*
+ * Tlania PBX
+ * Open Source IP Telephony and Unified Communications
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Modified by Tlania: Spanish texts without typos or English words.
+ * Modifications Copyright (c) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * SPDX-FileCopyrightText: Copyright (c) 2020 Issabel Foundation
+ * SPDX-FileCopyrightText: The Initial Developer of the Original Code is Issabel Foundation
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
 /* vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   Codificación: UTF-8
   +----------------------------------------------------------------------+
@@ -24,9 +38,9 @@
 global $arrLangModule;
 $arrLangModule=array(
 "GeoIP KEY" => "GeoIP KEY",
-"key" => "License Key obtenida de maxmind.com",
-"maxmind signup" => "Puedes registrarte aqui para obteber licencias gratuitas",
-"updated" => "Key actualizada",
+"key" => "Clave de licencia obtenida en maxmind.com",
+"maxmind signup" => "Puede registrarse aquí para obtener una clave de licencia gratuita",
+"updated" => "Clave actualizada",
 "Invalid license key" => "Clave de licencia no válida",
 "The license key could not be saved" => "No se pudo guardar la clave de licencia",
 );

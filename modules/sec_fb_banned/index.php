@@ -132,7 +132,7 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
     //inicio de los parámetros del grid
     $oGrid  = new paloSantoGrid($smarty);
 
-    $oGrid->deleteList("Are you sure you wish to unban the record(s).?","delete",_tr("Unban"));
+    $oGrid->deleteList("Are you sure you wish to unban the selected IP addresses?","delete",_tr("Unban"));
 
     $rejected=fail2ban_rejected();
 

@@ -646,15 +646,15 @@ function dt() {
                     dataType: 'json',
                 }).always(function(data) { 
                     if(data.status=="success") {
-                        toastr['success'](_tr(data.message),"").css('top',$(window).scrollTop());
+                        toastr['success'](_tr(data.message),"");
                     } else {
-                        toastr['error'](_tr(data.message),"").css('top',$(window).scrollTop());
+                        toastr['error'](_tr(data.message),"");
                     }
                     table.ajax.reload();
                     geoiptable.ajax.reload();
                 });
                 } else {
-                    toastr['warning'](_tr('No rules were selected'),'').css('top',$(window).scrollTop());
+                    toastr['warning'](_tr('No rules were selected'),'');
                 }
 
               }
@@ -674,10 +674,10 @@ function dt() {
                      if(ret.status=='success') {
                          $('.deactivatefw').hide();
                          $('.activatefw').show();
-                         toastr['success'](_tr(ret.message)).css('top',$(window).scrollTop());
+                         toastr['success'](_tr(ret.message));
                          $('#firewall_desactivado').val('yes');
                      } else {
-                         toastr['error'](_tr(ret.message)).css('top',$(window).scrollTop());
+                         toastr['error'](_tr(ret.message));
                      }
                      $("body").removeClass('waiting');
                 });
@@ -698,10 +698,10 @@ function dt() {
                      if(ret.status=='success') {
                          $('.deactivatefw').show();
                          $('.activatefw').hide();
-                         toastr['success'](_tr(ret.message)).css('top',$(window).scrollTop());
+                         toastr['success'](_tr(ret.message));
                          $('#firewall_desactivado').val('no');
                      } else {
-                         toastr['error'](_tr(ret.message)).css('top',$(window).scrollTop());
+                         toastr['error'](_tr(ret.message));
                      }
                      $("body").removeClass('waiting');
                 });
@@ -720,10 +720,10 @@ function dt() {
                 }).always(function(data) {
                      ret = JSON.parse(data);
                      if(ret.status=='success') {
-                         toastr['success'](_tr(ret.message)).css('top',$(window).scrollTop());
+                         toastr['success'](_tr(ret.message));
                          checkExecute(); 
                      } else {
-                         toastr['error'](_tr(ret.message),_tr(ret.title)).css('top',$(window).scrollTop());
+                         toastr['error'](_tr(ret.message),_tr(ret.title));
                      }
                      $("body").removeClass('waiting');
                 });
@@ -866,9 +866,9 @@ $(document).on('submit','form', function(e) {
          dataType: 'json',
          success: function(data) {
               if(data.status=="error") {
-                 toastr['error'](_tr(data.message),_tr(data.title)).css('top',$(window).scrollTop());
+                 toastr['error'](_tr(data.message),_tr(data.title));
               } else {
-                 toastr['success'](_tr(data.message),_tr(data.title)).css('top',$(window).scrollTop());
+                 toastr['success'](_tr(data.message),_tr(data.title));
                  $('#editRule').modal('hide');
                  table.ajax.reload();
                  geoiptable.ajax.reload();

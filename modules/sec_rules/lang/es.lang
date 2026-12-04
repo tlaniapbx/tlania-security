@@ -1,4 +1,18 @@
 <?php
+/*
+ * Tlania PBX
+ * Open Source IP Telephony and Unified Communications
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Modified by Tlania: Spanish punctuation of the rule delete confirmation.
+ * Modifications Copyright (c) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * SPDX-FileCopyrightText: Copyright (c) 2006 Palosanto Solutions S. A.
+ * SPDX-FileCopyrightText: The Initial Developer of the Original Code is PaloSanto Solutions
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
   /* vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4:
   Codificación: UTF-8
   +----------------------------------------------------------------------+
@@ -39,7 +53,7 @@ $arrLangModule=array(
 "ID" => "ID",
 "New Rule" => "Nueva Regla",
 "Delete" => "Borrar",
-"Are you sure you wish to delete the Rule?" => "Está seguro que desea eliminar la Regla?",
+"Are you sure you wish to delete the Rule?" => "¿Está seguro de que desea eliminar la regla?",
 "Orden" => "Orden",
 "Filter Example" => "Filtro Ejemplo",
 "Rule" => "Regla",
