@@ -47,6 +47,7 @@ func main() {
 
 	if _, err := knock(os.Stdout, net.JoinHostPort(serverIP, strconv.Itoa(serverPort)), user, password, servicios, sourceIP, time.Now().Unix()); err != nil {
 		fmt.Println("Error:", err)
+		os.Exit(1)
 	}
 }
 
