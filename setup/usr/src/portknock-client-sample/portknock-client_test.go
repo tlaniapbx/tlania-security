@@ -26,6 +26,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
 	"encoding/base64"
@@ -71,12 +72,15 @@ func receive(t *testing.T, l *net.UDPConn, password string) (user, plaintext, so
 	}
 	cipher.NewCBCDecrypter(block, []byte(fmt.Sprintf("%x", iv))).CryptBlocks(raw, raw)
 	pad := int(raw[len(raw)-1])
+	if pad < 1 || pad > aes.BlockSize || pad > len(raw) {
+		t.Fatalf("bad PKCS7 padding %d: wrong key or corrupted payload", pad)
+	}
 	return parts[0], string(raw[:len(raw)-pad]), from.IP.String()
 }
 
 func TestDefaultSourceIsLocalSocketAddress(t *testing.T) {
 	l := listen(t)
-	data, err := knock(l.LocalAddr().String(), "admin", "secreto", "HTTPS", "", 1700000000)
+	data, err := knock(&bytes.Buffer{}, l.LocalAddr().String(), "admin", "secreto", "HTTPS", "", 1700000000)
 	if err != nil {
 		t.Fatalf("knock: %v", err)
 	}
@@ -91,7 +95,7 @@ func TestDefaultSourceIsLocalSocketAddress(t *testing.T) {
 
 func TestIPFlagOverridesSource(t *testing.T) {
 	l := listen(t)
-	if _, err := knock(l.LocalAddr().String(), "ana", "clave", "HTTPS,SSH", "203.0.113.7", 1700000001); err != nil {
+	if _, err := knock(&bytes.Buffer{}, l.LocalAddr().String(), "ana", "clave", "HTTPS,SSH", "203.0.113.7", 1700000001); err != nil {
 		t.Fatalf("knock: %v", err)
 	}
 	user, plain, _ := receive(t, l, "clave")
@@ -103,8 +107,27 @@ func TestIPFlagOverridesSource(t *testing.T) {
 func TestInvalidOrIPv6SourceIsRejected(t *testing.T) {
 	l := listen(t)
 	for _, ip := range []string{"not-an-ip", "2001:db8::1"} {
-		if _, err := knock(l.LocalAddr().String(), "admin", "x", "HTTPS", ip, 1); err == nil {
+		if _, err := knock(&bytes.Buffer{}, l.LocalAddr().String(), "admin", "x", "HTTPS", ip, 1); err == nil {
 			t.Errorf("-ip %q: want an error (the packet only carries IPv4)", ip)
 		}
+	}
+}
+
+// The printed line is the one the client always printed: before sending, with the payload and a blank line.
+func TestOutputKeepsTheOriginalLine(t *testing.T) {
+	l := listen(t)
+	var out bytes.Buffer
+	data, err := knock(&out, l.LocalAddr().String(), "admin", "secreto", "HTTPS", "", 1700000000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, port, _ := net.SplitHostPort(l.LocalAddr().String())
+	prefix := fmt.Sprintf("Sending knock to IP %s, port %s for user admin, data %s, payload ", host, port, data)
+	if !strings.HasPrefix(out.String(), prefix) || !strings.HasSuffix(out.String(), "\n\n") {
+		t.Fatalf("output %q, want the line %q... ending in a blank line", out.String(), prefix)
+	}
+	payload := strings.TrimSuffix(strings.TrimPrefix(out.String(), prefix), "\n\n")
+	if _, err := base64.StdEncoding.DecodeString(payload); err != nil || payload == "" {
+		t.Fatalf("payload %q is not the base64 packet", payload)
 	}
 }

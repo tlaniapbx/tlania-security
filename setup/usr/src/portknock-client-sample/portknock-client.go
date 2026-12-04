@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strconv"
@@ -44,18 +45,15 @@ func main() {
 
 	flag.Parse()
 
-	data, err := knock(net.JoinHostPort(serverIP, strconv.Itoa(serverPort)), user, password, servicios, sourceIP, time.Now().Unix())
-	if err != nil {
+	if _, err := knock(os.Stdout, net.JoinHostPort(serverIP, strconv.Itoa(serverPort)), user, password, servicios, sourceIP, time.Now().Unix()); err != nil {
 		fmt.Println("Error:", err)
-		os.Exit(1)
 	}
-	fmt.Printf("Knock sent to IP %s, port %d for user %s, data %s\n", serverIP, serverPort, user, data)
 }
 
 // knock envía el paquete "usuario:payload" por UDP a server (host:puerto). El payload cifra
 // "timestamp:ip:servicios", donde ip es override o, si está vacío, la dirección local del
 // socket hacia el servidor. Devuelve el texto plano cifrado.
-func knock(server, user, password, servicios, override string, tstamp int64) (string, error) {
+func knock(out io.Writer, server, user, password, servicios, override string, tstamp int64) (string, error) {
 	conn, err := net.Dial("udp", server)
 	if err != nil {
 		return "", err
@@ -72,6 +70,8 @@ func knock(server, user, password, servicios, override string, tstamp int64) (st
 	if err != nil {
 		return "", fmt.Errorf("encryption error: %v", err)
 	}
+	host, port, _ := net.SplitHostPort(server)
+	fmt.Fprintf(out, "Sending knock to IP %s, port %s for user %s, data %s, payload %s\n\n", host, port, user, data, payload)
 	if _, err := conn.Write([]byte(fmt.Sprintf("%s:%s", user, payload))); err != nil {
 		return "", err
 	}
