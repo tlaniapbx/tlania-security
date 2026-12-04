@@ -5,41 +5,47 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-	<p>La opción "Reglas del Cortafuegos" permite controlar el flujo de tráfico tanto para envío como recepción de paquetes en el servidor Tlania.</p>
+        <p>La página «Reglas del Cortafuegos» del menú «Seguridad ▸ Cortafuegos» controla el tráfico que el servidor Tlania acepta, descarta o rechaza, y desde dónde. Cada renglón de la tabla es una regla.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_firewallrules1.png" border="0" />
         <p>Figura 1</p></div>
-        <br />
-	<p>Para proteger su sistema, debe activar el servicio en su servidor pulsando el botón "Activar Cortafuegos". Desde el módulo usted puede crear, editar, eliminar y activar o desactivar reglas usando los respectivos botones, o reordenar las mismas utilizando arrastrar y soltar.</p>
-	<p>El orden de evaluación de reglas es de arriba hacia abajo, y la primera que coincida en la lista será ejecutada, descartando las siguientes evaluaciones. Por lo tanto el orden es extremadamente importante. Si por caso crea una regla que permita el tráfico desde cualquier parte hacia cualquier otra, y coloca esta regla en primer lugar, entonces toda regla subsiguiente no será siquiera considerada.</p>
-	<p>Es importante destacar también que las reglas geolocalizadas evalúan siempre en primer orden, antes que las reglas regulares. Por lo tanto si tiene una regla de GeoIP que deniega un continente, y luego tienen reglas individuales que permiten tráfico de una determinada dirección IP de dicho continente, esta última no se evaluará ya que GeoIP evalúa en primer lugar. Para estos casos puede usar la opción de lista blanca, o bien crear otra regla GeoIP con origen la dirección IP que desee permitir, y aquí si colocar esta regla por encima que la que deniega el continente entero.</p>
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_firewallrules2.png" border="0" />
-        <p>Figura 2</p></div>
-        <br />
-	<p>Cada vez que cree o modifique una regla usted debe de hacer click en el botón "Aplicar Cambios" que aparecerá en la parte superior. Si no realiza esta acción los cambios no tendrán efecto en el sistema.</p>
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_firewallrules_save.png" border="0" />
-        <p>Figura 3</p></div>
-        <br />
-	<h2>Añadir nueva regla</h2>
-	<p>Para añadir una regla haga click en el botón "Nueva Regla" (ver figura 2) y llene el formulario que aparecerá en pantalla. El formulario puede variar dependiendo de los parámetros que seleccione en la opción Tráfico y Protocolo (ver figura 4).</p>      
+        <ol>
+            <li><b>Borrar</b>: borra las reglas marcadas.</li>
+            <li><b>Desactivar Cortafuegos</b> / <b>Activar Cortafuegos</b>: apaga o enciende el cortafuegos completo.</li>
+            <li><b>Nueva Regla</b>: abre el formulario para crear una regla.</li>
+            <li>Columnas: tráfico, objetivo, interfaz, dirección de origen, dirección de destino, protocolo y detalles.</li>
+            <li>Interruptor: activa o desactiva la regla sin borrarla.</li>
+            <li>Lápiz: edita la regla.</li>
+        </ol>
+        <p>Apagar el cortafuegos deja la central sin filtro: hágalo solo en una red de confianza.</p>
+        <h2>Orden de evaluación</h2>
+        <p>Las reglas se evalúan de arriba hacia abajo y se aplica la primera que coincide; las siguientes ya no se consideran. Por eso el orden es muy importante: si coloca en primer lugar una regla que acepta el tráfico desde cualquier origen hacia cualquier destino, ninguna regla posterior tendrá efecto.</p>
+        <p>Las reglas de GeoIP (tabla «GeoIP», arriba de la tabla «Reglas») se evalúan siempre antes que las reglas normales. Si una regla de GeoIP descarta un continente y otra regla normal acepta una dirección IP de ese continente, esta última nunca se evaluará. En ese caso agregue la dirección a la «Lista Blanca», o cree otra regla de GeoIP para esa dirección y colóquela por encima de la que descarta el continente.</p>
+        <h2>Aplicar los cambios</h2>
+        <p>Cuando hay cambios pendientes aparece el botón «Aplicar Cambios» en la parte superior. Púlselo después de crear, modificar, borrar, activar, desactivar o reordenar reglas; mientras no lo haga, los cambios no tienen efecto en el sistema.</p>
+        <h2>Nueva regla</h2>
+        <p>Pulse «Nueva Regla» y llene el formulario (ver figura 2). Los campos cambian según el sentido del tráfico y el protocolo elegidos.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_firewallrules4.png" border="0" />
-        <p>Figura 4</p></div>
-        <br />
-	<p>Los puertos usados cuando selecciona los protocolos TCP, UDP, ICMP e IP son obtenidos del módulo "Definir Puertos" ubicado debajo de este. Antes de usar un puerto asegúrese de que está previamente definido.</p>
-	<p>En los campos Dirección Origen y Dirección Destino usted debe ingresar la dirección IP con formato <i>x.x.x.x/y</i>, donde <i>y</i> es la máscara de red y debe ser un número entre 0 y 32. La dirección IP predeterminada (0.0.0.0) representa cualquier red. Para ingresar una dirección IP específica deje la máscara de red en blanco.</p>
-	<p>Una vez creada la nueva regla haga click en el botón "Guardar". Asegúrese de aplicar los cambios también en la ventana principal para que surtan efecto.</p>
-	<br />       
-	<h2>Editar una Regla</h2>
-	<p>Para editar una regla existente haga click en el ícono en forma de libreta color azul que corresponde a la regla.</p>        
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_firewallrules_edit.png" border="0" />
-        <p>Figura 5</p></div>
-	<h2>Eliminar una Regla</h2>
-	<p>Para eliminar una regla determinada primero selecciónela y haga click en el botón "Borrar". Asegúrese de aplicar los cambios para que surta efecto.</p>        
-        <br />
-	<h2>Reordenar las Reglas</h2>
-	<p>Usted puede modificar el orden de la reglas arrastrando y soltando las mismas con el ratón. Luego de ordenar reglas, deberá aplicar los cambios para que surta efecto.</p>         
-	<br />
-	<h2>Activar / Desactivar una Regla</h2>
-	<p>Usted puede Activar o Desactivar una regla haciendo click en el ícono de interruptor correspondiente a cada regla. Cuando el interruptor está en verde la regla está activada y cuando está en gris la regla esta desactivada. Esta acción también requiere aplicar los cambios para que surta efecto.</p>
-<br />
+        <p>Figura 2</p></div>
+        <ol>
+            <li><b>Tráfico</b>: ENTRADA, SALIDA o A TRAVES.</li>
+            <li><b>Interfaz</b>: interfaz de red por la que entra o sale el tráfico.</li>
+            <li><b>Dirección Origen</b>: dirección IP de origen.</li>
+            <li>Máscara de red de origen.</li>
+            <li><b>Protocolo</b>: todos, TCP, UDP, ICMP, IP, estado o GeoIP. Según el protocolo aparecen más campos (puertos, tipo ICMP, estado o países).</li>
+            <li><b>Objetivo</b>: ACEPTAR, DESCARTAR o RECHAZAR.</li>
+            <li><b>Guardar</b>: guarda la regla.</li>
+            <li><b>Cancelar</b>: cierra el formulario sin guardar.</li>
+        </ol>
+        <p>Escriba las direcciones de origen y de destino con el formato <i>x.x.x.x/y</i>, donde <i>y</i> es la máscara de red, un número entre 0 y 32. La dirección 0.0.0.0 con máscara 0 representa cualquier dirección; para un solo equipo use la máscara 32.</p>
+        <p>Los puertos de las reglas TCP y UDP se eligen de la lista de la página «Definir Puertos»: defina el puerto allí antes de usarlo en una regla. Una regla nueva se coloca antes de la regla final que descarta el resto del tráfico, para que tenga efecto.</p>
+        <h2>Editar una regla</h2>
+        <p>Pulse el ícono de lápiz del renglón de la regla. Se abre el mismo formulario de la figura 2 con los valores de la regla; cámbielos y pulse «Guardar».</p>
+        <h2>Borrar reglas</h2>
+        <p>Marque la casilla de cada regla que desea borrar y pulse «Borrar».</p>
+        <h2>Reordenar las reglas</h2>
+        <p>Arrastre cada renglón con el ratón hasta su nueva posición.</p>
+        <h2>Activar o desactivar una regla</h2>
+        <p>Pulse el interruptor del renglón. En verde la regla está activada; en gris está desactivada y no se aplica.</p>
+        <p>Recuerde pulsar «Aplicar Cambios» después de cualquiera de estas acciones.</p>
     </body>
 </html>

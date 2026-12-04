@@ -5,17 +5,25 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-	<p>El módulo "Jaulas Fail2Ban" del menú "Seguridad" es Tlania le permite configurar preerencias de jaulas Fail2ban, como ser tiempo de bloqueo, lista blanca, etc.</p>
-	<h2>Ver Jaula</h2>
-	<p>To view an existing jail, click on the "View" link located in the row corresponding to the jail. Here you can see the information of the jail and edit it if needed. (Ver imagen 1)</p>        
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/hlp_definejails_view.png" border="0" />
-        <p>Imagen 1</p></div>
-        <br />
-	<h2>Modificar Jaula</h2>
-        <p>To edit a jail, click on the "View" link corresponding to the jail you want to modify and then click on "Edit" button. A form will appear with the parameters of the jail ready to be modified. (Ver imagen 2)</p>
-        <br />
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/hlp_definejail_edit.png" border="0" />
-        <p>Imagen 2</p></div>
-        <br />
+        <p>La página «Administrador» del menú «Seguridad ▸ Fail2Ban» configura las jaulas de Fail2Ban. Fail2Ban bloquea durante un tiempo las direcciones IP que fallan demasiadas veces al entrar a un servicio (Asterisk, SSH, correo, web).</p>
+        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_jails.png" border="0" />
+        <p>Figura 1</p></div>
+        <ol>
+            <li><b>Desactivar fail2ban</b> / <b>Activar fail2ban</b>: apaga o enciende Fail2Ban.</li>
+            <li>Columnas: nombre de la jaula, intentos fallidos, tiempo de bloqueo en horas, lista blanca y si está activada.</li>
+            <li><b>Ver</b>: abre el detalle de la jaula.</li>
+        </ol>
+        <h2>Ver y modificar una jaula</h2>
+        <p>Pulse el enlace «Ver» del renglón de la jaula. Desde el detalle puede cambiar sus valores y guardarlos con «Modificar» (ver figura 2).</p>
+        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_jail_view.png" border="0" />
+        <p>Figura 2</p></div>
+        <ol>
+            <li><b>Nro Intentos Fallidos</b>: intentos fallidos antes de bloquear la dirección.</li>
+            <li><b>Tiempo de Bloqueo (horas)</b>: horas que dura el bloqueo.</li>
+            <li><b>Lista Blanca</b>: direcciones que esta jaula nunca bloquea.</li>
+            <li><b>Activada</b>: indica si la jaula está activada.</li>
+            <li><b>Modificar</b>: guarda los cambios de la jaula.</li>
+        </ol>
+        <p>Agregue a la lista blanca la dirección desde la que administra la central: de fábrica solo contiene 127.0.0.1 y ::1. Una jaula con pocos intentos y muchas horas de bloqueo es más estricta, pero también bloquea antes a un administrador que se equivoca de contraseña.</p>
     </body>
 </html>

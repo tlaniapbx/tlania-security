@@ -1,12 +1,20 @@
 <html>
-<header>
-  <link rel="stylesheet" href="/themes/{$THEMENAME}/styles.css">
-  <link rel="stylesheet" href="/themes/{$THEMENAME}/help.css">
-</header>
-<body>
-<h1>{$node_name}</h1>
-
-<p>Es posible obtener un certificado seguro SSL gratuitamente usando el servico de Letsencrypt</p>
-
-</body>
+    <header>
+        <link rel="stylesheet" href="/themes/{$THEMENAME}/styles.css">
+        <link rel="stylesheet" href="/themes/{$THEMENAME}/help.css">
+    </header>
+    <body>
+        <h1>{$node_name}</h1>
+        <p>La página «Certificado HTTPS» del menú «Seguridad» solicita y renueva el certificado HTTPS de la central con el servicio gratuito Let's Encrypt.</p>
+        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_letsencrypt.png" border="0" />
+        <p>Figura 1</p></div>
+        <p>Let's Encrypt valida el nombre de dominio, no la dirección IP. Si entra a la interfaz por la dirección IP, la página solo muestra el aviso de la figura 1. Para obtener el certificado:</p>
+        <ol>
+            <li>Registre un nombre de dominio y haga que apunte a la dirección IP de la central.</li>
+            <li>Abra los puertos 80 y 443 hacia la central.</li>
+            <li>Entre a la interfaz web por ese nombre de dominio y vuelva a esta página.</li>
+            <li>Escriba el dominio y su correo electrónico y pulse «Instalar». Para renovar el certificado pulse «Renovar».</li>
+        </ol>
+        <p>Para hacer pruebas marque «Certificado de Pruebas». La página necesita los paquetes certbot y python3-certbot-apache; si faltan, lo indica.</p>
+    </body>
 </html>

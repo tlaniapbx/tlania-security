@@ -5,28 +5,32 @@
     </header>
     <body>
         <h1>{$node_name}</h1>
-	<p>El módulo "Definir Puertos" permite definir, editar y eliminar puertos que serán utilizados para las reglas del cortafuegos. Estos puertos pueden ser de los protocolos TCP, UDP, ICMP e IP. La figura 1 muestra una lista de los puertos definidos.</p>        
+        <p>La página «Definir Puertos» del menú «Seguridad ▸ Cortafuegos» define puertos con nombre (por ejemplo HTTP, SIP o un rango de RTP) para usarlos después en las reglas del cortafuegos. Un puerto puede ser de los protocolos TCP, UDP, ICMP o IP.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_defineports.png" border="0" />
         <p>Figura 1</p></div>
-        <br />
-	<h2>Definir Puertos</h2> 
-	<p>Para definir un nuevo puerto haga click en el botón "Definir Puerto" y llene el formulario que aparecerá en pantalla. El formulario puede variar dependiendo de los parámetros seleccionados en el campo Protocolo (ver Figura 2).</p>
+        <ol>
+            <li><b>Definir Puerto</b>: define un puerto o un rango de puertos con nombre.</li>
+            <li><b>Eliminar</b>: elimina los puertos marcados.</li>
+            <li><b>Mostrar Filtro</b>: filtra la lista de puertos.</li>
+            <li><b>Página</b>: la lista puede tener más de una página.</li>
+            <li><b>Ver</b>: muestra el detalle del puerto.</li>
+        </ol>
+        <h2>Definir un puerto</h2>
+        <p>Pulse «Definir Puerto» y llene el formulario (ver figura 2). Los campos cambian según el protocolo elegido: TCP y UDP piden un puerto o un rango, ICMP pide tipo y código, e IP pide el número de protocolo.</p>
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_defineports_new.png" border="0" />
         <p>Figura 2</p></div>
-        <br />
-	<h2>Ver Puertos</h2>
-	<p>Para consultar información de la definición de un puerto, haga click en el enlace "Ver" de la columna Opción correspondiente a cada puerto (ver figura 3).</p>        
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_defineports_view.png" border="0" />
-        <p>Figura 3</p></div>
-        <br />
-	<h2>Modificar Puertos</h2>
-        <p>Para modificar la definición de un puerto, haga click en enlace "Ver" de la columna Opción correspondiente a cada puerto, y luego en el botón "Editar" (ver Figura 4)</p>
-        <br />
-        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_defineports_edit.png" border="0" />
-        <p>Figura 4</p></div>
-        <br />
-	<h2>Eliminar Puertos</h2>
-	<p>Para eliminar un puerto selecciónelo de la lista y haga click en el botón "Eliminar".</p>
-        <br />
+        <ol>
+            <li><b>Nombre</b>: nombre del puerto.</li>
+            <li><b>Puerto</b>: puerto o primer puerto del rango.</li>
+            <li>Último puerto del rango (opcional).</li>
+            <li><b>Comentario</b>: nota para recordar para qué sirve.</li>
+            <li><b>Guardar</b>: guarda el puerto.</li>
+            <li><b>Cancelar</b>: vuelve sin guardar.</li>
+        </ol>
+        <p>El puerto nuevo aparece en la última página de la lista.</p>
+        <h2>Ver y editar un puerto</h2>
+        <p>Pulse el enlace «Ver» del renglón del puerto para consultar su definición. Para cambiarla, pulse «Editar» en esa misma pantalla, modifique los campos y pulse «Guardar».</p>
+        <h2>Eliminar puertos</h2>
+        <p>Marque la casilla de cada puerto que desea eliminar y pulse «Eliminar». No elimine un puerto que una regla del cortafuegos está usando.</p>
     </body>
 </html>

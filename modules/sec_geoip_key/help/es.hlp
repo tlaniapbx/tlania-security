@@ -1,0 +1,18 @@
+<html>
+    <header>
+        <link rel="stylesheet" href="/themes/{$THEMENAME}/styles.css">
+        <link rel="stylesheet" href="/themes/{$THEMENAME}/help.css">
+    </header>
+    <body>
+        <h1>{$node_name}</h1>
+        <p>La página «GeoIP KEY» del menú «Seguridad ▸ Cortafuegos» guarda la clave de licencia de MaxMind. Con ella la central descarga la base de datos GeoLite2 de países, que usan las reglas de GeoIP del cortafuegos y el «Mapa GeoIP».</p>
+        <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_geoip_key.png" border="0" />
+        <p>Figura 1</p></div>
+        <ol>
+            <li>Campo de la clave de licencia de MaxMind.</li>
+            <li><b>Guardar</b>: guarda la clave.</li>
+        </ol>
+        <p>Obtenga una clave gratuita registrándose en el sitio de MaxMind (el enlace está debajo del formulario), péguela en el campo (1) y pulse «Guardar». Si la clave está vacía o no es válida, la página muestra «Clave de licencia no válida» y no la guarda.</p>
+        <p>Mientras no estén instalados los datos de países, las reglas por país no se aplican.</p>
+    </body>
+</html>
