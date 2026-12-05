@@ -134,5 +134,9 @@ $arrLangModule=array(
 "GEOIP" => "GEOIP",
 "Wrong Mask" => "Máscara incorrecta",
 "Action" => "Acción",
+"No data available in table" => "No hay reglas registradas.",
+"No matching records found" => "Ningún registro coincide con el criterio de filtrado seleccionado.",
+"Loading..." => "Cargando...",
+"Processing..." => "Procesando...",
 );
 ?>
