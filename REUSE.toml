@@ -593,3 +593,13 @@ path = ["modules/sec_fb_banned/themes/default/images/flagssprite_small.png"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2009 Marghoob Suleman"
 SPDX-License-Identifier = "MIT OR GPL-2.0-only"
+
+# --- UL-058, decisión del propietario E-1 (2026-12-04), «Licencia del origen (Recomendado)»: flags.css deriva de
+# dist/css/flags.css de msDropdown 4.0.0 (github.com/marghoobsuleman/ms-Dropdown, etiqueta v4.0.0): la regla .flag
+# cambia el margen y la ruta y agrega cursor:help, y se quitó una regla .ms-dd-header. Licencia del origen, como el
+# sprite de arriba. Registro: tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = ["modules/sec_fb_banned/themes/default/css/flags.css"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2009 Marghoob Suleman"
+SPDX-License-Identifier = "MIT OR GPL-2.0-only"

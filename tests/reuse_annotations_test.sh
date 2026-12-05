@@ -46,7 +46,6 @@ UPSTREAM = "Is" + "sabel Foundation and contributors"  # el nombre se arma para 
 TLANIA = "Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
 # archivos que siguen sin licencia decidible y el motivo
 REMAINING = {
-    "modules/sec_fb_banned/themes/default/css/flags.css": "tercero: CSS del sprite de banderas",
 }
 
 # UL-058, terceros incluidos (2026-12-04): archivos idénticos a una publicación del origen, o con su propio aviso
@@ -102,6 +101,11 @@ gone = [f for f in REMAINING if f not in marker]
 check(f"only the {len(REMAINING)} listed files keep the {MARKER} placeholder ({len(marker)} found)",
       not extra and not gone, [f"unexpected: {f}" for f in extra] + [f"no longer a placeholder: {f}" for f in gone])
 
+# E-1 (LICENSE-POLICY.md, sección 6): flags.css lleva la licencia de msDropdown 4.0.0 (MIT o GPL v2)
+lic, cr = resolved("modules/sec_fb_banned/themes/default/css/flags.css")
+ok = lic == "MIT OR GPL-2.0-only" and any("Marghoob Suleman" in c for c in cr)
+check("E-1: flags.css is MIT OR GPL-2.0-only held by Marghoob Suleman", ok, [] if ok else [str((lic, cr))])
+
 art = [f for f in untagged if re.fullmatch(r"docs/images/[^/]+\.webp", f)]
 bad = [f for f in art if resolved(f)[0] != "CC-BY-SA-4.0" or not any(TLANIA in c for c in resolved(f)[1])]
 check(f"D-D: {len(art)} brand art files in docs/images resolve to CC-BY-SA-4.0 held by Tlania", not bad,
@@ -131,7 +135,9 @@ ids = set()
 for rxs, l, c in rules:
     if l: ids |= set(re.findall(r"[A-Za-z0-9.+-]+(?:-[A-Za-z0-9.+-]+)*", l)) - {"AND", "OR", "WITH"}
 texts = {f[:-len(".txt")] for f in os.listdir("LICENSES") if f.endswith(".txt")} if os.path.isdir("LICENSES") else set()
-check("every identifier in REUSE.toml has its text in LICENSES/", not (ids - texts), sorted(ids - texts))
+# un marcador que ya no resuelve ningún archivo no necesita texto: reuse lint rechaza los textos de licencia sin usar
+missing = ids - texts - (set() if marker else {MARKER})
+check("every identifier in REUSE.toml has its text in LICENSES/", not missing, sorted(missing))
 
 if fails:
     print(f"FAIL: {fails} check(s)"); sys.exit(1)

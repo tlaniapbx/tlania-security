@@ -45,7 +45,8 @@ Cada uno conserva su propio copyright y licencia (ver `THIRD_PARTY.md`).
 Los archivos sin cabecera de licencia se asignan en `REUSE.toml` a `LicenseRef-Tlania-Unresolved`:
 la licencia no está determinada y ese marcador no concede ninguna licencia. El registro de casos
 pendientes está en `reports/license-audit/unresolved-licenses.csv`, en el repositorio
-[tlania-distro](https://github.com/tlaniapbx/tlania-distro).
+[tlania-distro](https://github.com/tlaniapbx/tlania-distro). Desde la decisión E-1 del propietario
+(2026-12-04) ningún archivo de este repositorio queda asignado a ese marcador.
 
 El logotipo y el arte de `docs/images/` no tienen licencia ni autor documentados: el titular
 declarado es Evert Daniel Romero Garrido y la licencia no está determinada.
