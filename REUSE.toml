@@ -564,3 +564,32 @@ path = [
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# --- UL-058, terceros incluidos (2026-12-04); registro: tlania-distro docs/legal/AUDIT-REPORT.md, sección 13.8.
+# Estas anotaciones van al final para prevalecer sobre el marcador LicenseRef-Tlania-Unresolved de las anteriores.
+
+# Chosen (Harvest): idéntico byte a byte a chosen/chosen-sprite.png de las etiquetas v0.9.4 y v0.9.5 de
+# github.com/harvesthq/chosen, cuyo LICENSE.md es MIT («Copyright (c) 2011 by Harvest»).
+[[annotations]]
+path = ["modules/sec_rules/themes/default/css/chosen-sprite.png"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2011 Harvest"
+SPDX-License-Identifier = "MIT"
+
+# Mapa world de jsVectorMap 1.7.0: idéntico byte a byte a dist/maps/world.js del paquete npm jsvectormap-1.7.0.tgz
+# (sha256 111f6d1f…459685db), cuyo LICENSE y package.json dicen MIT (2020 Mustafa Omar).
+[[annotations]]
+path = ["modules/sec_geoip_map/themes/default/vendor/jsvectormap/maps/world.js"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2020 Mustafa Omar"
+SPDX-License-Identifier = "MIT"
+
+# Sprite de banderas de msDropdown (Marghoob Suleman): idéntico byte a byte a dist/images/icons/flagssprite_small.png
+# de github.com/marghoobsuleman/ms-Dropdown (etiqueta v4.0.0), que trae MIT-LICENSE.txt y GPL-LICENSE.txt (GPL v2);
+# dd.js de esa versión: «either the MIT License or the Gnu General Public License (GPL) Version 2». Las banderas
+# son las de famfamfam.com (Mark James), de uso libre sin atribución. flags.css no es idéntico y sigue sin licencia.
+[[annotations]]
+path = ["modules/sec_fb_banned/themes/default/images/flagssprite_small.png"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2009 Marghoob Suleman"
+SPDX-License-Identifier = "MIT OR GPL-2.0-only"
