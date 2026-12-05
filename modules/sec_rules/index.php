@@ -42,6 +42,7 @@ include_once "libs/paloSantoForm.class.php";
 include_once "libs/paloSantoDB.class.php";
 include_once "modules/sec_ports/libs/paloSantoPortService.class.php";
 include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
+include_once "modules/sec_rules/libs/secRulesGeoipNames.lib.php";
 include_once "libs/paloSantoJSON.class.php";
 require_once "libs/paloSantoNetwork.class.php";
 
@@ -218,20 +219,13 @@ function createFieldForm($pDB,$arrValues = array())
     $query.= "ORDER BY continent_code,countries.name";
     $arrCountries = $pDBcountries->fetchTable($query, true);
     if (!is_array($arrCountries)) $arrCountries = array();
-    $arrPais = array();
-    $continent='';
-    foreach($arrCountries as $idx=>$data) {
-        $arrPais[$data['continent']][$data['code']]=$data['country'];
-    }
 
     $query = "SELECT code,name FROM continents";
     $arrContinents = $pDBcountries->fetchTable($query, true);
     if (!is_array($arrContinents)) $arrContinents = array();
-    $arrContinente = array();
-    $continent='';
-    foreach($arrContinents as $idx=>$data) {
-        $arrContinente[$data['code']]=$data['name'];
-    }
+
+    // nombres traducidos por el catálogo del módulo; los valores siguen siendo los códigos
+    list($arrPais, $arrContinente) = secRulesGeoipOptions($arrCountries, $arrContinents, '_tr');
 
     $oPort = new paloSantoPortService($pDB);
     $pRules = new paloSantoRules($pDB);
