@@ -69,6 +69,9 @@
 #chartdiv .jvm-region {
     vector-effect: non-scaling-stroke;
 }
+#chartdiv .jvm-zoom-btn {
+    color: #fff;
+}
 #chartdiv .tlania-home-btn {
     top: 55px;
     font-size: 14px;
