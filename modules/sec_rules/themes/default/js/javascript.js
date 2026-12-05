@@ -318,6 +318,17 @@ function at() {
 });    
 }
 
+// Textos de DataTables en el idioma de la interfaz; sin la opción language una tabla vacía
+// mostraba «No data available in table» (NUEVA-3)
+function dtLanguage() {
+    return {
+        emptyTable: _tr('No data available in table'),
+        zeroRecords: _tr('No matching records found'),
+        loadingRecords: _tr('Loading...'),
+        processing: _tr('Processing...')
+    };
+}
+
 function dt() {
     $.fn.dataTable.Buttons.defaults.dom.button.className = 'btn';
 
@@ -330,6 +341,7 @@ function dt() {
     domstring = "r<'h3'>t";
 
     table = $('#rulestable').DataTable( {
+        language: dtLanguage(),
         dom: domstring,
         bSort: false,
         preDrawCallback: function( settings ) {
@@ -475,6 +487,7 @@ function dt() {
     } );
 
     geoiptable = $('#geoiptable').DataTable( {
+        language: dtLanguage(),
         dom: "Br<'h3'>t",
         bSort: false,
         preDrawCallback: function( settings ) {
