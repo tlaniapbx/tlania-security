@@ -47,9 +47,14 @@ TLANIA = "Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
 # archivos que siguen sin licencia decidible y el motivo
 REMAINING = {
     "modules/sec_fb_banned/themes/default/css/flags.css": "tercero: CSS del sprite de banderas",
-    "modules/sec_fb_banned/themes/default/images/flagssprite_small.png": "tercero: sprite de banderas",
-    "modules/sec_geoip_map/themes/default/vendor/jsvectormap/maps/world.js": "tercero: mapa de jsvectormap",
-    "modules/sec_rules/themes/default/css/chosen-sprite.png": "tercero: imagen de Chosen (Harvest)",
+}
+
+# UL-058, terceros incluidos (2026-12-04): archivos idénticos a una publicación del origen, o con su propio aviso
+# más el texto de licencia del origen; cada patrón debe resolver a la licencia del origen.
+VENDORED = {
+    "modules/sec_rules/themes/default/css/chosen-sprite.png": "MIT",
+    "modules/sec_geoip_map/themes/default/vendor/jsvectormap/maps/world.js": "MIT",
+    "modules/sec_fb_banned/themes/default/images/flagssprite_small.png": "MIT OR GPL-2.0-only",
 }
 
 files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.decode().split("\0")
@@ -111,6 +116,16 @@ if REPO_LICENSE:
     bad = [f for f in deb if resolved(f)[0] != REPO_LICENSE or not any(TLANIA in c for c in resolved(f)[1])]
     check(f"D-B: {len(deb)} Debian packaging files resolve to {REPO_LICENSE} held by Tlania", deb and not bad,
           [f"{f}: {resolved(f)}" for f in bad])
+
+vend, missing = [], []
+for k, lic in VENDORED.items():
+    rx = glob_re(k)
+    hit = [f for f in untagged if rx.match(f) and not any(glob_re(r).match(f) for r in REMAINING)]
+    if not hit: missing.append(k)
+    vend += [(f, lic) for f in hit]
+bad = [f"{f}: {resolved(f)[0]} (expected {lic})" for f, lic in vend if resolved(f)[0] != lic]
+check(f"vendored: {len(vend)} third-party files resolve to their upstream license", not bad and not missing,
+      bad + [f"no file matches {k}" for k in missing])
 
 ids = set()
 for rxs, l, c in rules:
