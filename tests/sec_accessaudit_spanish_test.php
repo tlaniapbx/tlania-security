@@ -30,6 +30,8 @@
  * derivada de los nombres de mes del catálogo general (la misma regla que el campo de fecha del
  * framework); el registro y la salida en inglés («Dec 04») no cambian.
  *
+ * REGRESIÓN-2: el mensaje «User … applied changes from …» del tipo PBX también se traduce.
+ *
  * Uso: php tests/sec_accessaudit_spanish_test.php   (estado de salida 1 ante cualquier FAIL)
  */
 $CATALOG = array();
@@ -80,6 +82,9 @@ $cases = array(
           'Navegación', 'El usuario admin visitó «PBX >> Configuración PBX» desde 10.0.0.5.'),
     array('PBX', 'User admin performed an action [Added extension 100] from 10.0.0.5.',
           'PBX', 'El usuario admin realizó una acción [Added extension 100] desde 10.0.0.5.'),
+    // REGRESIÓN-2: «Aplicar cambios» de la PBX (tlania_tlaniapbx_auth.php)
+    array('PBX', 'User admin applied changes from 10.0.0.5.',
+          'PBX', 'El usuario admin aplicó cambios desde 10.0.0.5.'),
     array('ASTCLI', "'core show version' from 10.0.0.5.",
           'Consola de Asterisk', "'core show version' desde 10.0.0.5."),
 );

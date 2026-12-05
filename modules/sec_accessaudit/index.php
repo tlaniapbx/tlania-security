@@ -307,6 +307,7 @@ function translateAuditEntry($sTipo, $sLinea)
         ),
         'PBX' => array(
             'User %s performed an action [%s] from %s.',
+            'User %s applied changes from %s.',
         ),
         'ASTCLI' => array(
             '%s from %s.',

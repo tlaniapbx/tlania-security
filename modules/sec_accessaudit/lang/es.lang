@@ -52,6 +52,7 @@ $arrLangModule=array(
 'Web Interface logout successful. Accepted logout for %s from %s.' => 'Cierre de sesión correcto en la interfaz web de %s desde %s.',
 'User %s visited "%s" from %s.' => 'El usuario %s visitó «%s» desde %s.',
 'User %s performed an action [%s] from %s.' => 'El usuario %s realizó una acción [%s] desde %s.',
+'User %s applied changes from %s.' => 'El usuario %s aplicó cambios desde %s.',
 '%s from %s.' => '%s desde %s.',
 "Show" => "Mostrar",
 );
