@@ -14,9 +14,12 @@ var chart;
 var worldMap = null;   // datos del mapa mundial de jsVectorMap, conservados por map.tpl
 
 // Redimensiona el mapa cuando cambia el tamaño de la ventana del navegador
+// El contenedor div.tlania-geomap toma el alto que queda en la ventana; el fondo y #chartdiv lo ocupan completo
 function resize() {
-    wh = $(window).height();
-    wh = wh - 120;
+    var box = $('.tlania-geomap');
+    var wh = $(window).height() - (box.length ? box.offset().top : 120) - 24;
+    if (wh < 400) wh = 400;
+    box.height(wh);
     $('#chartdiv').height(wh);
     if (chart) chart.updateSize();
 }
