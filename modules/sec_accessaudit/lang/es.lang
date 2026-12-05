@@ -53,5 +53,6 @@ $arrLangModule=array(
 'User %s visited "%s" from %s.' => 'El usuario %s visitó «%s» desde %s.',
 'User %s performed an action [%s] from %s.' => 'El usuario %s realizó una acción [%s] desde %s.',
 '%s from %s.' => '%s desde %s.',
+"Show" => "Mostrar",
 );
 ?>

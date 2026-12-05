@@ -53,6 +53,9 @@ function _moduleContent(&$smarty, $module_name)
     $smarty->assign("INSTALLNEW", _tr("Install New Certificate from Let's Encrypt"));
     $smarty->assign("INSTALL",    _tr("Install"));
     $smarty->assign("RENEW",      _tr("Renew"));
+    $smarty->assign("MSG_INCOMPLETE", _tr("Please complete all fields"));
+    $smarty->assign("PH_DOMAIN",  _tr("your.domain.com"));
+    $smarty->assign("PH_EMAIL",   _tr("myemail@mycompany.com"));
     $smarty->assign("USAGE",      _tr("Usage"));
     $smarty->assign("RENEWCERT",  _tr("Renew Certificate"));
     $smarty->assign("HASDATA",    _tr("This is your actual account and domain configuration"));

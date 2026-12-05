@@ -133,5 +133,6 @@ $arrLangModule=array(
 "Invalid order" => "Orden no válido",
 "GEOIP" => "GEOIP",
 "Wrong Mask" => "Máscara incorrecta",
+"Action" => "Acción",
 );
 ?>

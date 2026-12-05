@@ -15,7 +15,7 @@ $("#btninstall").on('click', function() {
         success: function(data) {
             if ( data == '0' ){
                 $('#loading1').html("");
-                alert("Please complete all fields");
+                alert($('#le-msg-incomplete').text());
             } else {
                 $('#loading1').html("");
                 $("#domain").val(data.domain);

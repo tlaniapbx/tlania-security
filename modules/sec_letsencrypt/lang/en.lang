@@ -41,5 +41,8 @@ $arrLangModule=array(
 "<small>Visit <strong>https://letsencrypt.org</strong> to know more about free certification process their TOS and License Agreement, this is a basic GUI for the APACHE CERTBOT and is provided as is and without warranty.If you have any questions please provide it in the forum.Don't forget to Donate to the Let's Encrypt Project</small>"=>"<small>Visit <strong>https://letsencrypt.org</strong> to know more about free certification process their TOS and License Agreement, this is a basic GUI for the APACHE CERTBOT and is provided as is and without warranty.If you have any questions please provide it in the forum.Don't forget to Donate to the Let's Encrypt Project</small>",
 "certbot is not installed"=>"certbot is not installed",
 "Install the certbot and python3-certbot-apache packages to request certificates."=>"Install the certbot and python3-certbot-apache packages to request certificates.",
+"Please complete all fields" => "Please complete all fields",
+"your.domain.com" => "your.domain.com",
+"myemail@mycompany.com" => "myemail@mycompany.com",
 );
 ?>

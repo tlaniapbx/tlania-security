@@ -27,7 +27,7 @@
     <label for="domain">{$DOMAIN}</label>
 </div>
 <div class='col-md-6'>
-    <input type="text" placeholder="your.domain.com" id="domain" name="domain" class="text ui-widget-content ui-corner-all form-control col-md-6" value="{$valuedomain}"/>
+    <input type="text" placeholder="{$PH_DOMAIN|escape:'html'}" id="domain" name="domain" class="text ui-widget-content ui-corner-all form-control col-md-6" value="{$valuedomain}"/>
 </div>
 </div>
 <br/>
@@ -36,7 +36,7 @@
     <label for="email">{$EMAIL}</label>
 </div>
 <div class='col-md-6'>
-<input type="text" placeholder="myemail@mycompany.com" id="email" name="email" class="text ui-widget-content ui-corner-all form-control col-md-6" value="{$valueemail}"/>
+<input type="text" placeholder="{$PH_EMAIL|escape:'html'}" id="email" name="email" class="text ui-widget-content ui-corner-all form-control col-md-6" value="{$valueemail}"/>
 </div>
 </div>
 {if $valueemail eq ''}
@@ -85,3 +85,4 @@
         </ul>
 </div>
 {/if}
+<span id="le-msg-incomplete" style="display:none">{$MSG_INCOMPLETE|escape:'html'}</span>
