@@ -46,10 +46,12 @@ License: Expat
 Comment: Idéntico byte a byte a chosen/chosen-sprite.png de Chosen v0.9.4 y v0.9.5.
 
 Files: modules/sec_fb_banned/themes/default/images/flagssprite_small.png
+       modules/sec_fb_banned/themes/default/css/flags.css
 Copyright: 2009 Marghoob Suleman
 License: Expat or GPL-2.0-only
 Comment: Sprite de banderas de msDropdown 4.0.0 (github.com/marghoobsuleman/ms-Dropdown), idéntico byte a byte;
- las banderas son las de famfamfam.com (Mark James), de uso libre.
+ las banderas son las de famfamfam.com (Mark James), de uso libre. flags.css deriva de dist/css/flags.css
+ de esa versión con cambios menores (decisión del propietario E-1).
 
 Files: modules/sec_rules/themes/default/js/toastr.min.js
        modules/sec_rules/themes/default/css/toastr.css
