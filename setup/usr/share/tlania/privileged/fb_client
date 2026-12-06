@@ -38,7 +38,10 @@
  *                            del equipo al ignoreip de los jails que conservan la lista
  *                            de fábrica (127.0.0.1 ::1), para que un administrador en la
  *                            red local no quede bloqueado. Las listas cambiadas
- *                            por el administrador no se tocan. Imprime las redes y recarga
+ *                            por el administrador no se tocan. Los jails de otros archivos
+ *                            jail.d/*.conf leídos antes (roundcube-auth de tlania-webmail.conf)
+ *                            reciben una sección con solo ignoreip en tlania.conf; esos
+ *                            archivos no se editan. Imprime las redes y recarga
  *                            fail2ban si cambió el archivo y está en ejecución.
  */
 
@@ -279,22 +282,63 @@ function localNets()
     if (count($nets) == 0) return 0;
     $ini = readJailFile();
     if (is_null($ini)) return 1;
-    $default = explode(' ', DEFAULT_IGNOREIP);
     $changed = 0;
     foreach ($ini['index'] as $jail => $keys) {
-        if (!isset($keys['ignoreip'])) continue;
-        $current = preg_split('/[\s,]+/', trim(preg_replace('/^[^=:]*[=:]/', '',
-            $ini['lines'][$keys['ignoreip']])), -1, PREG_SPLIT_NO_EMPTY);
-        foreach ($ini['cont'][$jail]['ignoreip'] as $n)
-            $current = array_merge($current, preg_split('/[\s,]+/', trim($ini['lines'][$n]), -1, PREG_SPLIT_NO_EMPTY));
-        // Solo la lista de fábrica (en cualquier orden); una lista cambiada se conserva
-        if (count($current) != 2 || count(array_diff($default, $current)) != 0) continue;
+        if (!hasFactoryIgnoreIp($ini, $jail)) continue;
         setValue($ini, $jail, 'ignoreip', DEFAULT_IGNOREIP.' '.implode(' ', $nets));
+        $changed++;
+    }
+    /* R-30: jails de otros archivos de jail.d, como roundcube-auth (tlania-webmail.conf, que
+     * escribe tlania-email_admin y que vuelve a escribir con la lista de fábrica). Ese archivo no
+     * se edita: fail2ban lee jail.d/*.conf en orden alfabético, así que a los que se leen antes
+     * que tlania.conf se les agrega aquí una sección con solo ignoreip, que prevalece. */
+    $added = array();
+    foreach (otherJailFiles() as $path) {
+        $other = readJailFile($path);
+        if (is_null($other)) continue;
+        foreach (array_keys($other['index']) as $jail) {
+            if ($jail == 'DEFAULT' || $jail == 'INCLUDES' || isset($ini['index'][$jail])
+                || isset($added[$jail]) || !hasFactoryIgnoreIp($other, $jail)) continue;
+            $added[$jail] = basename($path);
+        }
+    }
+    foreach ($added as $jail => $file) {
+        $ini['lines'][] = '';
+        $ini['lines'][] = "# $jail de jail.d/$file: fb_client localnets agrega aquí las redes locales";
+        $ini['lines'][] = "[$jail]";
+        $ini['lines'][] = 'ignoreip = '.DEFAULT_IGNOREIP.' '.implode(' ', $nets);
         $changed++;
     }
     if ($changed == 0) return 0;
     if (!writeJailFile($ini)) return 1;
     return isActive() ? reload() : 0;
+}
+
+// TRUE si el ignoreip de $jail en $ini es exactamente la lista de fábrica (en cualquier orden)
+function hasFactoryIgnoreIp(array $ini, $jail)
+{
+    if (!isset($ini['index'][$jail]['ignoreip'])) return FALSE;
+    $current = preg_split('/[\s,]+/', trim(preg_replace('/^[^=:]*[=:]/', '',
+        $ini['lines'][$ini['index'][$jail]['ignoreip']])), -1, PREG_SPLIT_NO_EMPTY);
+    foreach ($ini['cont'][$jail]['ignoreip'] as $n)
+        $current = array_merge($current, preg_split('/[\s,]+/', trim($ini['lines'][$n]), -1, PREG_SPLIT_NO_EMPTY));
+    // una lista cambiada por el administrador se conserva
+    return count($current) == 2 && count(array_diff(explode(' ', DEFAULT_IGNOREIP), $current)) == 0;
+}
+
+// Archivos regulares jail.d/*.conf que fail2ban lee antes de tlania.conf (orden alfabético)
+function otherJailFiles()
+{
+    $files = glob(dirname(JAIL_FILE).'/*.conf');
+    if ($files === FALSE) return array();
+    sort($files, SORT_STRING);
+    $r = array();
+    foreach ($files as $f) {
+        if (strcmp(basename($f), basename(JAIL_FILE)) >= 0) continue;
+        if (is_link($f) || !is_file($f)) continue;
+        $r[] = $f;
+    }
+    return $r;
 }
 
 /* Redes privadas IPv4 (RFC 1918) de las interfaces del equipo, en forma red/prefijo y
@@ -332,11 +376,11 @@ function localNetworks(array $ifaces)
  * las une el configparser de fail2ban), 'end' es la última línea de cada
  * sección y 'append' los ajustes nuevos escritos después de ella. Las claves distinguen
  * mayúsculas, como las lee fail2ban. */
-function readJailFile()
+function readJailFile($path = JAIL_FILE)
 {
-    $content = @file_get_contents(JAIL_FILE);
+    $content = @file_get_contents($path);
     if ($content === FALSE) {
-        fwrite(STDERR, "ERR: unable to read ".JAIL_FILE."\n");
+        fwrite(STDERR, "ERR: unable to read $path\n");
         return NULL;
     }
     $ini = array('lines' => array(), 'index' => array(), 'cont' => array(), 'end' => array(), 'append' => array());
