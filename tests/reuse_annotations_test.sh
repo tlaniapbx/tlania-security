@@ -106,7 +106,7 @@ lic, cr = resolved("modules/sec_fb_banned/themes/default/css/flags.css")
 ok = lic == "MIT OR GPL-2.0-only" and any("Marghoob Suleman" in c for c in cr)
 check("E-1: flags.css is MIT OR GPL-2.0-only held by Marghoob Suleman", ok, [] if ok else [str((lic, cr))])
 
-art = [f for f in untagged if re.fullmatch(r"docs/images/[^/]+\.webp", f)]
+art = [f for f in untagged if re.fullmatch(r"docs/images/[^/]+\.(webp|png)", f)]
 bad = [f for f in art if resolved(f)[0] != "CC-BY-SA-4.0" or not any(TLANIA in c for c in resolved(f)[1])]
 check(f"D-D: {len(art)} brand art files in docs/images resolve to CC-BY-SA-4.0 held by Tlania", not bad,
       [f"{f}: {resolved(f)}" for f in bad])

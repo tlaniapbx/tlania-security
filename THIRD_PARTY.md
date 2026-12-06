@@ -20,7 +20,7 @@ incluido no la declara.
 
 - **amCharts 4** (4.10.17, licencia gratuita «linkware» con cláusula de no venta, no OSI) se eliminó antes de la primera versión pública. El mapa de GeoIP usa ahora jsVectorMap 1.7.0 (MIT, del paquete npm `jsvectormap`); su mapa `world` viene dentro del mismo paquete MIT. Los nombres de los países los da el navegador (`Intl.DisplayNames`), por lo que no se incluyen datos geográficos traducidos.
 - **Licencias originales confirmadas:** toastr 2.1.3 es MIT (su `package.json`; el texto del `LICENSE` original se incluye junto al script) y DataTables Select es MIT (`License.txt` original, incluido junto al CSS).
-- **Mapa del mundo de jsVectorMap:** `maps/world.js` es idéntico byte a byte a `dist/maps/world.js` del paquete npm jsvectormap 1.7.0, cuyo `LICENSE` y `package.json` dicen MIT; `REUSE.toml` lo registra como MIT (UL-058, `AUDIT-REPORT.md` 13.8 de tlania-distro). El paquete no documenta aparte el origen de la geometría.
+- **Mapa del mundo de jsVectorMap:** `maps/world.js` es idéntico byte a byte a `dist/maps/world.js` del paquete npm jsvectormap 1.7.0, cuyo `LICENSE` y `package.json` dicen MIT; `REUSE.toml` lo registra como MIT (`AUDIT-REPORT.md` 13.8 de tlania-distro). El paquete no documenta aparte el origen de la geometría.
 - **Imágenes:** los iconos de la interfaz y las capturas de la ayuda son material heredado de Issabel/Elastix sin aviso por archivo; su licencia es NOASSERTION (`media-inventory.csv` en tlania-distro) y `REUSE.toml` las asigna a `LicenseRef-Tlania-Unresolved`.
 
 ## Verificación cruzada

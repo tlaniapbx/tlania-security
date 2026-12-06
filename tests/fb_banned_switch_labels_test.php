@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * SEG-019 (validación de beta.1), segunda parte: la página de IP bloqueadas de Fail2Ban
+ * En la validación de beta.1 (segunda parte), la página de IP bloqueadas de Fail2Ban
  * (menu=sec_fb_banned) cargaba las mismas copias fb_allowed.js y remote.js, con interruptores de
  * etiqueta fija «On» en inglés. Ninguno de sus selectores (chkoldavailability, chkoldecho,
  * #SMTP_Server…) existe en esta página, que solo tiene la tabla de IP con casillas por fila y el

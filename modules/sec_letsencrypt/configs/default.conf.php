@@ -5,7 +5,7 @@
  * https://github.com/tlaniapbx
  * Based on Issabel 5
  *
- * Modified by Tlania: the module names itself and uses no database (it was a copy of the retired Meet configuration).
+ * Modificado por Tlania: el módulo se nombra a sí mismo y no usa base de datos (era una copia de la configuración de Meet, que se retiró).
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
  *
  * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation

@@ -217,7 +217,7 @@ ok($rc === 0 && file_get_contents($jailFile) ===
 $c = parseF2bConf($jailFile);
 ok($c['sshd']['ignoreip'] === '203.0.113.9' && $c['sshd']['maxretry'] === '5', 'setjail: fail2ban reads the new ignoreip only');
 
-/* localnets (SEG-005): las redes privadas (RFC 1918) de las interfaces del equipo se
+/* localnets: las redes privadas (RFC 1918) de las interfaces del equipo se
  * agregan a la lista blanca de los jails que conservan la de fábrica (127.0.0.1 ::1);
  * las listas que el administrador cambió no se tocan. Las interfaces vienen de
  * net_get_interfaces(), que la prueba sustituye por un arreglo fijo. */

@@ -113,7 +113,7 @@ func TestInvalidOrIPv6SourceIsRejected(t *testing.T) {
 	}
 }
 
-// The printed line is the one the client always printed: before sending, with the payload and a blank line.
+// La línea que se imprime es la misma que el cliente siempre ha impreso: antes de enviar, con la carga útil y una línea en blanco.
 func TestOutputKeepsTheOriginalLine(t *testing.T) {
 	l := listen(t)
 	var out bytes.Buffer

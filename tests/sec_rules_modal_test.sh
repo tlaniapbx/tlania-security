@@ -2,11 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
 # shellcheck disable=SC2015  # pass/fail never fail
-# sec_rules: the rule dialog is a Bootstrap modal (position: fixed). The module used to set its "top" to the scroll
-# position of the window, a trick for absolutely positioned dialogs of old Bootstrap: with the dialog in <body> (the
-# shell moves it there, see tests/theme_modal_test.sh of tlania-framework) it sent the dialog off screen whenever the
-# page was scrolled, and its Guardar and Cancelar buttons could not be reached (web interface test, SEG-002).
-# También se comprueban los mensajes toastr (SEG-003) y el tema oscuro de los selectores Chosen del diálogo (SEG-007).
+# sec_rules: el diálogo de reglas es un modal de Bootstrap (position: fixed). El módulo solía asignar a su «top» la
+# posición de desplazamiento de la ventana, un truco para los diálogos con posición absoluta de las versiones antiguas
+# de Bootstrap. Con el diálogo dentro de <body> (el shell lo mueve ahí; vea tests/theme_modal_test.sh de
+# tlania-framework), ese truco lo sacaba de la pantalla cuando la página estaba desplazada y no se podía llegar a sus
+# botones Guardar y Cancelar.
+# También se comprueban los mensajes toastr y el tema oscuro de los selectores Chosen del diálogo.
 JS="${JS:-modules/sec_rules/themes/default/js/javascript.js}"
 fails=0
 pass() { echo "PASS: $1"; }

@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * SEG-019 (validación de beta.1): la página de Fail2Ban (menu=sec_fb_admin) cargaba fb_allowed.js y
+ * En la validación de beta.1, la página de Fail2Ban (menu=sec_fb_admin) cargaba fb_allowed.js y
  * remote.js, copiados de otros módulos, con interruptores de etiqueta fija «On» en inglés. Ninguno de sus
  * selectores (chkoldavailability, chkoldecho, #SMTP_Server…) existe en esta página: el único campo de
  * casilla es «Habilitado» de la jaula (chkoldenabled), que se dibuja como casilla normal. Se quitan esos
