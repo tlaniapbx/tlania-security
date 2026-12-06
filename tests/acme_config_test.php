@@ -269,6 +269,16 @@ check(strpos($out.$err, 'example_fake_token') === FALSE, 'telegram-save prints n
 list($rc) = ac(array('telegram-save'), "chat_id=@mi_canal\n");
 check($rc == 0 && file_get_contents("$CONF/telegram.conf") === "bot_token=$TOKEN\nchat_id=@mi_canal\n",
     'chat_id alone keeps the saved token');
+// api_url (que tlania-notify también lee) se conserva si es válido; uno no válido se descarta
+file_put_contents("$CONF/telegram.conf", "bot_token=$TOKEN\nchat_id=@mi_canal\napi_url=https://tg.example.org\n");
+list($rc) = ac(array('telegram-save'), "chat_id=-100123\n");
+check($rc == 0 && file_get_contents("$CONF/telegram.conf") === "bot_token=$TOKEN\nchat_id=-100123\napi_url=https://tg.example.org\n",
+    'telegram-save keeps a valid saved api_url');
+file_put_contents("$CONF/telegram.conf", "bot_token=$TOKEN\nchat_id=-100123\napi_url=file:///etc/passwd\n");
+list($rc) = ac(array('telegram-save'), "chat_id=-100123\n");
+check($rc == 0 && file_get_contents("$CONF/telegram.conf") === "bot_token=$TOKEN\nchat_id=-100123\n",
+    'telegram-save drops an invalid saved api_url');
+list($rc) = ac(array('telegram-save'), "chat_id=@mi_canal\n");   // el estado de abajo espera este chat
 
 // ===================================================================== status
 echo "--- status\n";

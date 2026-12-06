@@ -457,15 +457,19 @@ function ac_telegram_save()
     if (isset($kv['bot_token'])) {
         if (!ac_valid_token($kv['bot_token'])) return ac_fail(AC_INVALID, 'invalid bot_token');
         $token = $kv['bot_token'];
-    } else {
-        $saved = ac_read_kv_file('telegram.conf');
+    }
+    $saved = ac_read_kv_file('telegram.conf');
+    if (!isset($kv['bot_token'])) {
         if (!isset($saved['bot_token']) || !ac_valid_token($saved['bot_token']))
             return ac_fail(AC_INVALID, 'no bot_token given and none saved');
         $token = $saved['bot_token'];
     }
+    $content = "bot_token=$token\nchat_id={$kv['chat_id']}\n";
+    // tlania-notify también lee api_url: se conserva si el guardado es válido (https, sin ruta)
+    if (isset($saved['api_url']) && !is_null($api = ac_valid_url($saved['api_url']))) $content .= "api_url=$api\n";
     $dir = ac_conf_dir();
     if (is_null($dir)) return AC_ERROR;
-    return ac_replace_file("$dir/telegram.conf", "bot_token=$token\nchat_id={$kv['chat_id']}\n", 0600) ? AC_OK : AC_ERROR;
+    return ac_replace_file("$dir/telegram.conf", $content, 0600) ? AC_OK : AC_ERROR;
 }
 
 function ac_telegram_test()
