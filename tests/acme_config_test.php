@@ -218,6 +218,11 @@ check($rc == 3, "an existing account is not replaced without \"replace\" (rc $rc
 check(json_decode(file_get_contents("$CONF/acmedns.json"), TRUE)['pbx.example.com']['subdomain'] === $ACC['subdomain'], 'existing account kept');
 list($rc) = ac(array('import', 'pbx.example.com', 'replace'), json_encode($ACC));
 check($rc == 0, 'import with "replace" overwrites the account');
+// una cuenta por central: importar para otro dominio tampoco borra la cuenta guardada sin "replace"
+list($rc) = ac(array('import', 'other.example.com'), json_encode($ACC));
+check($rc == 3, "an account for another domain is not replaced without \"replace\" (rc $rc)");
+check(array_keys(json_decode(file_get_contents("$CONF/acmedns.json"), TRUE)) === array('pbx.example.com'),
+    'the saved account of pbx.example.com is kept when importing another domain');
 
 // ===================================================================== save
 echo "--- save\n";

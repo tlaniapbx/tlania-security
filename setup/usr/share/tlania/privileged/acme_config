@@ -247,7 +247,8 @@ function ac_conf_dir()
         $old = umask(077);
         $ok = @mkdir($dir, 0700);
         umask($old);
-        if (!$ok) {
+        clearstatcache();
+        if (!$ok && !is_dir($dir)) {   // otra llamada simultánea pudo crearlo
             fwrite(STDERR, "ERR: cannot create $dir\n");
             return NULL;
         }
@@ -384,12 +385,13 @@ function ac_status()
     return AC_OK;
 }
 
-/** Guarda $account para $domain en acmedns.json (reemplaza el archivo: una cuenta por central). */
+/** Guarda $account para $domain en acmedns.json (reemplaza el archivo: una cuenta por central). Sin
+ *  $replace no borra ninguna cuenta guardada, sea del mismo dominio o de otro. */
 function ac_store_account($domain, array $account, $serverUrl, $replace)
 {
     $accounts = ac_read_accounts();
-    if (!$replace && isset($accounts[$domain]))
-        return ac_fail(AC_EXISTS, "an acme-dns account for $domain already exists (use replace)");
+    if (!$replace && !empty($accounts))
+        return ac_fail(AC_EXISTS, 'an acme-dns account already exists for '.implode(', ', array_keys($accounts)).' (use replace)');
     $dir = ac_conf_dir();
     if (is_null($dir)) return AC_ERROR;
     $entry = array(
@@ -407,8 +409,9 @@ function ac_store_account($domain, array $account, $serverUrl, $replace)
 
 function ac_register($url, $domain, $replace)
 {
-    if (!$replace && isset(ac_read_accounts()[$domain]))
-        return ac_fail(AC_EXISTS, "an acme-dns account for $domain already exists (use replace)");
+    $accounts = ac_read_accounts();
+    if (!$replace && !empty($accounts))
+        return ac_fail(AC_EXISTS, 'an acme-dns account already exists for '.implode(', ', array_keys($accounts)).' (use replace)');
     if (!is_executable(ac_path('curl'))) return ac_fail(AC_ERROR, 'curl is not installed');
     $argv = array('curl', '--silent', '--show-error', '--fail', '--proto', '=https',
         '--connect-timeout', '10', '--max-time', '30', '--max-filesize', (string)AC_MAX_INPUT,
@@ -423,7 +426,8 @@ function ac_register($url, $domain, $replace)
     if ($rc != 0) return ac_fail(AC_ERROR, "acme-dns registration at $url failed (curl $rc): ".trim($err));
     $account = ac_account($out);
     if (is_null($account)) return ac_fail(AC_ERROR, "acme-dns at $url did not return a valid account");
-    return ac_store_account($domain, $account, $url, TRUE);
+    // se vuelve a revisar al guardar: otra llamada pudo guardar una cuenta durante el alta
+    return ac_store_account($domain, $account, $url, $replace);
 }
 
 function ac_save()

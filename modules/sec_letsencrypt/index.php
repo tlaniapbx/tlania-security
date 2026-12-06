@@ -131,7 +131,7 @@ function le_assign_acme_wizard($smarty)
                 'a_missing'         => _tr("The domain has no A record yet. Create it in your DNS and try again in a few minutes."),
                 'registered'        => _tr("The acme-dns account was created. Create the CNAME record shown below."),
                 'imported'          => _tr("The acme-dns account was imported. Create the CNAME record shown below."),
-                'account_exists'    => _tr("There is already an acme-dns account for this domain. Check \"Replace the existing account\" to change it; the CNAME record will change too."),
+                'account_exists'    => _tr("This PBX already has a saved acme-dns account. Check \"Replace the existing account\" to change it; the CNAME record will change too."),
                 'register_failed'   => _tr("The acme-dns server could not create the account:"),
                 'import_failed'     => _tr("The account could not be saved."),
                 'no_account'        => _tr("Create or import the acme-dns account first."),
