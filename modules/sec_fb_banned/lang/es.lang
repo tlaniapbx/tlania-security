@@ -45,5 +45,6 @@ $arrLangModule=array(
 "Validation Error" => "Error de validación",
 "Rejected IP" => "IP rechazadas",
 "Geolocation data provided either by %s or %s" => "Datos de geolocalización proporcionados por %s o %s",
+"Could not unban" => "No se pudo desbloquear",
 );
 ?>

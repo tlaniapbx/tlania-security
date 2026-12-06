@@ -34,7 +34,7 @@
         <td align="left">{$bantime.INPUT}</td>
     </tr>
     <tr {$type_style} class="letra12" >
-        <td align="left"><b>{$ignoreip.LABEL}: {if $MODE ne "view"}<span  class="required">*</span>{/if}</b></td>
+        <td align="left"><b>{$ignoreip.LABEL}:</b></td>
         <td align="left">{$ignoreip.INPUT}</td>
     </tr>
     <tr {$type_style} class="letra12">
