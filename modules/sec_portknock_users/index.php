@@ -165,7 +165,7 @@ function addRemovePortsUser($smarty, $module_name, $local_templates_dir, $pDB, $
     $userlist = $pACL->getUsers();
     $cbo_users = array();
     foreach ($userlist as $userinfo) {
-    	$cbo_users[$userinfo[0]] = $userinfo[1].' - '.$userinfo[2];
+    	$cbo_users[$userinfo[0]] = paloSantoPortKnockUsers::userLabel($userinfo[1], $userinfo[2]);
     }
     
     // Verificar si el usuario existe
