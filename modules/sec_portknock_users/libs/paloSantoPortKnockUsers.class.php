@@ -97,6 +97,16 @@ class paloSantoPortKnockUsers
     }
     
     /**
+     * Etiqueta de un usuario en la lista de usuarios: «login - nombre», o solo «login» cuando el
+     * usuario no tiene nombre (sin guion colgante, p. ej. «admin»).
+     */
+    static function userLabel($login, $name)
+    {
+        $name = trim((string)$name);
+        return ($name === '') ? (string)$login : $login.' - '.$name;
+    }
+
+    /**
      * Usuarios de $ids que todavía no pueden tocar porque no tienen clave de knock:
      * acl_user.md5_password no es un hash MD5 (32 dígitos hexadecimales, el mismo criterio
      * que tlania-portknock-validate). paloACL solo guarda md5(password) al iniciar sesión o al
