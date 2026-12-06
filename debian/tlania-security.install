@@ -16,3 +16,4 @@ setup/etc/fail2ban/action.d/nftables-tlania.conf etc/fail2ban/action.d
 setup/etc/fail2ban/filter.d/asterisk-ami.conf etc/fail2ban/filter.d
 setup/etc/fail2ban/filter.d/tlania-gui.conf etc/fail2ban/filter.d
 setup/usr/src/portknock-client-sample/portknock-client.go usr/src/portknock-client-sample
+setup/usr/lib/NetworkManager/dispatcher.d/tlania-f2b-localnets usr/lib/NetworkManager/dispatcher.d

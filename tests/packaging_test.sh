@@ -120,7 +120,8 @@ for u in tlania-firewall tlania-portknock; do
     ev "unit $u.service in /usr/lib/systemd/system" 'has /usr/lib/systemd/system/$u.service'
 done
 for f in /usr/libexec/tlania-f2b-nft /usr/libexec/tlania-portknock-launcher /usr/bin/tlania-portknock-cleanup \
-         /usr/bin/tlania-portknock-validate /etc/cron.daily/renewssl /etc/cron.daily/purgeattacks; do
+         /usr/bin/tlania-portknock-validate /etc/cron.daily/renewssl /etc/cron.daily/purgeattacks \
+         /usr/lib/NetworkManager/dispatcher.d/tlania-f2b-localnets; do
     ev "$f shipped root 0755" '[ "$(mode $f)" = "-rwxr-xr-x" ]'
 done
 for h in acme_config anonymoussip fb_client fwconfig manage_geoip_key setadminpwd ssl_certbot; do
