@@ -6,11 +6,10 @@
 {/if}
 {if $NO_HOSTNAME_NOTICE ne ''}
 <br/>
-<div class="alert alert-danger">
+<div class="alert alert-warning">
 {$NO_HOSTNAME_NOTICE}
 </div>
-
-{else}
+{/if}
 
 <div class="box-header well span5">
 
@@ -84,5 +83,4 @@
             <li class="list-group-item list-group-item-warning">{$STEP11}</li>
         </ul>
 </div>
-{/if}
 <span id="le-msg-incomplete" style="display:none">{$MSG_INCOMPLETE|escape:'html'}</span>

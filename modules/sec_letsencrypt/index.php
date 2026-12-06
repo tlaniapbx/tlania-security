@@ -30,7 +30,8 @@ function _moduleContent(&$smarty, $module_name)
     }
 
     $sHostname = is_readable("/etc/hostname") ? trim(file_get_contents("/etc/hostname")) : '';
-    $smarty->assign("valuedomain", htmlspecialchars($sHostname, ENT_QUOTES, 'UTF-8'));
+    // Un nombre de host corto ("tlania") no sirve para Let's Encrypt: campo vacío
+    $smarty->assign("valuedomain", htmlspecialchars(le_prefill_domain($sHostname), ENT_QUOTES, 'UTF-8'));
     $smarty->assign("valueemail", "");
 
     // Sin ServerName en el vhost SSL: se agrega uno (certbot lo necesita). El

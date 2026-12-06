@@ -54,6 +54,13 @@ function le_valid_domain($s)
     return $s;
 }
 
+/** Valor inicial del campo Dominio: el nombre de host solo si es un FQDN válido, si no "". */
+function le_prefill_domain($hostname)
+{
+    $domain = le_valid_domain($hostname);
+    return is_null($domain) ? '' : $domain;
+}
+
 /** Dirección de correo en ASCII imprimible (sin espacios ni saltos de línea) o NULL. */
 function le_valid_email($s)
 {
