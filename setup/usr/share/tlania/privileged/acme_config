@@ -1,0 +1,484 @@
+#!/usr/bin/php
+<?php
+/*
+ * Tlania PBX
+ * Open Source IP Telephony and Unified Communications
+ * https://github.com/tlaniapbx
+ * Based on Issabel 5
+ *
+ * Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+/*
+ * Helper privilegiado (se ejecuta como root mediante tlania-helper/sudo) del asistente DNS-01
+ * de la página Let's Encrypt. Solo guarda la configuración en /etc/tlania/acme; nunca emite
+ * certificados.
+ *
+ *  status                       imprime la configuración guardada (clave=valor), sin secretos:
+ *                               domain, email, server, staging, method, fulldomain, account,
+ *                               telegram, chat_id
+ *  register URL DOMAIN [replace]  da de alta una cuenta en el acme-dns URL (POST URL/register
+ *                               con curl, tiempo límite y verificación TLS) y la guarda en
+ *                               acmedns.json para DOMAIN
+ *  import DOMAIN [replace]      guarda la cuenta leída de stdin (JSON de /register: username,
+ *                               password, subdomain, fulldomain)
+ *  save                         guarda acme.conf con domain, email, server y staging leídos
+ *                               de stdin (clave=valor); agrega method=dns-01
+ *  telegram-save                guarda telegram.conf con bot_token y chat_id leídos de stdin;
+ *                               sin bot_token conserva el token guardado
+ *  telegram-test                ejecuta "tlania-notify --test" (paquete tlania-acme-client)
+ *
+ * Archivos (dueño root): /etc/tlania/acme (0700), acme.conf, acmedns.json (0600, formato de
+ * almacenamiento de lego: {"dominio": {username, password, fulldomain, subdomain, server_url}}),
+ * telegram.conf (0600, el formato que lee tlania-notify). Se escriben con un archivo temporal y
+ * un rename: un enlace simbólico plantado se reemplaza, nunca se sigue.
+ *
+ * Los secretos (contraseña de acme-dns, token de Telegram) llegan por stdin o en la respuesta de
+ * acme-dns; nunca van en argv de ningún programa ni se imprimen. Cada argumento se valida con una
+ * lista de permitidos anclada; los programas se ejecutan con un array argv (sin shell).
+ *
+ * Salida: 0 bien; 1 error; 2 dato no válido; 3 ya hay una cuenta (use "replace");
+ *         4 tlania-notify no está instalado; 64 uso incorrecto.
+ */
+
+// Rutas de programas y archivos. Solo puede sobrescribirlas el código que incluye este archivo
+// (la suite de pruebas); nunca desde la línea de comandos ni desde el entorno.
+function ac_path($key)
+{
+    static $defaults = array(
+        'conf_dir'    => '/etc/tlania/acme',
+        'curl'        => '/usr/bin/curl',
+        'notify'      => '/usr/bin/tlania-notify',
+        'curl_cacert' => NULL,   // NULL: almacén de CA del sistema
+    );
+    if (isset($GLOBALS['TLANIA_PRIV_PATHS']) && array_key_exists($key, $GLOBALS['TLANIA_PRIV_PATHS']))
+        return $GLOBALS['TLANIA_PRIV_PATHS'][$key];
+    return $defaults[$key];
+}
+
+define('AC_OK', 0);
+define('AC_ERROR', 1);
+define('AC_INVALID', 2);
+define('AC_EXISTS', 3);
+define('AC_NO_NOTIFY', 4);
+define('AC_USAGE', 64);
+define('AC_MAX_INPUT', 65536);
+
+if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
+    exit(ac_main($argv));
+}
+
+function ac_main(array $argv)
+{
+    $verb = isset($argv[1]) ? $argv[1] : '';
+    $args = array_slice($argv, 2);
+    switch ($verb) {
+    case 'status':
+        if (count($args) != 0) return ac_usage();
+        return ac_status();
+    case 'register':
+        if (count($args) < 2 || count($args) > 3) return ac_usage();
+        $url = ac_valid_url($args[0]);
+        if (is_null($url)) return ac_fail(AC_INVALID, 'invalid acme-dns URL (https:// only)');
+        $domain = ac_valid_domain($args[1]);
+        if (is_null($domain)) return ac_fail(AC_INVALID, 'invalid domain');
+        if (isset($args[2]) && $args[2] !== 'replace') return ac_fail(AC_INVALID, 'invalid argument: '.$args[2]);
+        return ac_register($url, $domain, isset($args[2]));
+    case 'import':
+        if (count($args) < 1 || count($args) > 2) return ac_usage();
+        $domain = ac_valid_domain($args[0]);
+        if (is_null($domain)) return ac_fail(AC_INVALID, 'invalid domain');
+        if (isset($args[1]) && $args[1] !== 'replace') return ac_fail(AC_INVALID, 'invalid argument: '.$args[1]);
+        $in = ac_read_stdin();
+        $account = is_null($in) ? NULL : ac_account($in);
+        if (is_null($account)) return ac_fail(AC_INVALID, 'stdin is not a valid acme-dns account (username, password, subdomain, fulldomain)');
+        return ac_store_account($domain, $account, NULL, isset($args[1]));
+    case 'save':
+        if (count($args) != 0) return ac_usage();
+        return ac_save();
+    case 'telegram-save':
+        if (count($args) != 0) return ac_usage();
+        return ac_telegram_save();
+    case 'telegram-test':
+        if (count($args) != 0) return ac_usage();
+        return ac_telegram_test();
+    default:
+        return ac_usage();
+    }
+}
+
+function ac_usage()
+{
+    fwrite(STDERR, "usage: acme_config status|register URL DOMAIN [replace]|import DOMAIN [replace]|save|telegram-save|telegram-test\n");
+    return AC_USAGE;
+}
+
+function ac_fail($rc, $msg)
+{
+    fwrite(STDERR, "ERR: $msg\n");
+    return $rc;
+}
+
+// ------------------------------------------------------------------ validación
+
+/** Un nombre DNS ASCII en minúsculas con al menos dos etiquetas, sin comodín. */
+function ac_valid_domain($s)
+{
+    if (!is_string($s)) return NULL;
+    $s = strtolower($s);
+    if (strlen($s) > 253) return NULL;
+    if (!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/D', $s))
+        return NULL;
+    return $s;
+}
+
+function ac_valid_email($s)
+{
+    if (!is_string($s) || strlen($s) > 254) return NULL;
+    if (!preg_match('/^[\x21-\x7e]+$/D', $s)) return NULL;
+    if (filter_var($s, FILTER_VALIDATE_EMAIL) === FALSE) return NULL;
+    return $s;
+}
+
+/** "https://host[:puerto]" (host: nombre DNS o IPv4), sin ruta, usuario ni consulta. */
+function ac_valid_url($s)
+{
+    if (!is_string($s)) return NULL;
+    $s = strtolower($s);
+    if (!preg_match('#^https://([a-z0-9.-]{1,253})(?::([0-9]{1,5}))?/?$#D', $s, $m)) return NULL;
+    if (is_null(ac_valid_domain($m[1])) && filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === FALSE) return NULL;
+    $url = 'https://'.$m[1];
+    if (isset($m[2]) && $m[2] !== '') {
+        if ((int)$m[2] < 1 || (int)$m[2] > 65535) return NULL;
+        $url .= ':'.(int)$m[2];
+    }
+    return $url;
+}
+
+function ac_valid_token($s)
+{
+    return is_string($s) && preg_match('/^[0-9]{1,20}:[A-Za-z0-9_-]{20,100}$/D', $s) === 1;
+}
+
+function ac_valid_chat($s)
+{
+    return is_string($s) && preg_match('/^(?:-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/D', $s) === 1;
+}
+
+/** Cuenta de acme-dns validada: array(username, password, subdomain, fulldomain) o NULL. */
+function ac_account($json)
+{
+    if (!is_string($json) || strlen($json) > AC_MAX_INPUT) return NULL;
+    $a = json_decode($json, TRUE);
+    if (!is_array($a) || array_keys($a) === range(0, count($a) - 1)) return NULL;
+    if (count(array_diff(array_keys($a), array('username', 'password', 'subdomain', 'fulldomain', 'allowfrom'))) > 0) return NULL;
+    foreach (array('username', 'password', 'subdomain', 'fulldomain') as $k)
+        if (!isset($a[$k]) || !is_string($a[$k])) return NULL;
+    if (isset($a['allowfrom']) && !(is_array($a['allowfrom']) && ($a['allowfrom'] === array()
+        || array_keys($a['allowfrom']) === range(0, count($a['allowfrom']) - 1)))) return NULL;
+    $uuid = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/D';
+    $username = strtolower($a['username']);
+    $subdomain = strtolower($a['subdomain']);
+    if (!preg_match($uuid, $username) || !preg_match($uuid, $subdomain)) return NULL;
+    if (!preg_match('/^[A-Za-z0-9_-]{20,128}$/D', $a['password'])) return NULL;
+    $full = ac_valid_domain(rtrim($a['fulldomain'], '.'));
+    if (is_null($full) || strpos($full, "$subdomain.") !== 0) return NULL;
+    return array('username' => $username, 'password' => $a['password'], 'subdomain' => $subdomain, 'fulldomain' => $full);
+}
+
+/** stdin completo (hasta 64 KiB) o NULL si es más grande. */
+function ac_read_stdin()
+{
+    $in = stream_get_contents(STDIN, AC_MAX_INPUT + 1);
+    if (!is_string($in) || strlen($in) > AC_MAX_INPUT) return NULL;
+    return $in;
+}
+
+/**
+ * Líneas "clave=valor" de stdin: solo claves de $allowed, sin repetir. Devuelve el arreglo o
+ * NULL si hay una línea mal formada, una clave desconocida o repetida.
+ */
+function ac_parse_kv($in, array $allowed)
+{
+    if (!is_string($in)) return NULL;
+    $r = array();
+    foreach (explode("\n", $in) as $line) {
+        $line = rtrim($line, "\r");
+        if ($line === '') continue;
+        if (!preg_match('/^([a-z_]+)=(.*)$/D', $line, $m)) return NULL;
+        if (!in_array($m[1], $allowed, TRUE) || array_key_exists($m[1], $r)) return NULL;
+        $r[$m[1]] = $m[2];
+    }
+    return $r;
+}
+
+// ------------------------------------------------------------------ archivos
+
+/**
+ * Directorio de configuración, creado con modo 0700 (y ajustado a 0700 si ya existía), o NULL.
+ * Un enlace simbólico en su lugar se rechaza.
+ */
+function ac_conf_dir()
+{
+    $dir = ac_path('conf_dir');
+    if (is_link($dir)) {
+        fwrite(STDERR, "ERR: $dir is a symbolic link\n");
+        return NULL;
+    }
+    if (!is_dir($dir)) {
+        $parent = dirname($dir);
+        if (!is_dir($parent) && !@mkdir($parent, 0755, TRUE)) {
+            fwrite(STDERR, "ERR: cannot create $parent\n");
+            return NULL;
+        }
+        $old = umask(077);
+        $ok = @mkdir($dir, 0700);
+        umask($old);
+        clearstatcache();
+        if (!$ok && !is_dir($dir)) {   // otra llamada simultánea pudo crearlo
+            fwrite(STDERR, "ERR: cannot create $dir\n");
+            return NULL;
+        }
+    }
+    if ((fileperms($dir) & 0777) !== 0700 && !@chmod($dir, 0700)) {
+        fwrite(STDERR, "ERR: cannot set mode 0700 on $dir\n");
+        return NULL;
+    }
+    if (function_exists('posix_geteuid') && posix_geteuid() == 0) {
+        @chown($dir, 0);
+        @chgrp($dir, 0);
+    }
+    return $dir;
+}
+
+/**
+ * Reemplaza $path de forma atómica con $content: archivo temporal creado de forma exclusiva
+ * (O_EXCL, nunca a través de un enlace simbólico) en el mismo directorio con el modo final,
+ * luego rename sobre el destino.
+ */
+function ac_replace_file($path, $content, $mode)
+{
+    $dir = dirname($path);
+    $tmp = NULL;
+    $fh = FALSE;
+    $oldmask = umask(0777 & ~$mode);
+    for ($i = 0; $i < 10 && is_null($tmp); $i++) {
+        $cand = $dir.'/.'.basename($path).'.tmp'.bin2hex(random_bytes(6));
+        $fh = @fopen($cand, 'x');
+        if ($fh !== FALSE) $tmp = $cand;
+    }
+    umask($oldmask);
+    if (is_null($tmp)) {
+        fwrite(STDERR, "ERR: cannot create a temporary file for $path\n");
+        return FALSE;
+    }
+    $ok = (fwrite($fh, $content) === strlen($content)) && fflush($fh);
+    fclose($fh);
+    if ($ok) $ok = @chmod($tmp, $mode);
+    if ($ok) $ok = rename($tmp, $path);
+    if (!$ok) {
+        @unlink($tmp);
+        fwrite(STDERR, "ERR: failed to write $path\n");
+        return FALSE;
+    }
+    return TRUE;
+}
+
+/** Contenido de un archivo regular (no enlace simbólico) del directorio de configuración, o NULL. */
+function ac_read_conf_file($name)
+{
+    $path = ac_path('conf_dir').'/'.$name;
+    if (is_link($path) || !is_file($path)) return NULL;
+    $s = @file_get_contents($path, FALSE, NULL, 0, AC_MAX_INPUT + 1);
+    return (is_string($s) && strlen($s) <= AC_MAX_INPUT) ? $s : NULL;
+}
+
+/** Valores clave=valor de un archivo (la última línea gana; las líneas extrañas se ignoran). */
+function ac_read_kv_file($name)
+{
+    $r = array();
+    $s = ac_read_conf_file($name);
+    if (is_null($s)) return $r;
+    foreach (explode("\n", $s) as $line) {
+        if (preg_match('/^\s*([a-z_]+)\s*=\s*(.*?)\s*$/D', $line, $m)) $r[$m[1]] = $m[2];
+    }
+    return $r;
+}
+
+/** Cuentas guardadas en acmedns.json (dominio => cuenta). */
+function ac_read_accounts()
+{
+    $s = ac_read_conf_file('acmedns.json');
+    $a = is_null($s) ? NULL : json_decode($s, TRUE);
+    return is_array($a) ? $a : array();
+}
+
+// ------------------------------------------------------------------ programas
+
+/**
+ * Ejecuta un programa con un array argv (sin shell), stdin desde /dev/null. $argv[0] es una
+ * clave de ac_path(). $env: variables que se agregan al entorno. Devuelve array(código, stdout, stderr).
+ */
+function ac_run(array $argv, array $env = array())
+{
+    $argv[0] = ac_path($argv[0]);
+    $pipes = NULL;
+    $environment = NULL;
+    if (count($env) > 0) {
+        $environment = getenv();
+        foreach ($env as $k => $v) $environment[$k] = $v;
+    }
+    $proc = proc_open($argv, array(
+        0 => array('file', '/dev/null', 'r'),
+        1 => array('pipe', 'w'),
+        2 => array('pipe', 'w'),
+    ), $pipes, NULL, $environment);
+    if (!is_resource($proc)) return array(127, '', "cannot run {$argv[0]}\n");
+    $out = stream_get_contents($pipes[1], AC_MAX_INPUT + 1);
+    stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    return array(proc_close($proc), (string)$out, (string)$err);
+}
+
+// ------------------------------------------------------------------ subcomandos
+
+function ac_status()
+{
+    $conf = ac_read_kv_file('acme.conf');
+    $domain = isset($conf['domain']) ? (string)ac_valid_domain($conf['domain']) : '';
+    $accounts = ac_read_accounts();
+    // Sin acme.conf todavía: el dominio de la única cuenta guardada (recién registrada o importada)
+    if ($domain === '' && count($accounts) == 1) $domain = (string)ac_valid_domain((string)key($accounts));
+    $fulldomain = '';
+    if ($domain !== '' && isset($accounts[$domain]['fulldomain']) && is_string($accounts[$domain]['fulldomain']))
+        $fulldomain = (string)ac_valid_domain($accounts[$domain]['fulldomain']);
+    $tg = ac_read_kv_file('telegram.conf');
+    $chat = (isset($tg['chat_id']) && ac_valid_chat($tg['chat_id'])) ? $tg['chat_id'] : '';
+    $telegram = $chat !== '' && isset($tg['bot_token']) && ac_valid_token($tg['bot_token']);
+    $out = array(
+        'domain'     => $domain,
+        'email'      => isset($conf['email']) ? (string)ac_valid_email($conf['email']) : '',
+        'server'     => isset($conf['server']) ? (string)ac_valid_url($conf['server']) : '',
+        'staging'    => (isset($conf['staging']) && $conf['staging'] === '1') ? '1' : '0',
+        'method'     => (isset($conf['method']) && $conf['method'] === 'dns-01') ? 'dns-01' : '',
+        'fulldomain' => $fulldomain,
+        'account'    => $fulldomain !== '' ? 'yes' : 'no',
+        'telegram'   => $telegram ? 'yes' : 'no',
+        'chat_id'    => $chat,
+    );
+    foreach ($out as $k => $v) echo "$k=$v\n";
+    return AC_OK;
+}
+
+/** Guarda $account para $domain en acmedns.json (reemplaza el archivo: una cuenta por central). Sin
+ *  $replace no borra ninguna cuenta guardada, sea del mismo dominio o de otro. */
+function ac_store_account($domain, array $account, $serverUrl, $replace)
+{
+    $accounts = ac_read_accounts();
+    if (!$replace && !empty($accounts))
+        return ac_fail(AC_EXISTS, 'an acme-dns account already exists for '.implode(', ', array_keys($accounts)).' (use replace)');
+    $dir = ac_conf_dir();
+    if (is_null($dir)) return AC_ERROR;
+    $entry = array(
+        'fulldomain' => $account['fulldomain'],
+        'subdomain'  => $account['subdomain'],
+        'username'   => $account['username'],
+        'password'   => $account['password'],
+    );
+    if (!is_null($serverUrl)) $entry['server_url'] = $serverUrl;
+    $json = json_encode(array($domain => $entry), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n";
+    if (!ac_replace_file("$dir/acmedns.json", $json, 0600)) return AC_ERROR;
+    echo "fulldomain={$account['fulldomain']}\n";
+    return AC_OK;
+}
+
+function ac_register($url, $domain, $replace)
+{
+    $accounts = ac_read_accounts();
+    if (!$replace && !empty($accounts))
+        return ac_fail(AC_EXISTS, 'an acme-dns account already exists for '.implode(', ', array_keys($accounts)).' (use replace)');
+    if (!is_executable(ac_path('curl'))) return ac_fail(AC_ERROR, 'curl is not installed');
+    $argv = array('curl', '--silent', '--show-error', '--fail', '--proto', '=https',
+        '--connect-timeout', '10', '--max-time', '30', '--max-filesize', (string)AC_MAX_INPUT,
+        '--request', 'POST', '--header', 'Content-Type: application/json', '--data', '{}');
+    $cacert = ac_path('curl_cacert');
+    if (!is_null($cacert)) {
+        $argv[] = '--cacert';
+        $argv[] = $cacert;
+    }
+    $argv[] = "$url/register";
+    list($rc, $out, $err) = ac_run($argv);
+    if ($rc != 0) return ac_fail(AC_ERROR, "acme-dns registration at $url failed (curl $rc): ".trim($err));
+    $account = ac_account($out);
+    if (is_null($account)) return ac_fail(AC_ERROR, "acme-dns at $url did not return a valid account");
+    // se vuelve a revisar al guardar: otra llamada pudo guardar una cuenta durante el alta
+    return ac_store_account($domain, $account, $url, $replace);
+}
+
+function ac_save()
+{
+    $in = ac_read_stdin();
+    $kv = is_null($in) ? NULL : ac_parse_kv($in, array('domain', 'email', 'server', 'staging'));
+    if (is_null($kv) || count($kv) != 4) return ac_fail(AC_INVALID, 'stdin must hold domain, email, server and staging (key=value)');
+    $domain = ac_valid_domain($kv['domain']);
+    $email = ac_valid_email($kv['email']);
+    $server = ac_valid_url($kv['server']);
+    if (is_null($domain)) return ac_fail(AC_INVALID, 'invalid domain');
+    if (is_null($email)) return ac_fail(AC_INVALID, 'invalid email');
+    if (is_null($server)) return ac_fail(AC_INVALID, 'invalid acme-dns URL (https:// only)');
+    if ($kv['staging'] !== '0' && $kv['staging'] !== '1') return ac_fail(AC_INVALID, 'staging must be 0 or 1');
+    $dir = ac_conf_dir();
+    if (is_null($dir)) return AC_ERROR;
+    $content = "domain=$domain\nemail=$email\nserver=$server\nstaging={$kv['staging']}\nmethod=dns-01\n";
+    return ac_replace_file("$dir/acme.conf", $content, 0600) ? AC_OK : AC_ERROR;
+}
+
+function ac_telegram_save()
+{
+    $in = ac_read_stdin();
+    $kv = is_null($in) ? NULL : ac_parse_kv($in, array('bot_token', 'chat_id'));
+    if (is_null($kv) || !isset($kv['chat_id'])) return ac_fail(AC_INVALID, 'stdin must hold chat_id and optionally bot_token (key=value)');
+    if (!ac_valid_chat($kv['chat_id'])) return ac_fail(AC_INVALID, 'invalid chat_id');
+    if (isset($kv['bot_token'])) {
+        if (!ac_valid_token($kv['bot_token'])) return ac_fail(AC_INVALID, 'invalid bot_token');
+        $token = $kv['bot_token'];
+    }
+    $saved = ac_read_kv_file('telegram.conf');
+    if (!isset($kv['bot_token'])) {
+        if (!isset($saved['bot_token']) || !ac_valid_token($saved['bot_token']))
+            return ac_fail(AC_INVALID, 'no bot_token given and none saved');
+        $token = $saved['bot_token'];
+    }
+    $content = "bot_token=$token\nchat_id={$kv['chat_id']}\n";
+    // tlania-notify también lee api_url: se conserva si el guardado es válido (https, sin ruta)
+    if (isset($saved['api_url']) && !is_null($api = ac_valid_url($saved['api_url']))) $content .= "api_url=$api\n";
+    $dir = ac_conf_dir();
+    if (is_null($dir)) return AC_ERROR;
+    return ac_replace_file("$dir/telegram.conf", $content, 0600) ? AC_OK : AC_ERROR;
+}
+
+function ac_telegram_test()
+{
+    if (!is_executable(ac_path('notify')))
+        return ac_fail(AC_NO_NOTIFY, 'tlania-notify is not installed (package tlania-acme-client)');
+    list($rc, $out, $err) = ac_run(array('notify', '--test'),
+        array('TLANIA_ACME_TELEGRAM_CONF' => ac_path('conf_dir').'/telegram.conf'));
+    echo $out;
+    fwrite(STDERR, $err);
+    return $rc;
+}

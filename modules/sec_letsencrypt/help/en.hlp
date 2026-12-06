@@ -8,5 +8,13 @@
 
 <p>You can obtanin a free SSL security certificate for your server using Letsencrypt</p>
 
+<h2>DNS validation (DNS-01 with acme-dns)</h2>
+<p>When the PBX cannot be reached from the Internet on ports 80 and 443, or it uses a private IP address, the certificate is validated through DNS. The section "Configure certificate validation by DNS" prepares it in three steps. It only saves the configuration; it does not request certificates, and it works even if you reached the page by IP address.</p>
+<ol>
+<li><strong>Domain and IP.</strong> Enter the domain of the PBX. The page shows the A record to create in your DNS, for example <code>pbx.yourcompany.com A 203.0.113.10</code>. Press "Check A record" to see where the domain points.</li>
+<li><strong>acme-dns and CNAME.</strong> Enter the address of the acme-dns server (it must start with https://) and press "Generate CNAME", or paste the JSON of an account you already have and press "Import account". Create the record shown in your DNS, <code>_acme-challenge.&lt;domain&gt; CNAME &lt;fulldomain&gt;</code>, and press "Check CNAME". If there is already an account, check "Replace the existing account" to change it; the CNAME changes too.</li>
+<li><strong>Email, test certificate and Telegram.</strong> Enter your email and check "Test certificate (staging)" to test only. To get Telegram notices enter the bot token and the chat_id; "Test Telegram" sends a test message and needs the tlania-acme-client package. Press "Save configuration".</li>
+</ol>
+<p>The configuration is saved in <code>/etc/tlania/acme</code>, readable by root only. The password of the acme-dns account and the bot token are never shown on the page: a saved token shows as "configured" and is kept when the field is left empty.</p>
 </body>
 </html>

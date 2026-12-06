@@ -50,7 +50,7 @@ done
 check "installer.php: php -l" php -l "$REPO/setup/installer.php"
 refute "installer.php: no shell functions" \
     grep -Eq '(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen|proc_open)[[:space:]]*\(|`' "$REPO/setup/installer.php"
-for h in ssl_certbot manage_geoip_key anonymoussip setadminpwd; do
+for h in ssl_certbot acme_config manage_geoip_key anonymoussip setadminpwd; do
     check "$h: php -l" php -l "$PRIV/$h"
     refute "$h: no exec/system/shell_exec/passthru/popen/backticks" \
         grep -Eq '(^|[^a-zA-Z_>:])(exec|system|passthru|shell_exec|popen)[[:space:]]*\(|`' "$PRIV/$h"
@@ -123,7 +123,7 @@ for f in /usr/libexec/tlania-f2b-nft /usr/libexec/tlania-portknock-launcher /usr
          /usr/bin/tlania-portknock-validate /etc/cron.daily/renewssl /etc/cron.daily/purgeattacks; do
     ev "$f shipped root 0755" '[ "$(mode $f)" = "-rwxr-xr-x" ]'
 done
-for h in anonymoussip fb_client fwconfig manage_geoip_key setadminpwd ssl_certbot; do
+for h in acme_config anonymoussip fb_client fwconfig manage_geoip_key setadminpwd ssl_certbot; do
     ev "privileged helper $h root 0755" '[ "$(mode /usr/share/tlania/privileged/$h)" = "-rwxr-xr-x" ]'
 done
 ev "cron.d file without a dot in its name (cron ignores it otherwise)" 'has /etc/cron.d/tlania-portknock && ! grep -q "/etc/cron.d/.*\." "$T/list"'
