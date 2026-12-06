@@ -114,7 +114,7 @@ function viewGeoIP_MAP($smarty, $module_name, $local_templates_dir, $arrConf, $a
     $smarty->assign("lang",strtoupper($lang));
     $smarty->assign("LANG_JSON", tlaniaGeoIPMap::jsonForScript((object)$arrLang));
     $smarty->assign('module_name', $module_name);
-    // Sin los datos GeoLite2 el mapa no puede colorear países: el aviso explica qué falta y dónde poner la clave (SEG-006)
+    // Sin los datos GeoLite2 el mapa no puede colorear países: el aviso explica qué falta y dónde poner la clave
     $geoipAvailable = tlaniaGeoIPMap::geoipAvailable();
     $smarty->assign('GEOIP_UNAVAILABLE', $geoipAvailable
         ? '' : _tr('GeoIP data not installed: country rules are not applied until the GeoLite2 country data is available'));

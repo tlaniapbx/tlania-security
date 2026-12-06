@@ -37,7 +37,7 @@
  *  localnets                 Agrega las redes privadas IPv4 (RFC 1918) de las interfaces
  *                            del equipo al ignoreip de los jails que conservan la lista
  *                            de fábrica (127.0.0.1 ::1), para que un administrador en la
- *                            red local no quede bloqueado (SEG-005). Las listas cambiadas
+ *                            red local no quede bloqueado. Las listas cambiadas
  *                            por el administrador no se tocan. Imprime las redes y recarga
  *                            fail2ban si cambió el archivo y está en ejecución.
  */

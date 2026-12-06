@@ -319,7 +319,7 @@ function at() {
 }
 
 // Textos de DataTables en el idioma de la interfaz; sin la opción language una tabla vacía
-// mostraba «No data available in table» (NUEVA-3)
+// mostraba «No data available in table»
 function dtLanguage() {
     return {
         emptyTable: _tr('No data available in table'),

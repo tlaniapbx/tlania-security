@@ -339,7 +339,7 @@ function translateAuditEntry($sTipo, $sLinea)
 }
 
 /*
- * SEG-014: muestra la fecha de una entrada de audit.log («Dec 04 10:23:45») con la abreviatura
+ * Muestra la fecha de una entrada de audit.log («Dec 04 10:23:45») con la abreviatura
  * del mes en el idioma activo («dic 04 10:23:45»). El archivo no cambia. La abreviatura son las
  * tres primeras letras, en minúsculas, del nombre del mes del catálogo general, la misma regla
  * que el campo de fecha del framework («04 dic 2026»). Si el idioma no traduce los meses
