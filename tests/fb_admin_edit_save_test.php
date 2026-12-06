@@ -116,5 +116,43 @@ $noTok = run_case(array('module' => 'sec_fb_admin', 'method' => 'POST', 'token' 
     'post' => $savePost, 'returns' => $ret));
 check($noTok['code'] == 403 && !called($noTok, 'TlaniaF2BService::updateJail'), 'Save without the session token is refused with 403');
 
+
+/* ---- T17: la página muestra el archivo de jails, no una copia vieja (fb_client getjails) */
+function call_index(array $r, $name) { $i = array_search($name, $r['calls'], TRUE); return $i === FALSE ? -1 : $i; }
+$report = run_case(array('module' => 'sec_fb_admin', 'method' => 'GET', 'token' => 'none',
+    'get' => array('menu' => 'sec_fb_admin'), 'post' => array(), 'returns' => (object)array()));
+check(call_index($report, 'TlaniaF2BService::syncFromJailFile') >= 0
+    && call_index($report, 'TlaniaF2BService::syncFromJailFile') < call_index($report, 'TlaniaF2BService::obtainJails'),
+    'the jail list is refreshed from the jail file (syncFromJailFile) before it is read');
+check(call_index($view, 'TlaniaF2BService::syncFromJailFile') >= 0
+    && call_index($view, 'TlaniaF2BService::syncFromJailFile') < call_index($view, 'TlaniaF2BService::loadJail'),
+    'View refreshes the jail from the jail file before loading it');
+check(call_index($edit, 'TlaniaF2BService::syncFromJailFile') >= 0
+    && call_index($edit, 'TlaniaF2BService::syncFromJailFile') < call_index($edit, 'TlaniaF2BService::loadJail'),
+    'Edit refreshes the jail from the jail file before loading it (Save then writes what the admin saw)');
+check(!called($bad, 'TlaniaF2BService::syncFromJailFile') && called($bad, 'paloForm::fetchForm'),
+    'Save with an invalid value keeps what the admin typed (the form is not reloaded from the database)');
+
+// ---- Activar / Desactivar: el resultado de fb_client se informa
+foreach (array('start' => array('Fail2ban has been activated', 'Could not start fail2ban'),
+               'stop' => array('Fail2ban has been deactivated', 'Could not stop fail2ban')) as $act => $msgs) {
+    $okr = run_case(array('module' => 'sec_fb_admin', 'method' => 'POST', 'token' => 'valid', 'get' => array('menu' => 'sec_fb_admin'),
+        'post' => array($act => '1'), 'returns' => (object)array('TlaniaF2BService::runHelper' => 0)));
+    check(assigned($okr, 'mb_title') === 'Message' && assigned($okr, 'mb_message') === $msgs[0],
+        "$act: success is reported with a translatable «Message» title");
+    $kor = run_case(array('module' => 'sec_fb_admin', 'method' => 'POST', 'token' => 'valid', 'get' => array('menu' => 'sec_fb_admin'),
+        'post' => array($act => '1'), 'returns' => (object)array('TlaniaF2BService::runHelper' => 1)));
+    check(assigned($kor, 'mb_title') === 'Error' && assigned($kor, 'mb_message') === $msgs[1],
+        "$act: a failure of fb_client is reported as an error, not as success");
+}
+
+// ---- formulario: el nombre no se edita; la lista blanca no es obligatoria
+$idx = (string)file_get_contents("$dir/index.php");
+check(preg_match('/"name"\s*=>\s*array\((?:(?!"maxretry").)*"EDITABLE"\s*=>\s*"no"/s', $idx) === 1,
+    'the jail name is not editable (EDITABLE no; the key had trailing spaces and was ignored)');
+check(called($edit, 'paloForm::setEditMode') && called($bad, 'paloForm::setEditMode'),
+    'the edit form uses paloForm edit mode, the only mode where EDITABLE no applies');
+check(preg_match('/\{\$ignoreip\.LABEL\}:\s*<\/b>/', $tpl) === 1, 'the whitelist field is not marked as required');
+
 echo $fails ? "\n$fails failed\n" : "\nall passed\n";
 exit($fails ? 1 : 0);

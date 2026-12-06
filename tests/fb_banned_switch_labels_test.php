@@ -55,7 +55,9 @@ check(count($dead) === 0, 'every switch selector targets a field of this page'.(
 // Comportamiento previo
 $main = (string)@file_get_contents("$dir/themes/default/js/javascript.js");
 check(strpos($main, 'function hideField(opcion)') !== FALSE, 'previous behavior: javascript.js is kept');
-check(strpos($php, "\$arrTmp[0] = \"<input type='checkbox' name='\".(int)\$value['id'].\"' id='\".(int)\$value['id'].\"'>\";") !== FALSE,
+// T17: la casilla la arma TlaniaF2BService::banCheckbox() (nombre = número de fila, valor = "JAIL IP";
+// tests/f2b_module_test.php fija su HTML)
+check(strpos($php, "\$arrTmp[0] = TlaniaF2BService::banCheckbox(\$value['id'], \$value['jail'], \$value['ip']);") !== FALSE,
     'previous behavior: each banned IP row keeps its checkbox named by row id');
 check(strpos($php, '$oGrid->deleteList("Are you sure you wish to unban the selected IP addresses?","delete",_tr("Unban"));') !== FALSE,
     'previous behavior: the grid keeps the Unban action');

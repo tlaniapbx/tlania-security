@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-11-21.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-06.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
@@ -229,13 +229,107 @@ class TlaniaF2BService {
         return $bExito;
     }
 
-    // Ejecuta fb_client mediante tlania-helper (array argv, sin shell)
-    static function runHelper(array $args)
+    /* La tabla jails es una copia de jail.d/tlania.conf para la interfaz web. El archivo manda:
+     * lo cambian también localnets (redes locales al levantar la red) y el técnico, así que antes
+     * de mostrar los jails se copian aquí sus valores actuales (fb_client getjails). Sin esto,
+     * Guardar escribía la copia vieja y borraba, por ejemplo, las redes locales de la lista
+     * blanca. Un valor que la interfaz no puede representar (bantime que no es un número
+     * entero de horas, lista con entradas inválidas) se deja como está. */
+    function syncFromJailFile()
+    {
+        $out = '';
+        if (self::runHelper(array('getjails'), $out) != 0) return FALSE;
+        $file = array();
+        foreach (explode("\n", $out) as $line) {
+            $f = explode("\t", $line);
+            if (count($f) == 3) $file[$f[0]][$f[1]] = $f[2];
+        }
+        foreach ($this->obtainJails() as $row) {
+            if (!isset($file[$row['name']])) continue;
+            $v = $file[$row['name']];
+            $new = array(
+                'enabled'  => (string)$row['enabled'],
+                'maxretry' => (string)$row['maxretry'],
+                'bantime'  => (string)$row['bantime'],
+                'ignoreip' => (string)$row['ignoreip'],
+            );
+            if (isset($v['enabled']))
+                $new['enabled'] = in_array(strtolower($v['enabled']), array('1', 'true', 'yes', 'on'), TRUE) ? '1' : '0';
+            if (isset($v['maxretry']) && preg_match('/^\d{1,4}$/D', $v['maxretry']))
+                $new['maxretry'] = (string)(int)$v['maxretry'];
+            if (isset($v['bantime']) && preg_match('/^\d{1,9}$/D', $v['bantime'])
+                && (int)$v['bantime'] > 0 && (int)$v['bantime'] % 3600 == 0)
+                $new['bantime'] = (string)((int)$v['bantime'] / 3600);
+            if (isset($v['ignoreip'])) {
+                $ignoreip = self::normalizeIgnoreIp($v['ignoreip']);
+                if (!is_null($ignoreip)) $new['ignoreip'] = $ignoreip;
+            }
+            if ($new['enabled'] === (string)$row['enabled'] && $new['maxretry'] === (string)$row['maxretry']
+                && $new['bantime'] === (string)$row['bantime'] && $new['ignoreip'] === (string)$row['ignoreip']) continue;
+            $r = $this->_DB->genQuery('UPDATE jails SET enabled=?, maxretry=?, bantime=?, ignoreip=? WHERE id = ?',
+                array($new['enabled'], $new['maxretry'], $new['bantime'], $new['ignoreip'], (string)$row['id']));
+            if ($r == FALSE) {
+                $this->errMsg = $this->_DB->errMsg;
+                return FALSE;
+            }
+        }
+        return TRUE;
+    }
+
+    /* Direcciones bloqueadas de todos los jails conocidos (fb_client banned):
+     * lista de array('jail' => ..., 'ip' => ...) en el orden de fail2ban */
+    static function banned()
+    {
+        $out = '';
+        $list = array();
+        if (self::runHelper(array('banned'), $out) != 0) return $list;
+        foreach (explode("\n", $out) as $line) {
+            $regs = NULL;
+            if (!preg_match('/^([A-Za-z0-9_.-]+) (\S+)$/D', $line, $regs)) continue;
+            if (filter_var($regs[2], FILTER_VALIDATE_IP) === FALSE) continue;
+            $list[] = array('jail' => $regs[1], 'ip' => $regs[2]);
+        }
+        return $list;
+    }
+
+    /* Casilla de una fila de IPs Bloqueadas: el nombre es el número de fila (como antes) y el
+     * valor, "JAIL IP", identifica el bloqueo aunque la lista cambie antes de enviar. */
+    static function banCheckbox($id, $jail, $ip)
+    {
+        $id = (int)$id;
+        return "<input type='checkbox' name='$id' id='$id' value='".htmlspecialchars("$jail $ip", ENT_QUOTES, 'UTF-8')."'>";
+    }
+
+    /* Pares jail+IP marcados en $post (casillas "JAIL IP") que siguen en la lista $banned;
+     * se ignoran los demás campos, las casillas sin par y los bloqueos que ya no existen. */
+    static function selectedBans(array $post, array $banned)
+    {
+        $sel = array();
+        foreach ($post as $key => $value) {
+            if (!ctype_digit((string)$key) || !is_string($value)) continue;
+            foreach ($banned as $b) {
+                if ($value === $b['jail'].' '.$b['ip'] && !in_array($b, $sel, TRUE)) $sel[] = $b;
+            }
+        }
+        return $sel;
+    }
+
+    // Desbloquea $ip en $jail (fb_client valida ambos otra vez); devuelve el estado de salida
+    static function unban($jail, $ip)
+    {
+        return self::runHelper(array('unban', (string)$jail, (string)$ip));
+    }
+
+    /* Ejecuta fb_client mediante tlania-helper (array argv, sin shell). Con $output
+     * se devuelve su stdout; si no, se descarta. */
+    static function runHelper(array $args, &$output = NULL)
     {
         $cmd = array_merge(array('/usr/bin/tlania-helper', 'fb_client'), $args);
         $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'),
-            1 => array('file', '/dev/null', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
+            1 => array('pipe', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
         if (!is_resource($p)) return 127;
+        $output = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
         return proc_close($p);
     }
 }

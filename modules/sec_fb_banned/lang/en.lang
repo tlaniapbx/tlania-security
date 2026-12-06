@@ -44,5 +44,6 @@ $arrLangModule=array(
 "The following fields contain errors" => "The following fields contain errors",
 "Validation Error" => "Validation Error",
 "Geolocation data provided either by %s or %s" => "Geolocation data provided either by %s or %s",
+"Could not unban" => "Could not unban",
 );
 ?>
