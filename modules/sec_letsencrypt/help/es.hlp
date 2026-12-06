@@ -16,5 +16,13 @@
             <li>Escriba el dominio y su correo electrónico y pulse «Instalar». Para renovar el certificado pulse «Renovar».</li>
         </ol>
         <p>Para hacer pruebas marque «Certificado de Pruebas». La página necesita los paquetes certbot y python3-certbot-apache; si faltan, lo indica.</p>
+        <h2>Validación por DNS (DNS-01 con acme-dns)</h2>
+        <p>Si la central no es accesible desde Internet por los puertos 80 y 443, o la usa con una IP privada, el certificado se valida por DNS. La sección «Configurar la validación del certificado por DNS» lo prepara en tres pasos. Solo guarda la configuración; no solicita certificados, y funciona aunque haya entrado a la página por dirección IP.</p>
+        <ol>
+            <li><strong>Dominio e IP.</strong> Escriba el dominio de la central. La página muestra el registro A que debe crear en su DNS, por ejemplo <code>pbx.suempresa.com A 203.0.113.10</code>. Pulse «Comprobar registro A» para ver a qué IP apunta el dominio.</li>
+            <li><strong>acme-dns y CNAME.</strong> Escriba la dirección del servidor acme-dns (debe empezar con https://) y pulse «Generar CNAME», o pegue el JSON de una cuenta que ya tenga y pulse «Importar cuenta». Cree en su DNS el registro que se muestra, <code>_acme-challenge.&lt;dominio&gt; CNAME &lt;fulldomain&gt;</code>, y pulse «Comprobar CNAME». Si ya hay una cuenta, marque «Reemplazar la cuenta existente» para cambiarla; el CNAME también cambia.</li>
+            <li><strong>Correo, prueba y Telegram.</strong> Escriba su correo y marque «Certificado de prueba (staging)» si solo quiere probar. Para recibir avisos por Telegram escriba el token del bot y el chat_id; «Probar Telegram» envía un mensaje de prueba y necesita el paquete tlania-acme-client. Pulse «Guardar configuración».</li>
+        </ol>
+        <p>La configuración se guarda en <code>/etc/tlania/acme</code>, solo legible por root. La contraseña de la cuenta de acme-dns y el token del bot nunca se muestran en la página: el token guardado aparece como «configurado» y se conserva si deja el campo vacío.</p>
     </body>
 </html>

@@ -314,3 +314,109 @@ function le_telegram_payload($token, $chat)
     if (!le_telegram_token_valid($token)) return NULL;
     return "bot_token=$token\nchat_id=$chat\n";
 }
+
+/** Registros DNS de $host del tipo 'A' (A y AAAA) o 'CNAME', consultados desde PHP (sin privilegios). */
+function le_dns_resolve($host, $type)
+{
+    $r = @dns_get_record($host, ($type === 'CNAME') ? DNS_CNAME : (DNS_A | DNS_AAAA));
+    return is_array($r) ? $r : array();
+}
+
+/** Valor de texto de un parámetro POST ('' si falta o no es texto). */
+function le_post_str(array $post, $key)
+{
+    return (isset($post[$key]) && is_string($post[$key])) ? trim($post[$key]) : '';
+}
+
+/**
+ * Ejecuta una acción del asistente DNS-01. $status: le_acme_parse_status() de lo guardado;
+ * $pbxIp: la dirección de esta central; $run: function(argv, stdin) => array(rc, líneas)
+ * (le_run); $resolve: function(host, 'A'|'CNAME') => registros (le_dns_resolve).
+ * Devuelve array('level' => success|info|warning|danger, 'msg' => clave del mensaje,
+ * 'arg' => detalle) o NULL para una acción desconocida. Todo se valida antes de llamar al
+ * helper; los secretos van solo por stdin y nunca se devuelven.
+ */
+function le_wizard_action($action, array $post, array $status, $pbxIp, $run = 'le_run', $resolve = 'le_dns_resolve')
+{
+    $res = function ($level, $msg, $arg = '') {
+        return array('level' => $level, 'msg' => $msg, 'arg' => (string)$arg);
+    };
+    $known = array('check_a', 'register', 'import', 'check_cname', 'save', 'tg_test');
+    if (!in_array($action, $known, TRUE)) return NULL;
+
+    $domain = NULL;
+    if ($action !== 'tg_test') {
+        $domain = le_valid_domain(le_post_str($post, 'acme_domain'));
+        if (is_null($domain)) return $res('danger', 'bad_domain');
+    }
+    $replace = le_post_str($post, 'acme_replace') !== '';
+
+    switch ($action) {
+    case 'check_a':
+        $chk = le_dns_check(call_user_func($resolve, $domain, 'A'), array((string)$pbxIp));
+        if (count($chk['found']) == 0) return $res('danger', 'a_missing');
+        return $res($chk['match'] ? 'success' : 'warning', $chk['match'] ? 'a_ok' : 'a_other', implode(', ', $chk['found']));
+
+    case 'register':
+        $server = le_acme_server_url(le_post_str($post, 'acme_server'));
+        if (is_null($server)) return $res('danger', 'bad_server');
+        $argv = array(LE_HELPER, 'acme_config', 'register', $server, $domain);
+        if ($replace) $argv[] = 'replace';
+        list($rc, $lines) = call_user_func($run, $argv, NULL);
+        if ($rc == 3) return $res('warning', 'account_exists');
+        if ($rc != 0) return $res('danger', 'register_failed', implode("\n", $lines));
+        return $res('success', 'registered');
+
+    case 'import':
+        $account = le_acme_account(le_post_str($post, 'acme_import'));
+        if (is_null($account)) return $res('danger', 'bad_import');
+        $argv = array(LE_HELPER, 'acme_config', 'import', $domain);
+        if ($replace) $argv[] = 'replace';
+        list($rc) = call_user_func($run, $argv, json_encode($account));
+        if ($rc == 3) return $res('warning', 'account_exists');
+        if ($rc != 0) return $res('danger', 'import_failed');
+        return $res('success', 'imported');
+
+    case 'check_cname':
+        if ($status['fulldomain'] === '') return $res('warning', 'no_account');
+        $chk = le_dns_check(call_user_func($resolve, "_acme-challenge.$domain", 'CNAME'), array($status['fulldomain']));
+        if (count($chk['found']) == 0) return $res('danger', 'cname_missing');
+        return $res($chk['match'] ? 'success' : 'warning', $chk['match'] ? 'cname_ok' : 'cname_other', implode(', ', $chk['found']));
+
+    case 'save':
+        if (is_null(le_valid_email(le_post_str($post, 'acme_email')))) return $res('danger', 'bad_email');
+        $payload = le_acme_save_payload($domain, le_post_str($post, 'acme_email'), le_post_str($post, 'acme_server'),
+            le_post_str($post, 'acme_staging') !== '');
+        if (is_null($payload)) return $res('danger', 'bad_server');
+        $tg = NULL;
+        $token = le_post_str($post, 'tg_token');
+        $chat = le_post_str($post, 'tg_chat');
+        if ($token !== '' || $chat !== '') {
+            $tg = le_telegram_payload($token, $chat);
+            if (is_null($tg)) return $res('danger', 'bad_telegram');
+        }
+        list($rc, $lines) = call_user_func($run, array(LE_HELPER, 'acme_config', 'save'), $payload);
+        if ($rc != 0) return $res('danger', 'save_failed', implode("\n", $lines));
+        if (!is_null($tg)) {
+            list($rc, $lines) = call_user_func($run, array(LE_HELPER, 'acme_config', 'telegram-save'), $tg);
+            if ($rc != 0) return $res('danger', 'save_failed', implode("\n", $lines));
+        }
+        return $res('success', 'saved');
+
+    case 'tg_test':
+        $token = le_post_str($post, 'tg_token');
+        $chat = le_post_str($post, 'tg_chat');
+        if ($token !== '' || $chat !== '') {
+            $tg = le_telegram_payload($token, $chat);
+            if (is_null($tg)) return $res('danger', 'bad_telegram');
+            list($rc, $lines) = call_user_func($run, array(LE_HELPER, 'acme_config', 'telegram-save'), $tg);
+            if ($rc != 0) return $res('danger', 'save_failed', implode("\n", $lines));
+        }
+        list($rc, $lines) = call_user_func($run, array(LE_HELPER, 'acme_config', 'telegram-test'), NULL);
+        if ($rc == 0) return $res('success', 'tg_ok');
+        if ($rc == 4) return $res('warning', 'tg_no_client');
+        if ($rc == 3) return $res('warning', 'tg_not_configured');
+        return $res('danger', 'tg_failed', implode("\n", $lines));
+    }
+    return NULL;
+}
