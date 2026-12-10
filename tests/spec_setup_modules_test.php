@@ -202,7 +202,7 @@ class TxFakeDB
 attempt('password change without a transaction around ALTER USER', function () {
     $db = new TxFakeDB();
     $p = new paloSantoAdvancedSecuritySettings(array(), $db);
-    $r = $p->changeTlaniaPBXPassword('Secret-123', array());   // helper tlania-helper ausente aquí: el paso 3 falla
+    $r = $p->changeTlaniaPBXPassword('Secret-12345', array());   // helper tlania-helper ausente aquí: el paso 3 falla
     check(is_array($r) && in_array('ALTER', $db->log, TRUE) && !in_array('COMMIT', $db->log, TRUE) && !in_array('ROLLBACK', $db->log, TRUE),
         'changeTlaniaPBXPassword runs UPDATE + ALTER USER without commit()/rollBack() (no PDOException after the implicit commit)');
 });

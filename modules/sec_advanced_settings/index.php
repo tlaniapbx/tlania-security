@@ -209,6 +209,9 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
     //VALIDACIÓN DE LA CONTRASEÑA
     if(!validatePassword($ipbx_password))
       $msgValidationPassword = _tr("Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>.");
+    // longitud mínima: la misma que paloSantoAdvancedSecuritySettings::MIN_PASSWORD_LENGTH (C-01)
+    elseif(strlen($ipbx_password) < 12)
+      $msgValidationPassword = _tr("The password must have at least 12 characters.");
 
     //VALIDACIÓN DE LA CONFIRMACIÓN DE LA CONTRASEÑA
     if(!validateConfirmationPassword($ipbx_password, $ipbx_confirm_passwrod))

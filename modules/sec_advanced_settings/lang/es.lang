@@ -42,6 +42,7 @@ $arrLangModule=array(
 " But the following files have been modified: "    => " Pero los siguientes archivos han sido modificados: ",
 "Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>." => 
 "La contraseña solamente puede contener caracteres alfanuméricos, espacios en blanco o los siguientes símbolos: .&-@=_!<>.",
+"The password must have at least 12 characters." => "La contraseña debe tener al menos 12 caracteres; no se cambió ninguna contraseña.",
 "Advice"                                           => "Aviso",
 "Unauthorized"                                     => "No Autorizado",
 "You are not authorized to access this page."      => "Usted no está autorizado para acceder a esta página.",
