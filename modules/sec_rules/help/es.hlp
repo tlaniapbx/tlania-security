@@ -36,7 +36,7 @@
             <li><b>Guardar</b>: guarda la regla.</li>
             <li><b>Cancelar</b>: cierra el formulario sin guardar.</li>
         </ol>
-        <p>Escriba las direcciones de origen y de destino con el formato <i>x.x.x.x/y</i>, donde <i>y</i> es la máscara de red, un número entre 0 y 32. La dirección 0.0.0.0 con máscara 0 representa cualquier dirección; para un solo equipo use la máscara 32.</p>
+        <p>Escriba las direcciones de origen y de destino con el formato <i>x.x.x.x/y</i>, donde <i>y</i> es la máscara de red, un número entre 0 y 32. La dirección 0.0.0.0 con máscara 0 representa cualquier dirección; para un solo equipo use la máscara 32. La dirección de origen es obligatoria: si la deja vacía, la regla no se guarda y la página le pide escribirla (0.0.0.0 con máscara 0 para cualquier origen).</p>
         <p>Los puertos de las reglas TCP y UDP se eligen de la lista de la página «Definir Puertos»: defina el puerto allí antes de usarlo en una regla. Una regla nueva se coloca antes de la regla final que descarta el resto del tráfico, para que tenga efecto.</p>
         <h2>Editar una regla</h2>
         <p>Pulse el ícono de lápiz del renglón de la regla. Se abre el mismo formulario de la figura 2 con los valores de la regla; cámbielos y pulse «Guardar».</p>

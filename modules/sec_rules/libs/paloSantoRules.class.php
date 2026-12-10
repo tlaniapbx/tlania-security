@@ -297,11 +297,14 @@ class paloSantoRules {
             }
         }
 
-        // Direcciones: vacío significa cualquiera; origen y destino comparten familia
+        // Direcciones: el origen es obligatorio (0.0.0.0/0 explícito para cualquiera, C-13);
+        // un destino vacío significa cualquiera; origen y destino comparten familia
         $families = array();
         foreach (array('source', 'destin') as $side) {
             $ip = trim($get("ip_$side"));
             $mask = trim($get("mask_$side"));
+            if ($side == 'source' && $ip === '')
+                return _tr('The source address is required (write 0.0.0.0 with mask 0 for any source)');
             if ($ip === '' || $ip === '0.0.0.0') {
                 $v["ip_$side"] = '0.0.0.0';
                 $v["mask_$side"] = '0';
