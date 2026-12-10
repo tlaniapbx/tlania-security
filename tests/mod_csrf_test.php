@@ -108,7 +108,7 @@ $ACTIONS = array(
     // ---- sec_ports
     'sec_ports save' => array('sec_ports', array('post' => array('save' => 'Save', 'mode' => 'new', 'name' => 'GUITESTp',
         'protocol' => 'TCP', 'port' => '40001', 'port2' => '', 'comment' => 'x')), array('paloSantoPortService::savePuertos'),
-        array('paloSantoPortService::hasPuerto' => FALSE)),
+        array('paloSantoPortService::hasPuerto' => FALSE, 'paloSantoPortService::hasPortName' => FALSE)),
     'sec_ports delete' => array('sec_ports', array('post' => array('delete' => 'Delete', '7' => 'on')), array('paloSantoPortService::deletePuerto'),
         array('paloSantoPortService::isPortInService' => FALSE)),
     // ---- sec_whitelist
@@ -131,8 +131,8 @@ $ACTIONS = array(
         'action' => 'update_status_anonymous_sip', 'new_status_anonymous_sip' => '1')),
         array('paloSantoAdvancedSecuritySettings::updateStatusAnonymousSIP')),
     'sec_advanced_settings password' => array('sec_advanced_settings', array('post' => array('update_advanced_security_settings' => 'Save',
-        'status_ipbx_frontend' => 'on', 'oldstatus_ipbx_frontend' => '1', 'ipbx_password' => 'GuiTest.Pw1',
-        'ipbx_confirm_passwrod' => 'GuiTest.Pw1')),
+        'status_ipbx_frontend' => 'on', 'oldstatus_ipbx_frontend' => '1', 'ipbx_password' => 'GuiTest.Pw123',
+        'ipbx_confirm_passwrod' => 'GuiTest.Pw123')),
         array('paloSantoAdvancedSecuritySettings::changeTlaniaPBXPassword', 'paloSantoAdvancedSecuritySettings::updateStatusTlaniaPBXFrontend')),
     // ---- sec_portknock_if
     'sec_portknock_if unprotect' => array('sec_portknock_if', array('post' => array('unprotect' => '1', 'eth_in' => 'eth0')),
