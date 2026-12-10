@@ -1,3 +1,17 @@
+tlania-security (5.0.0.31) trixie; urgency=medium
+
+  * Advanced Settings (alpha.6 walkthrough C-01): the database and web
+    administration password must have at least 12 characters; a shorter one
+    is rejected with a Spanish message and nothing is changed (the class
+    refuses it as well, before touching ampusers, MariaDB or the files).
+  * Firewall rules (C-13): an empty source address is rejected instead of
+    being saved as any source; 0.0.0.0 with mask 0 must be written
+    explicitly. The invalid IP message is now a full Spanish sentence.
+  * Define Ports (C-14): a port name that already exists (ignoring case) is
+    rejected with a message; editing a port that keeps its own name works.
+
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Wed, 09 Dec 2026 12:00:00 -0600
+
 tlania-security (5.0.0.30) trixie; urgency=medium
 
   * Fail2Ban web pages (T17 walkthrough on the lab VM):
