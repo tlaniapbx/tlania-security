@@ -338,6 +338,26 @@ class paloSantoPortService {
     }
 
     /**
+     * Indica si ya existe otro puerto con el mismo nombre, sin distinguir mayúsculas.
+     *
+     * @param string     $name              Nombre a buscar
+     * @param string     $id_except         id del puerto que se edita (no cuenta como repetido)
+     *
+     * @return bool      true si el nombre ya está en uso por otro puerto
+     */
+    function hasPortName($name, $id_except = 0)
+    {
+        $arrParm = array(trim((string)$name));
+        $query = "SELECT id FROM port WHERE lower(trim(name)) = lower(?)";
+        if ($id_except != 0) {
+            $arrParm[] = $id_except;
+            $query .= " AND id <> ?";
+        }
+        $result = $this->_DB->getFirstRowQuery($query, true, $arrParm);
+        return is_array($result) && count($result) > 0;
+    }
+
+    /**
      * Función que busca en la base de datos un puerto existente
      *
      * @param string     $id                id del puerto a buscar

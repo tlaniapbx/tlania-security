@@ -80,6 +80,7 @@ $arrLangModule=array(
 "There have been changes and have not been executed in the system" => "There have been changes and have not been executed in the system",
 "Cancel" => "Cancel",
 "Wrong value for ip" => "Wrong value for ip",
+"The source address is required (write 0.0.0.0 with mask 0 for any source)" => "The source address is required (write 0.0.0.0 with mask 0 for any source)",
 "Save Changes" => "Save Changes",
 "FireWall Rules" => "Firewall Rules",
 "You have made changes to the definition of firewall rules, for this to take effect in the system press the next button" => "You have made changes to the definition of firewall rules, for this to take effect in the system press the next button",

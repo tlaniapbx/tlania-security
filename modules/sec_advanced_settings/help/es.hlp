@@ -14,7 +14,7 @@
             <li><b>Contraseña Base de Datos y Administración Web TlaniaPBX</b>: escriba la contraseña nueva.</li>
             <li><b>Confirmación de la Contraseña</b>: repita la contraseña nueva.</li>
         </ol>
-        <p>Cambie cada opción a ON para habilitarla o a OFF para deshabilitarla y pulse «Guardar». La contraseña solo puede tener letras, números, espacios y los caracteres .&amp;-@=_!&lt;&gt;. Si la contraseña y su confirmación no coinciden, la página muestra un aviso y no cambia nada.</p>
+        <p>Cambie cada opción a ON para habilitarla o a OFF para deshabilitarla y pulse «Guardar». La contraseña debe tener al menos 12 caracteres y solo puede tener letras, números, espacios y los caracteres .&amp;-@=_!&lt;&gt;; si es más corta, la página muestra un aviso y no cambia ninguna contraseña. Si la contraseña y su confirmación no coinciden, la página muestra un aviso y no cambia nada.</p>
         <p>La misma contraseña se usa para la base de datos y para la administración web de la PBX: cámbiela solo cuando tenga anotada la nueva. Con PJSIP la opción de llamadas SIP anónimas no aplica y la página lo indica.</p>
     </body>
 </html>

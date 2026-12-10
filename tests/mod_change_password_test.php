@@ -81,7 +81,7 @@ function run_change($failOn, $helperRc)
     TestSettings::$helperRc = $helperRc;
     TestSettings::$helperCalls = 0;
     $s = new TestSettings(array('ipbx_conf' => "$scratch/tlaniapbx.conf"), $db);
-    $r = $s->changeTlaniaPBXPassword('N3w.Pw', array());
+    $r = $s->changeTlaniaPBXPassword('N3w.Password', array());
     return array($r, $db->queries);
 }
 function q_has(array $queries, $sqlRe, $param = NULL)
@@ -96,7 +96,7 @@ function q_has(array $queries, $sqlRe, $param = NULL)
 list($r, $q) = run_change(NULL, 0);
 check('all steps succeed: result true', is_array($r) && $r['result'] === TRUE, json_encode($r));
 check('admin hash and asteriskuser set to the new password',
-    q_has($q, '/UPDATE ampusers SET password_sha1=sha1\(\?\)/', 'N3w.Pw') && q_has($q, "/ALTER USER 'asteriskuser'/", 'N3w.Pw'));
+    q_has($q, '/UPDATE ampusers SET password_sha1=sha1\(\?\)/', 'N3w.Password') && q_has($q, "/ALTER USER 'asteriskuser'/", 'N3w.Password'));
 check('nothing undone on success', !q_has($q, "/ALTER USER 'asteriskuser'/", "Old'Pw") && !q_has($q, '/password_sha1 = \?/', 'oldsha1'));
 
 // 2. los archivos de configuración fallan tras cambiar MariaDB: ambos pasos anteriores se deshacen

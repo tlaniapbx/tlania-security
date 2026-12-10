@@ -416,6 +416,10 @@ function savePuerto($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf
         $strErrorMsg = _tr("Port not found");
         $isError = true;
     }
+    else if($oPalo->hasPortName($name, $id_except)){
+        $strErrorMsg = _tr("A port with this name is already defined").": ".htmlspecialchars((string)$name);
+        $isError = true;
+    }
     else if($oPalo->hasPuerto($protocol, $port, $type, $code, $protocol_number, $portName, $id_except) == true ){
         $strErrorMsg = _tr("This port had already been defined").": ".htmlspecialchars($portName);
         $isError = true;

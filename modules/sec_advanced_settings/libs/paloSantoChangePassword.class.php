@@ -39,6 +39,9 @@
   */  
   
 class paloSantoAdvancedSecuritySettings{
+    // Longitud mínima de la contraseña de admin y de asteriskuser (C-01)
+    const MIN_PASSWORD_LENGTH = 12;
+
     var $_DB;
     var $errMsg;
     var $arrConf;
@@ -71,6 +74,11 @@ class paloSantoAdvancedSecuritySettings{
       // commit()/rollBack() de PDO posterior lanza una excepción). Cuando un paso falla, los
       // anteriores se deshacen con los valores leídos antes de empezar, de modo que
       // MariaDB y los archivos de configuración nunca queden en desacuerdo.
+      // Una contraseña corta se rechaza antes de cambiar nada (la GUI ya la valida)
+      if (strlen((string)$ipbx_password) < self::MIN_PASSWORD_LENGTH) {
+          $this->errMsg = _tr("The password must have at least 12 characters.");
+          return false;
+      }
       $row = $this->_DB->getFirstRowQuery("SELECT password_sha1 FROM ampusers WHERE username = 'admin'", TRUE);
       $oldHash = (is_array($row) && isset($row['password_sha1'])) ? (string)$row['password_sha1'] : NULL;
       $oldDbPassword = $this->currentDatabasePassword();
