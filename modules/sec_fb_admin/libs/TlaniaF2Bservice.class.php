@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-06.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-11.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
@@ -33,6 +33,9 @@
 class TlaniaF2BService {
     var $_DB;       // Referencia a la BD activa
     var $errMsg;    // Variable donde se almacenan los errores
+    // Grupos con al menos un jail en jail.d/tlania.conf, según el último syncFromJailFile();
+    // NULL mientras no se haya podido leer el archivo (entonces se listan todas las filas)
+    var $configuredGroups = NULL;
 
     // Grupos de jails de la tabla jails; fb_client los asigna a jails de fail2ban
     static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus');
@@ -92,6 +95,7 @@ class TlaniaF2BService {
      */
     function obtainNumJails()
     {
+        if (!is_null($this->configuredGroups)) return count($this->obtainJails());
         $query  = "SELECT COUNT(*) FROM jails";
 
         $result = $this->_DB->getFirstRowQuery($query,false,array());
@@ -114,6 +118,21 @@ class TlaniaF2BService {
      * @return array vacío si ocurre un error o los datos de los jails
      */
     function obtainJails($limit=null, $offset=null)
+    {
+        // La tabla trae los grupos fijos del instalador, también los que no tienen ningún jail en
+        // fail2ban (cyrus). Tras leer el archivo se listan solo los grupos que fail2ban tiene.
+        if (!is_null($this->configuredGroups)) {
+            $groups = $this->configuredGroups;
+            $rows = array_values(array_filter($this->fetchJails(), function ($r) use ($groups) {
+                return in_array((string)$r['name'], $groups, TRUE);
+            }));
+            return isset($limit) ? array_slice($rows, (int)$offset, (int)$limit) : $rows;
+        }
+        return $this->fetchJails($limit, $offset);
+    }
+
+    // Filas de la tabla jails, sin filtrar
+    private function fetchJails($limit=null, $offset=null)
     {
         $query   = "SELECT * FROM jails";
 
@@ -244,6 +263,7 @@ class TlaniaF2BService {
             $f = explode("\t", $line);
             if (count($f) == 3) $file[$f[0]][$f[1]] = $f[2];
         }
+        $this->configuredGroups = array_keys($file);
         foreach ($this->obtainJails() as $row) {
             if (!isset($file[$row['name']])) continue;
             $v = $file[$row['name']];
