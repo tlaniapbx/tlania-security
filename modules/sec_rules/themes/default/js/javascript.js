@@ -24,16 +24,8 @@ $(document).ready(function(){
         request("index.php",arrAction,false,
                 function(arrData,statusResponse,error)
                 {
-                    var html = "";
-                    $('#port_in').html("");
-                    $('#port_out').html("");
-                    var key = "";
-                    for(key in arrData){
-                        valor = arrData[key];
-                        html += "<option value = "+key+">"+valor+"</option>";
-                    }
-                    $('#port_in').html(html).trigger("chosen:updated");;
-                    $('#port_out').html(html).trigger("chosen:updated");;
+                    $('#port_in').html(portOptionsHtml(arrData)).trigger("chosen:updated");
+                    $('#port_out').html(portOptionsHtml(arrData)).trigger("chosen:updated");
                 }
             );
     });
@@ -176,6 +168,22 @@ function showElementByTraffic()
             document.getElementById('id_interface_out').style.display = '';
         }
     }
+}
+
+// Opciones de los selectores de puerto a partir de la respuesta de getPorts ({"ANY": …, "<id>": "<nombre>"}).
+// JavaScript recorre primero las claves numéricas de un objeto, así que ANY quedaría al final y el navegador
+// elegiría el primer puerto (HTTP). ANY va primero y queda elegido: una regla nueva no filtra por puerto
+// hasta que el administrador elija uno.
+function portOptionsHtml(arrData)
+{
+    var html = "";
+    if (arrData.hasOwnProperty('ANY'))
+        html += '<option value="ANY" selected>'+arrData['ANY']+'</option>';
+    for (var key in arrData) {
+        if (key === 'ANY') continue;
+        html += '<option value="'+key+'">'+arrData[key]+'</option>';
+    }
+    return html;
 }
 
 function showElementByProtocol()
