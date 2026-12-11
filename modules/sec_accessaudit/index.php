@@ -375,7 +375,9 @@ function formatLogEntry($s, $sCadenaHighlight)
         $h = htmlentities($sCadenaHighlight, ENT_COMPAT, 'UTF-8');
         $s = str_replace($h, "<span style=\"background:#ffff00;\">$h</span>", $s);
     }
-    $s = '<pre>'.$s.'</pre>';
+    // Ajustar las líneas largas dentro de la celda: sin esto la columna Mensaje ensancha la tabla
+    // más allá de su tarjeta y el texto se corta a la derecha.
+    $s = '<pre style="white-space:pre-wrap; word-break:normal; overflow-wrap:anywhere;">'.$s.'</pre>';
     return $s;
 }
 
