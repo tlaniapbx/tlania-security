@@ -78,13 +78,15 @@ attempt('installer', function () use ($ROOT, $tmp) {
     };
     check(in_array('state', $cols('filter')) && in_array('first_time', $cols('tmp_execute')), 'legacy columns filter.state and tmp_execute.first_time added');
     $jails = $pdo->query('SELECT name, maxretry, bantime, ignoreip, enabled FROM jails ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
-    check(count($jails) == 5 && $jails[0] == array('name' => 'asterisk', 'maxretry' => 5, 'bantime' => 12, 'ignoreip' => '127.0.0.1 ::1', 'enabled' => 1),
+    check(count($jails) == 4 && $jails[0] == array('name' => 'asterisk', 'maxretry' => 5, 'bantime' => 12, 'ignoreip' => '127.0.0.1 ::1', 'enabled' => 1),
         'jails table created with the default jails (ignoreip "127.0.0.1 ::1" as in jail.d)');
+    check(array_column($jails, 'name') === array('asterisk', 'sshd', 'postfix', 'apache'),
+        'jails table created without the cyrus group (no cyrus jail in jail.d)');
     $pdo->exec("UPDATE jails SET maxretry = 9 WHERE name = 'sshd'");
     $pdo = NULL;
     check(securityInstall($db, array()) === TRUE, 'securityInstall is idempotent (upgrade)');
     $pdo = new PDO("sqlite:$db/iptables.db");
-    check($pdo->query('SELECT COUNT(*) FROM jails')->fetchColumn() == 5 &&
+    check($pdo->query('SELECT COUNT(*) FROM jails')->fetchColumn() == 4 &&
         $pdo->query("SELECT maxretry FROM jails WHERE name = 'sshd'")->fetchColumn() == 9, 'upgrade keeps the edited jails');
     $pdo = NULL;
     $a = new PDO("sqlite:$db/attacks.db");

@@ -84,7 +84,7 @@ if (!is_null($copy)) {
     $svc2 = new TlaniaF2BService($empty);
     $svc2->creaTablaSiNoExiste();
     $ins = array_values(array_filter($empty->queries, function ($q) { return strpos($q[0], 'INSERT') === 0; }));
-    ok(count($ins) == 5 && strpos($ins[0][0], "'127.0.0.1 ::1'") !== FALSE, 'default jails created with ignoreip "127.0.0.1 ::1"');
+    ok(count($ins) == 4 && strpos($ins[0][0], "'127.0.0.1 ::1'") !== FALSE, 'default jails created with ignoreip "127.0.0.1 ::1"');
 
     /* La tabla jails es una copia: el archivo de jails (fb_client getjails) manda. Antes la
      * página mostraba 127.0.0.1 ::1 aunque el archivo tuviera las redes locales o la lista del

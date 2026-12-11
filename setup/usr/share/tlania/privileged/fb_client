@@ -30,7 +30,7 @@
  *                            Actualiza los jails de TARGET en jail.d/tlania.conf,
  *                            luego recarga fail2ban cuando está en ejecución. TARGET es
  *                            un grupo de jails de la interfaz web (asterisk, sshd,
- *                            postfix, apache, cyrus) o un nombre de jail. LIST son
+ *                            postfix, apache) o un nombre de jail. LIST son
  *                            direcciones IPv4/IPv6 o CIDRs separados por espacios o
  *                            comas (puede estar vacía).
  *  getjails                  Valores actuales de jail.d/tlania.conf para la interfaz web: una
@@ -78,7 +78,6 @@ $JAIL_GROUPS = array(
                           'apache-fakegooglebot', 'apache-modsecurity', 'apache-nohome',
                           'apache-noscript', 'apache-overflows', 'apache-shellshock',
                           'tlania-gui'),
-    'cyrus'     =>  array('cyrus-imap'),
 );
 
 exit(main(array_slice($argv, 1)));
