@@ -173,17 +173,32 @@ function showElementByTraffic()
 // Opciones de los selectores de puerto a partir de la respuesta de getPorts ({"ANY": …, "<id>": "<nombre>"}).
 // JavaScript recorre primero las claves numéricas de un objeto, así que ANY quedaría al final y el navegador
 // elegiría el primer puerto (HTTP). ANY va primero y queda elegido: una regla nueva no filtra por puerto
-// hasta que el administrador elija uno.
+// hasta que el administrador elija uno. Los nombres los escribe el administrador en Definición de puertos:
+// se escapan para que se muestren como texto. Sin respuesta (null) queda solo CUALQUIERA.
 function portOptionsHtml(arrData)
 {
     var html = "";
+    if (!arrData) arrData = { ANY: _tr('ANY') };
     if (arrData.hasOwnProperty('ANY'))
-        html += '<option value="ANY" selected>'+arrData['ANY']+'</option>';
+        html += '<option value="ANY" selected>'+escapeHtml(arrData['ANY'])+'</option>';
     for (var key in arrData) {
         if (key === 'ANY') continue;
-        html += '<option value="'+key+'">'+arrData[key]+'</option>';
+        html += '<option value="'+escapeHtml(key)+'">'+escapeHtml(arrData[key])+'</option>';
     }
     return html;
+}
+
+// Nombre del puerto con id «id» para la tabla de reglas, escapado; si no es un puerto definido, el valor tal cual
+function portLabel(id)
+{
+    return escapeHtml(port.hasOwnProperty(id) ? port[id] : id);
+}
+
+// Texto escapado para insertarlo en HTML (contenido o atributo entre comillas)
+function escapeHtml(s)
+{
+    return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function showElementByProtocol()
@@ -464,8 +479,8 @@ function dt() {
                    } else if(row.protocol=='STATE') {
                        ret += row.state;
                    } else {
-                       sport = port.hasOwnProperty(row.sport)?port[row.sport]:row.sport;
-                       dport = port.hasOwnProperty(row.dport)?port[row.dport]:row.dport;
+                       sport = portLabel(row.sport);
+                       dport = portLabel(row.dport);
                        ret += _tr("Port Source")+": "+sport;
                        ret += "<br>";
                        ret += _tr("Port Destine")+": "+dport;
@@ -613,8 +628,8 @@ function dt() {
                    } else if(row.protocol=='STATE') {
                        ret += row.state;
                    } else {
-                       sport = port.hasOwnProperty(row.sport)?port[row.sport]:row.sport;
-                       dport = port.hasOwnProperty(row.dport)?port[row.dport]:row.dport;
+                       sport = portLabel(row.sport);
+                       dport = portLabel(row.dport);
                        ret += _tr("Port Source")+": "+sport;
                        ret += "<br>";
                        ret += _tr("Port Destine")+": "+dport;
