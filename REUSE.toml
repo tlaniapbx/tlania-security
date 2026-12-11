@@ -145,88 +145,7 @@ SPDX-License-Identifier = "GPL-2.0-or-later"
 # media: no license evidence per file (MEDIA-LICENSE-COMPLIANCE.md; never assigned automatically)
 [[annotations]]
 path = [
-  "docs/images/cenefa-greca-escalonada-01.webp",
-  "docs/images/tlania-logo.webp",
-  "modules/sec_accessaudit/images/hlp_audit.png",
-  "modules/sec_accessaudit/images/security_audit.png",
-  "modules/sec_accessaudit/images/uk_hlp_audit.png",
-  "modules/sec_advanced_settings/images/hlp_advanced_settings.png",
-  "modules/sec_advanced_settings/images/password.png",
-  "modules/sec_advanced_settings/images/security_advanced_settings.png",
-  "modules/sec_advanced_settings/images/uk_hlp_advanced_settings.png",
-  "modules/sec_fb_admin/images/es_hlp_defineports.png",
-  "modules/sec_fb_admin/images/es_hlp_defineports_edit.png",
-  "modules/sec_fb_admin/images/es_hlp_defineports_new.png",
-  "modules/sec_fb_admin/images/es_hlp_defineports_view.png",
-  "modules/sec_fb_admin/images/es_hlp_remote-smtp.png",
-  "modules/sec_fb_admin/images/hlp_defineports.png",
-  "modules/sec_fb_admin/images/hlp_defineports_edit.png",
-  "modules/sec_fb_admin/images/hlp_defineports_new.png",
-  "modules/sec_fb_admin/images/hlp_defineports_view.png",
-  "modules/sec_fb_admin/images/hlp_remote-smtp.png",
-  "modules/sec_fb_admin/images/security_define_ports.png",
-  "modules/sec_fb_admin/images/uk_hlp_definejail_edit.png",
-  "modules/sec_fb_admin/images/uk_hlp_definejails_view.png",
-  "modules/sec_fb_banned/images/es_hlp_defineports.png",
-  "modules/sec_fb_banned/images/es_hlp_defineports_edit.png",
-  "modules/sec_fb_banned/images/es_hlp_defineports_new.png",
-  "modules/sec_fb_banned/images/es_hlp_defineports_view.png",
-  "modules/sec_fb_banned/images/es_hlp_remote-smtp.png",
-  "modules/sec_fb_banned/images/hlp_defineports.png",
-  "modules/sec_fb_banned/images/hlp_defineports_edit.png",
-  "modules/sec_fb_banned/images/hlp_defineports_new.png",
-  "modules/sec_fb_banned/images/hlp_defineports_view.png",
-  "modules/sec_fb_banned/images/hlp_remote-smtp.png",
-  "modules/sec_fb_banned/images/security_define_ports.png",
   "modules/sec_fb_banned/themes/default/images/flagssprite_small.png",
-  "modules/sec_geoip_map/images/explosion.png",
-  "modules/sec_geoip_map/images/gota-tlania.png",
-  "modules/sec_geoip_map/images/misil.svg",
-  "modules/sec_geoip_map/images/stars.png",
-  "modules/sec_geoip_map/images/twinkling.png",
-  "modules/sec_letsencrypt/images/es_hlp_asterisk_cli.png",
-  "modules/sec_letsencrypt/images/hlp_asterisk_cli.png",
-  "modules/sec_letsencrypt/images/pbx_tools_asterisk_cli.png",
-  "modules/sec_letsencrypt/themes/default/ajaxl.gif",
-  "modules/sec_portknock_users/images/Check.png",
-  "modules/sec_ports/images/hlp_defineports.png",
-  "modules/sec_ports/images/hlp_defineports_edit.png",
-  "modules/sec_ports/images/hlp_defineports_new.png",
-  "modules/sec_ports/images/hlp_defineports_view.png",
-  "modules/sec_ports/images/security_define_ports.png",
-  "modules/sec_ports/images/uk_hlp_defineports.png",
-  "modules/sec_ports/images/uk_hlp_defineports_edit.png",
-  "modules/sec_ports/images/uk_hlp_defineports_new.png",
-  "modules/sec_ports/images/uk_hlp_defineports_view.png",
-  "modules/sec_rules/images/down.gif",
-  "modules/sec_rules/images/edit.gif",
-  "modules/sec_rules/images/firewall.png",
-  "modules/sec_rules/images/foco_off.gif",
-  "modules/sec_rules/images/foco_on.gif",
-  "modules/sec_rules/images/fw_forward.gif",
-  "modules/sec_rules/images/fw_input.gif",
-  "modules/sec_rules/images/fw_output.gif",
-  "modules/sec_rules/images/hlp_firewallrules1.png",
-  "modules/sec_rules/images/hlp_firewallrules2.png",
-  "modules/sec_rules/images/hlp_firewallrules4.png",
-  "modules/sec_rules/images/hlp_firewallrules_edit.png",
-  "modules/sec_rules/images/hlp_firewallrules_save.png",
-  "modules/sec_rules/images/security_firewall_rules.png",
-  "modules/sec_rules/images/target_accept.gif",
-  "modules/sec_rules/images/target_drop.gif",
-  "modules/sec_rules/images/up.gif",
-  "modules/sec_rules/themes/default/img/edit.png",
-  "modules/sec_rules/themes/default/img/forward.png",
-  "modules/sec_rules/themes/default/img/globe.png",
-  "modules/sec_rules/themes/default/img/input.png",
-  "modules/sec_rules/themes/default/img/off.png",
-  "modules/sec_rules/themes/default/img/on.png",
-  "modules/sec_rules/themes/default/img/output.png",
-  "modules/sec_weak_keys/images/hlp_weakkeys.png",
-  "modules/sec_weak_keys/images/hlp_weakkeys_change.png",
-  "modules/sec_weak_keys/images/security_weak_keys.png",
-  "modules/sec_weak_keys/images/uk_hlp_weakkeys.png",
-  "modules/sec_weak_keys/images/uk_hlp_weakkeys_change.png",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "NOASSERTION"
@@ -235,120 +154,19 @@ SPDX-License-Identifier = "LicenseRef-Tlania-Unresolved"
 # no license statement in the file (S19: no header, no license assigned)
 [[annotations]]
 path = [
-  ".github/ci/deb13.sh",
-  ".github/ci/deps",
-  ".github/ci/noinstall",
-  ".github/ci/skip",
-  ".github/workflows/deb13.yml",
-  ".gitignore",
-  ".gitleaks.toml",
-  "CONTRIBUTING.md",
-  "README.md",
-  "SECURITY.md",
-  "THIRD_PARTY.md",
-  "debian/changelog",
-  "debian/control",
-  "debian/copyright",
-  "debian/rules",
-  "debian/source/format",
-  "debian/tlania-security.docs",
-  "debian/tlania-security.install",
-  "debian/tlania-security.lintian-overrides",
-  "debian/tlania-security.postinst",
-  "debian/tlania-security.postrm",
-  "debian/tlania-security.prerm",
-  "debian/tlania-security.tmpfiles",
-  "debian/tlania-security.ucf",
-  "menu.xml",
   "module.conf",
-  "modules/sec_accessaudit/help/en.hlp",
-  "modules/sec_accessaudit/help/es.hlp",
-  "modules/sec_accessaudit/help/uk.hlp",
-  "modules/sec_accessaudit/themes/default/filter.tpl",
-  "modules/sec_advanced_settings/help/en.hlp",
-  "modules/sec_advanced_settings/help/es.hlp",
-  "modules/sec_advanced_settings/help/uk.hlp",
   "modules/sec_advanced_settings/themes/default/css/onoff_switch.css",
-  "modules/sec_advanced_settings/themes/default/form.tpl",
-  "modules/sec_advanced_settings/themes/default/js/javascript.js",
   "modules/sec_advanced_settings/themes/default/js/onoff_switch.js",
-  "modules/sec_fb_admin/help/en.hlp",
-  "modules/sec_fb_admin/help/es.hlp",
-  "modules/sec_fb_admin/help/uk.hlp",
-  "modules/sec_fb_admin/menu.xml",
   "modules/sec_fb_admin/themes/default/css/onoff_switch.css",
-  "modules/sec_fb_admin/themes/default/form.tpl",
-  "modules/sec_fb_admin/themes/default/js/fb_allowed.js",
-  "modules/sec_fb_admin/themes/default/js/javascript.js",
   "modules/sec_fb_admin/themes/default/js/onoff_switch.js",
-  "modules/sec_fb_admin/themes/default/js/remote.js",
-  "modules/sec_fb_banned/help/en.hlp",
-  "modules/sec_fb_banned/help/es.hlp",
-  "modules/sec_fb_banned/help/uk.hlp",
   "modules/sec_fb_banned/themes/default/css/flags.css",
   "modules/sec_fb_banned/themes/default/css/onoff_switch.css",
-  "modules/sec_fb_banned/themes/default/filter.tpl",
-  "modules/sec_fb_banned/themes/default/form.tpl",
-  "modules/sec_fb_banned/themes/default/js/fb_allowed.js",
-  "modules/sec_fb_banned/themes/default/js/javascript.js",
   "modules/sec_fb_banned/themes/default/js/onoff_switch.js",
-  "modules/sec_fb_banned/themes/default/js/remote.js",
-  "modules/sec_geoip_key/help/geoip_key.hlp",
-  "modules/sec_geoip_key/themes/default/form.tpl",
-  "modules/sec_geoip_map/help/geoip_map.hlp",
-  "modules/sec_geoip_map/langmenu/es.lang",
-  "modules/sec_geoip_map/themes/default/css/geo.css",
-  "modules/sec_geoip_map/themes/default/js/javascript.js",
-  "modules/sec_geoip_map/themes/default/map.tpl",
-  "modules/sec_letsencrypt/help/en.hlp",
-  "modules/sec_letsencrypt/help/es.hlp",
-  "modules/sec_letsencrypt/index.php",
-  "modules/sec_letsencrypt/themes/default/js/javascript.js",
-  "modules/sec_letsencrypt/themes/default/new.tpl",
-  "modules/sec_portknock_if/themes/default/form.tpl",
-  "modules/sec_ports/help/en.hlp",
-  "modules/sec_ports/help/es.hlp",
-  "modules/sec_ports/help/uk.hlp",
-  "modules/sec_ports/themes/default/filter.tpl",
-  "modules/sec_ports/themes/default/form.tpl",
-  "modules/sec_ports/themes/default/js/javascript.js",
-  "modules/sec_rules/help/en.hlp",
-  "modules/sec_rules/help/es.hlp",
-  "modules/sec_rules/help/uk.hlp",
-  "modules/sec_rules/themes/default/css/zstyle.css",
-  "modules/sec_rules/themes/default/datatables.tpl",
-  "modules/sec_rules/themes/default/js/javascript.js",
-  "modules/sec_rules/themes/default/new.tpl",
-  "modules/sec_weak_keys/help/en.hlp",
-  "modules/sec_weak_keys/help/es.hlp",
-  "modules/sec_weak_keys/help/uk.hlp",
-  "modules/sec_weak_keys/themes/default/change.tpl",
-  "modules/sec_weak_keys/themes/default/filter.tpl",
-  "modules/sec_whitelist/help/en.hlp",
-  "modules/sec_whitelist/help/es.hlp",
-  "modules/sec_whitelist/help/uk.hlp",
-  "modules/sec_whitelist/themes/default/filter.tpl",
-  "modules/sec_whitelist/themes/default/form.tpl",
-  "setup/db/db.info",
-  "setup/db/install/countries/1_schema.sql",
-  "setup/db/install/iptables/1_schema.sql",
-  "setup/db/update/iptables/version_sql/1_2.2.0-8_2.2.0-9.sql",
-  "setup/db/update/iptables/version_sql/2_2.3.0-6_2.3.0-7.sql",
-  "setup/db/update/iptables/version_sql/3_2.4.0-4_2.4.0-5.sql",
-  "setup/db/update/iptables/version_sql/4_4.0.0-0_4.0.0-3.sql",
-  "setup/db/update/iptables/version_sql/5_4.0.0-4_4.0.0-5.sql",
   "setup/db/update/iptables/version_sql/6_5.0.0-12_5.0.0-13.sql",
   "setup/db/update/iptables/version_sql/7_5.0.0-15_5.0.0-16.sql",
-  "setup/etc/cron.d/tlania-portknock.cron",
-  "setup/etc/cron.daily/purgeattacks",
-  "setup/etc/cron.daily/renewssl",
   "setup/etc/fail2ban/action.d/nftables-tlania.conf",
-  "setup/etc/fail2ban/filter.d/asterisk-ami.conf",
-  "setup/etc/fail2ban/filter.d/tlania-gui.conf",
-  "setup/etc/fail2ban/jail.d/tlania.conf",
   "setup/usr/lib/systemd/system/tlania-firewall.service",
   "setup/usr/lib/systemd/system/tlania-portknock.service",
-  "setup/usr/src/portknock-client-sample/portknock-client.go",
   "tests/deb_lifecycle_test.sh",
   "tests/f2b_action_test.php",
   "tests/f2b_client_test.php",
@@ -370,14 +188,12 @@ path = [
   "tests/mod_csrf_runner.inc.php",
   "tests/mod_csrf_test.php",
   "tests/mod_firewall_input_test.php",
-  "tests/mod_geoip_map_licensing_test.php",
   "tests/mod_ports_delete_test.php",
   "tests/mod_weak_keys_test.php",
   "tests/mod_whitelist_geoip_test.php",
   "tests/no_external_endpoints_test.sh",
   "tests/no_issabel/no_issabel_check.py",
   "tests/no_issabel_test.sh",
-  "tests/no_nonfree_vendor_test.sh",
   "tests/packaging_test.sh",
   "tests/pk_portknock_test.php",
   "tests/spec_setup_modules_test.php",
@@ -387,16 +203,6 @@ SPDX-FileCopyrightText = "NOASSERTION"
 SPDX-License-Identifier = "LicenseRef-Tlania-Unresolved"
 
 # no license statement in the file (S19: no header, no license assigned)
-[[annotations]]
-path = [
-  "NOTICE",
-  "setup/usr/share/tlania/privileged/fb_client",
-  "setup/usr/share/tlania/privileged/ssl_certbot",
-  "tests/no_issabel/keep.txt",
-]
-precedence = "closest"
-SPDX-License-Identifier = "LicenseRef-Tlania-Unresolved"
-
 # own notice: 'subject to the General Public License (GPL) Version 2' with no later-version clause (S19); non-standard wording pending legal review
 [[annotations]]
 path = [
@@ -517,3 +323,284 @@ path = [
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-A (2026-12-04): texto heredado de IssabelFoundation/security (master,
+# 4559a08) sin aviso propio, idénticos a un archivo del historial del origen. Concesión del origen: README.md:22,
+# «GPLv2 or Later» («either version 2 of the License, or (at your option) any later version»). Registro:
+# tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  "menu.xml",
+  "modules/sec_accessaudit/themes/default/filter.tpl",
+  "modules/sec_fb_admin/menu.xml",
+  "modules/sec_fb_admin/themes/default/form.tpl",
+  "modules/sec_fb_admin/themes/default/js/javascript.js",
+  "modules/sec_fb_banned/help/en.hlp",
+  "modules/sec_fb_banned/help/uk.hlp",
+  "modules/sec_fb_banned/themes/default/filter.tpl",
+  "modules/sec_fb_banned/themes/default/form.tpl",
+  "modules/sec_fb_banned/themes/default/js/javascript.js",
+  "modules/sec_geoip_key/help/geoip_key.hlp",
+  "modules/sec_geoip_key/themes/default/form.tpl",
+  "modules/sec_geoip_map/help/geoip_map.hlp",
+  "modules/sec_geoip_map/langmenu/es.lang",
+  "modules/sec_letsencrypt/help/en.hlp",
+  "modules/sec_portknock_if/themes/default/form.tpl",
+  "modules/sec_ports/themes/default/filter.tpl",
+  "modules/sec_ports/themes/default/form.tpl",
+  "modules/sec_ports/themes/default/js/javascript.js",
+  "modules/sec_rules/themes/default/datatables.tpl",
+  "modules/sec_rules/themes/default/new.tpl",
+  "modules/sec_weak_keys/themes/default/change.tpl",
+  "modules/sec_weak_keys/themes/default/filter.tpl",
+  "modules/sec_whitelist/themes/default/filter.tpl",
+  "modules/sec_whitelist/themes/default/form.tpl",
+  "setup/db/db.info",
+  "setup/db/install/countries/1_schema.sql",
+  "setup/db/update/iptables/version_sql/1_2.2.0-8_2.2.0-9.sql",
+  "setup/db/update/iptables/version_sql/2_2.3.0-6_2.3.0-7.sql",
+  "setup/db/update/iptables/version_sql/3_2.4.0-4_2.4.0-5.sql",
+  "setup/db/update/iptables/version_sql/4_4.0.0-0_4.0.0-3.sql",
+  "setup/db/update/iptables/version_sql/5_4.0.0-4_4.0.0-5.sql",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "Issabel Foundation and contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-A (2026-12-04): texto heredado de IssabelFoundation/security (master,
+# 4559a08) sin aviso propio, con cambios de Tlania (titular adicional con los años de sus commits). Concesión del
+# origen: README.md:22, «GPLv2 or Later» («either version 2 of the License, or (at your option) any later
+# version»). Registro: tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  "README.md",
+  "modules/sec_accessaudit/help/en.hlp",
+  "modules/sec_accessaudit/help/es.hlp",
+  "modules/sec_accessaudit/help/uk.hlp",
+  "modules/sec_advanced_settings/help/en.hlp",
+  "modules/sec_advanced_settings/help/es.hlp",
+  "modules/sec_advanced_settings/help/uk.hlp",
+  "modules/sec_advanced_settings/themes/default/form.tpl",
+  "modules/sec_advanced_settings/themes/default/js/javascript.js",
+  "modules/sec_fb_admin/help/en.hlp",
+  "modules/sec_fb_admin/help/es.hlp",
+  "modules/sec_fb_admin/help/uk.hlp",
+  "modules/sec_fb_admin/themes/default/js/fb_allowed.js",
+  "modules/sec_fb_admin/themes/default/js/remote.js",
+  "modules/sec_fb_banned/help/es.hlp",
+  "modules/sec_fb_banned/themes/default/js/fb_allowed.js",
+  "modules/sec_fb_banned/themes/default/js/remote.js",
+  "modules/sec_geoip_map/themes/default/css/geo.css",
+  "modules/sec_geoip_map/themes/default/js/javascript.js",
+  "modules/sec_geoip_map/themes/default/map.tpl",
+  "modules/sec_letsencrypt/help/es.hlp",
+  "modules/sec_letsencrypt/index.php",
+  "modules/sec_letsencrypt/themes/default/js/javascript.js",
+  "modules/sec_letsencrypt/themes/default/new.tpl",
+  "modules/sec_ports/help/en.hlp",
+  "modules/sec_ports/help/es.hlp",
+  "modules/sec_ports/help/uk.hlp",
+  "modules/sec_rules/help/en.hlp",
+  "modules/sec_rules/help/es.hlp",
+  "modules/sec_rules/help/uk.hlp",
+  "modules/sec_rules/themes/default/css/zstyle.css",
+  "modules/sec_rules/themes/default/js/javascript.js",
+  "modules/sec_weak_keys/help/en.hlp",
+  "modules/sec_weak_keys/help/es.hlp",
+  "modules/sec_weak_keys/help/uk.hlp",
+  "modules/sec_whitelist/help/en.hlp",
+  "modules/sec_whitelist/help/es.hlp",
+  "modules/sec_whitelist/help/uk.hlp",
+  "setup/db/install/iptables/1_schema.sql",
+  "setup/etc/cron.d/tlania-portknock.cron",
+  "setup/etc/cron.daily/purgeattacks",
+  "setup/etc/cron.daily/renewssl",
+  "setup/etc/fail2ban/filter.d/asterisk-ami.conf",
+  "setup/etc/fail2ban/filter.d/tlania-gui.conf",
+  "setup/etc/fail2ban/jail.d/tlania.conf",
+  "setup/usr/share/tlania/privileged/fb_client",
+  "setup/usr/share/tlania/privileged/ssl_certbot",
+  "setup/usr/src/portknock-client-sample/portknock-client.go",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Issabel Foundation and contributors", "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"]
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-C (2026-12-04): medios heredados de IssabelFoundation/security (master,
+# 4559a08) sin aviso propio, idénticos a un archivo del historial del origen. Concesión del origen: README.md:22,
+# «GPLv2 or Later» («either version 2 of the License, or (at your option) any later version»). Registro:
+# tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  "modules/sec_accessaudit/images/hlp_audit.png",
+  "modules/sec_accessaudit/images/security_audit.png",
+  "modules/sec_accessaudit/images/uk_hlp_audit.png",
+  "modules/sec_advanced_settings/images/hlp_advanced_settings.png",
+  "modules/sec_advanced_settings/images/password.png",
+  "modules/sec_advanced_settings/images/security_advanced_settings.png",
+  "modules/sec_advanced_settings/images/uk_hlp_advanced_settings.png",
+  "modules/sec_fb_admin/images/es_hlp_defineports.png",
+  "modules/sec_fb_admin/images/es_hlp_defineports_edit.png",
+  "modules/sec_fb_admin/images/es_hlp_defineports_new.png",
+  "modules/sec_fb_admin/images/es_hlp_defineports_view.png",
+  "modules/sec_fb_admin/images/es_hlp_remote-smtp.png",
+  "modules/sec_fb_admin/images/hlp_defineports.png",
+  "modules/sec_fb_admin/images/hlp_defineports_edit.png",
+  "modules/sec_fb_admin/images/hlp_defineports_new.png",
+  "modules/sec_fb_admin/images/hlp_defineports_view.png",
+  "modules/sec_fb_admin/images/hlp_remote-smtp.png",
+  "modules/sec_fb_admin/images/security_define_ports.png",
+  "modules/sec_fb_admin/images/uk_hlp_definejail_edit.png",
+  "modules/sec_fb_admin/images/uk_hlp_definejails_view.png",
+  "modules/sec_fb_banned/images/es_hlp_defineports.png",
+  "modules/sec_fb_banned/images/es_hlp_defineports_edit.png",
+  "modules/sec_fb_banned/images/es_hlp_defineports_new.png",
+  "modules/sec_fb_banned/images/es_hlp_defineports_view.png",
+  "modules/sec_fb_banned/images/es_hlp_remote-smtp.png",
+  "modules/sec_fb_banned/images/hlp_defineports.png",
+  "modules/sec_fb_banned/images/hlp_defineports_edit.png",
+  "modules/sec_fb_banned/images/hlp_defineports_new.png",
+  "modules/sec_fb_banned/images/hlp_defineports_view.png",
+  "modules/sec_fb_banned/images/hlp_remote-smtp.png",
+  "modules/sec_fb_banned/images/security_define_ports.png",
+  "modules/sec_geoip_map/images/explosion.png",
+  "modules/sec_geoip_map/images/gota-tlania.png",
+  "modules/sec_geoip_map/images/misil.svg",
+  "modules/sec_geoip_map/images/stars.png",
+  "modules/sec_geoip_map/images/twinkling.png",
+  "modules/sec_letsencrypt/images/es_hlp_asterisk_cli.png",
+  "modules/sec_letsencrypt/images/hlp_asterisk_cli.png",
+  "modules/sec_letsencrypt/images/pbx_tools_asterisk_cli.png",
+  "modules/sec_letsencrypt/themes/default/ajaxl.gif",
+  "modules/sec_portknock_users/images/Check.png",
+  "modules/sec_ports/images/hlp_defineports.png",
+  "modules/sec_ports/images/hlp_defineports_edit.png",
+  "modules/sec_ports/images/hlp_defineports_new.png",
+  "modules/sec_ports/images/hlp_defineports_view.png",
+  "modules/sec_ports/images/security_define_ports.png",
+  "modules/sec_ports/images/uk_hlp_defineports.png",
+  "modules/sec_ports/images/uk_hlp_defineports_edit.png",
+  "modules/sec_ports/images/uk_hlp_defineports_new.png",
+  "modules/sec_ports/images/uk_hlp_defineports_view.png",
+  "modules/sec_rules/images/down.gif",
+  "modules/sec_rules/images/edit.gif",
+  "modules/sec_rules/images/firewall.png",
+  "modules/sec_rules/images/foco_off.gif",
+  "modules/sec_rules/images/foco_on.gif",
+  "modules/sec_rules/images/fw_forward.gif",
+  "modules/sec_rules/images/fw_input.gif",
+  "modules/sec_rules/images/fw_output.gif",
+  "modules/sec_rules/images/hlp_firewallrules1.png",
+  "modules/sec_rules/images/hlp_firewallrules2.png",
+  "modules/sec_rules/images/hlp_firewallrules4.png",
+  "modules/sec_rules/images/hlp_firewallrules_edit.png",
+  "modules/sec_rules/images/hlp_firewallrules_save.png",
+  "modules/sec_rules/images/security_firewall_rules.png",
+  "modules/sec_rules/images/target_accept.gif",
+  "modules/sec_rules/images/target_drop.gif",
+  "modules/sec_rules/images/up.gif",
+  "modules/sec_rules/themes/default/img/edit.png",
+  "modules/sec_rules/themes/default/img/forward.png",
+  "modules/sec_rules/themes/default/img/globe.png",
+  "modules/sec_rules/themes/default/img/input.png",
+  "modules/sec_rules/themes/default/img/off.png",
+  "modules/sec_rules/themes/default/img/on.png",
+  "modules/sec_rules/themes/default/img/output.png",
+  "modules/sec_weak_keys/images/hlp_weakkeys.png",
+  "modules/sec_weak_keys/images/hlp_weakkeys_change.png",
+  "modules/sec_weak_keys/images/security_weak_keys.png",
+  "modules/sec_weak_keys/images/uk_hlp_weakkeys.png",
+  "modules/sec_weak_keys/images/uk_hlp_weakkeys_change.png",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "Issabel Foundation and contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-B (2026-12-04): historial solo de Tlania. Cada archivo se comparó con
+# todo el historial de IssabelFoundation/security (master, 4559a08) por contenido, ruta, nombre y similitud de
+# texto >= 0.6 sin encontrar contraparte. Licencia del repositorio y titular de Tlania. Registro: tlania-distro
+# docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  ".github/ci/deb13.sh",
+  ".github/ci/deps",
+  ".github/ci/noinstall",
+  ".github/ci/skip",
+  ".github/workflows/deb13.yml",
+  ".gitignore",
+  ".gitleaks.toml",
+  "CONTRIBUTING.md",
+  "NOTICE",
+  "SECURITY.md",
+  "THIRD_PARTY.md",
+  "debian/changelog",
+  "debian/control",
+  "debian/copyright",
+  "debian/rules",
+  "debian/source/format",
+  "debian/tlania-security.docs",
+  "debian/tlania-security.install",
+  "debian/tlania-security.lintian-overrides",
+  "debian/tlania-security.postinst",
+  "debian/tlania-security.postrm",
+  "debian/tlania-security.prerm",
+  "debian/tlania-security.tmpfiles",
+  "debian/tlania-security.ucf",
+  "tests/mod_geoip_map_licensing_test.php",
+  "tests/no_issabel/keep.txt",
+  "tests/no_nonfree_vendor_test.sh",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# --- UL-058, decisión del propietario D-D (2026-12-04): logotipo y arte de grecas de Tlania (MED-01). Registro:
+# tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = [
+  "docs/images/greca_escalonada_piramide.png",
+  "docs/images/logo-horizontal-640.png",
+  "docs/images/logo-horizontal-fondo-oscuro-640.png",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# --- UL-058, terceros incluidos (2026-12-04); registro: tlania-distro docs/legal/AUDIT-REPORT.md, sección 13.8.
+# Estas anotaciones van al final para prevalecer sobre el marcador LicenseRef-Tlania-Unresolved de las anteriores.
+
+# Chosen (Harvest): idéntico byte a byte a chosen/chosen-sprite.png de las etiquetas v0.9.4 y v0.9.5 de
+# github.com/harvesthq/chosen, cuyo LICENSE.md es MIT («Copyright (c) 2011 by Harvest»).
+[[annotations]]
+path = ["modules/sec_rules/themes/default/css/chosen-sprite.png"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2011 Harvest"
+SPDX-License-Identifier = "MIT"
+
+# Mapa world de jsVectorMap 1.7.0: idéntico byte a byte a dist/maps/world.js del paquete npm jsvectormap-1.7.0.tgz
+# (sha256 111f6d1f…459685db), cuyo LICENSE y package.json dicen MIT (2020 Mustafa Omar).
+[[annotations]]
+path = ["modules/sec_geoip_map/themes/default/vendor/jsvectormap/maps/world.js"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2020 Mustafa Omar"
+SPDX-License-Identifier = "MIT"
+
+# Sprite de banderas de msDropdown (Marghoob Suleman): idéntico byte a byte a dist/images/icons/flagssprite_small.png
+# de github.com/marghoobsuleman/ms-Dropdown (etiqueta v4.0.0), que trae MIT-LICENSE.txt y GPL-LICENSE.txt (GPL v2);
+# dd.js de esa versión: «either the MIT License or the Gnu General Public License (GPL) Version 2». Las banderas
+# son las de famfamfam.com (Mark James), de uso libre sin atribución. flags.css no es idéntico y sigue sin licencia.
+[[annotations]]
+path = ["modules/sec_fb_banned/themes/default/images/flagssprite_small.png"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2009 Marghoob Suleman"
+SPDX-License-Identifier = "MIT OR GPL-2.0-only"
+
+# --- UL-058, decisión del propietario E-1 (2026-12-04), «Licencia del origen (Recomendado)»: flags.css deriva de
+# dist/css/flags.css de msDropdown 4.0.0 (github.com/marghoobsuleman/ms-Dropdown, etiqueta v4.0.0): la regla .flag
+# cambia el margen y la ruta y agrega cursor:help, y se quitó una regla .ms-dd-header. Licencia del origen, como el
+# sprite de arriba. Registro: tlania-distro docs/legal/LICENSE-POLICY.md, sección 6.
+[[annotations]]
+path = ["modules/sec_fb_banned/themes/default/css/flags.css"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2009 Marghoob Suleman"
+SPDX-License-Identifier = "MIT OR GPL-2.0-only"

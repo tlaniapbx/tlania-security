@@ -111,7 +111,7 @@ body.waiting * {
 }
 
 /* Selectores Chosen del diálogo de reglas (tráfico, interfaz, protocolo, acción) con los tokens del tema, como el
-   resto del diálogo: chosen.css (de terceros, no se modifica) los dejaba claros sobre el diálogo oscuro (SEG-007).
+   resto del diálogo: chosen.css (de terceros, no se modifica) los dejaba claros sobre el diálogo oscuro.
    Sin tokens (tema sin tania-tokens.css) se usan los colores de Chosen. */
 .modal-content .chosen-container .chosen-single,
 .modal-content .chosen-container-multi .chosen-choices {

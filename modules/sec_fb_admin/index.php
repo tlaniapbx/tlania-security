@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-11-21.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-06.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
@@ -80,15 +80,15 @@ function _moduleContent(&$smarty, $module_name)
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         case 'start':
-            TlaniaF2BService::runHelper(array('start'));
-            $smarty->assign("mb_title", "Message");
-            $smarty->assign("mb_message", _tr("Fail2ban has been activated"));
-            $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
-            break;
         case 'stop':
-            TlaniaF2BService::runHelper(array('stop'));
-            $smarty->assign("mb_title", "Message");
-            $smarty->assign("mb_message", _tr("Fail2ban has been deactivated"));
+            // Se informa el resultado real de fb_client (systemctl enable|disable --now)
+            if (TlaniaF2BService::runHelper(array($accion)) == 0) {
+                $smarty->assign("mb_title", _tr("Message"));
+                $smarty->assign("mb_message", _tr(($accion == 'start') ? "Fail2ban has been activated" : "Fail2ban has been deactivated"));
+            } else {
+                $smarty->assign("mb_title", _tr("Error"));
+                $smarty->assign("mb_message", _tr(($accion == 'start') ? "Could not start fail2ban" : "Could not stop fail2ban"));
+            }
             $content = reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
             break;
         default:
@@ -103,6 +103,8 @@ function reportJails($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
     $iJails = new TlaniaF2BService($pDB);
 
     $iJails->creaTablaSiNoExiste();
+    // La tabla muestra los valores actuales de jail.d/tlania.conf (redes locales incluidas)
+    $iJails->syncFromJailFile();
 
     $field_type = null;
     $field_pattern = null;
@@ -137,7 +139,7 @@ function reportJails($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
             $arrTmp[1] = htmlspecialchars($value['maxretry'], ENT_QUOTES, 'UTF-8');
             $arrTmp[2] = htmlspecialchars($value['bantime'], ENT_QUOTES, 'UTF-8');
             $arrTmp[3] = htmlspecialchars($value['ignoreip'], ENT_QUOTES, 'UTF-8');
-            $arrTmp[4] = htmlspecialchars($value['enabled'], ENT_QUOTES, 'UTF-8');
+            $arrTmp[4] = ($value['enabled'] == '1') ? _tr('Yes') : _tr('No');
             $arrTmp[5] = "&nbsp;<a href='?menu=$module_name&action=view&id=".(int)$value['id']."'>"._tr('View')."</a>";
             $arrData[] = $arrTmp;
         }
@@ -183,6 +185,18 @@ function NewViewZone($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
 
         $titulo = _tr('Edit Jail');
         $iJails  = new TlaniaF2BService($pDB);
+        // Modo edición de paloForm: el nombre del jail (EDITABLE no) se muestra sin campo
+        $oForm->setEditMode();
+        // Tras un Guardar rechazado el formulario conserva lo que escribió el administrador
+        if (!is_null(getParameter('save'))) {
+            // El nombre (campo deshabilitado) no se envía: se toma de la tabla
+            $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
+            $_POST['name'] = is_array($result) ? $result['name'] : '';
+            $smarty->assign("MODE", $action);
+            $htmlForm = $oForm->fetchForm("$local_templates_dir/form.tpl", $titulo, $_POST);
+            return "<form method='POST' style='margin-bottom:0;' action='?menu=$module_name'>".$htmlForm."</form>";
+        }
+        $iJails->syncFromJailFile();
         $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
         if (!is_array($result))
             return reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -206,6 +220,7 @@ function NewViewZone($smarty, $module_name, $local_templates_dir, &$pDB, $arrCon
 
         $titulo = _tr('View Jail');
         $iJails = new TlaniaF2BService($pDB);
+        $iJails->syncFromJailFile();
         $result = ctype_digit($id) ? $iJails->loadJail($id) : FALSE;
         if (!is_array($result))
             return reportJails($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);
@@ -240,7 +255,7 @@ function createFieldFormNew() {
             "REQUIRED"               => "yes",
             "INPUT_TYPE"             => "TEXT",
             "INPUT_EXTRA_PARAM"      => array("style" => "width:162px"),
-            "EDITABLE       "        => "no",
+            "EDITABLE"               => "no",
             "VALIDATION_TYPE"        => "text",
             "VALIDATION_EXTRA_PARAM" => "" 
         ),
@@ -249,7 +264,7 @@ function createFieldFormNew() {
             "REQUIRED"               => "yes",
             "INPUT_TYPE"             => "TEXT",
             "INPUT_EXTRA_PARAM"      => array("style" => "width:162px"),
-            "EDITABLE       "        => "yes",
+            "EDITABLE"               => "yes",
             "VALIDATION_TYPE"        => "text",
             "VALIDATION_EXTRA_PARAM" => "" 
         ),
@@ -258,7 +273,7 @@ function createFieldFormNew() {
             "REQUIRED"               => "yes",
             "INPUT_TYPE"             => "TEXT",
             "INPUT_EXTRA_PARAM"      => array("style" => "width:162px"),
-            "EDITABLE       "        => "yes",
+            "EDITABLE"               => "yes",
             "VALIDATION_TYPE"        => "text",
             "VALIDATION_EXTRA_PARAM" => "" 
         ),

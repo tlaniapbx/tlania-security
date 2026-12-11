@@ -20,7 +20,7 @@
         <div class="hlp_figures"><img src="../modules/{$node_id}/images/es_hlp_defineports_new.png" border="0" />
         <p>Figura 2</p></div>
         <ol>
-            <li><b>Nombre</b>: nombre del puerto.</li>
+            <li><b>Nombre</b>: nombre del puerto. No puede repetir el nombre de otro puerto (sin distinguir mayúsculas y minúsculas).</li>
             <li><b>Puerto</b>: puerto o primer puerto del rango.</li>
             <li>Último puerto del rango (opcional).</li>
             <li><b>Comentario</b>: nota para recordar para qué sirve.</li>

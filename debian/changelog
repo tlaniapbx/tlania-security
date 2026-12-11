@@ -1,3 +1,38 @@
+tlania-security (5.0.0.31) trixie; urgency=medium
+
+  * Advanced Settings (alpha.6 walkthrough C-01): the database and web
+    administration password must have at least 12 characters; a shorter one
+    is rejected with a Spanish message and nothing is changed (the class
+    refuses it as well, before touching ampusers, MariaDB or the files).
+  * Firewall rules (C-13): an empty source address is rejected instead of
+    being saved as any source; 0.0.0.0 with mask 0 must be written
+    explicitly. The invalid IP message is now a full Spanish sentence.
+  * Define Ports (C-14): a port name that already exists (ignoring case) is
+    rejected with a message; editing a port that keeps its own name works.
+
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Wed, 09 Dec 2026 12:00:00 -0600
+
+tlania-security (5.0.0.30) trixie; urgency=medium
+
+  * Fail2Ban web pages (T17 walkthrough on the lab VM):
+    - Administrator shows and edits the values of jail.d/tlania.conf (new
+      fb_client getjails). It showed a stale database copy (127.0.0.1 ::1,
+      12 h) and Save wrote it back, which removed the local networks added by
+      localnets and any address the technician had added.
+    - Banned IPs lists every known jail with one fb_client banned call
+      (roundcube-auth and the apache-* jails were missing) and unbans the
+      checked jail and address, never a row number that may have moved.
+    - Enable/Disable fail2ban reports a failure instead of always success;
+      the jail name is read-only in the edit form, the whitelist is not
+      marked required, a rejected Save keeps what was typed and the Enabled
+      column says Yes/No.
+  * fb_client takes an exclusive lock (/run/lock/tlania-fail2ban-jails.lock,
+    10 s bounded wait, clear error) around every read-modify-write of
+    jail.d/tlania.conf, so a web edit and localnets from the NetworkManager
+    dispatcher or first boot cannot lose an update.
+
+ -- Evert Daniel Romero Garrido <tlaniapbx@gmail.com>  Sun, 06 Dec 2026 16:30:00 -0600
+
 tlania-security (5.0.0.29) trixie; urgency=medium
 
   * Include the web interface repairs found in the alpha.4 test pass (see the

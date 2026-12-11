@@ -37,7 +37,7 @@
 */
 global $arrLangModule;
 $arrLangModule=array(
-"GeoIP KEY" => "GeoIP KEY",
+"GeoIP KEY" => "Clave de GeoIP",
 "key" => "Clave de licencia obtenida en maxmind.com",
 "maxmind signup" => "Puede registrarse aquí para obtener una clave de licencia gratuita",
 "updated" => "Clave actualizada",

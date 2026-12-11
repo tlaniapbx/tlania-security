@@ -47,7 +47,7 @@
  *     (antigua recarga de la configuración de fail2ban). /etc/fail2ban/jail.d/tlania.conf es de root
  *     (lo escribe el helper fb_client), aquí nunca se toca.
  *   - jails: las listas blancas de fábrica reciben las redes privadas de las interfaces
- *     (SEG-005); el postinst hace lo mismo en jail.d/tlania.conf con fb_client localnets.
+ *     el postinst hace lo mismo en jail.d/tlania.conf con fb_client localnets.
  *   - attacks.db: el registro de ataques de fail2ban que lee el mapa GeoIP. Pertenece a
  *     asterisk (este usuario), modo 0640; la acción de fail2ban también lo escribe como
  *     asterisk (runuser), root nunca lo abre.
@@ -180,7 +180,7 @@ function localNetworks(array $ifaces)
     return array_values($nets);
 }
 
-/* SEG-005: un administrador en la red local no debe quedar bloqueado. Las listas blancas
+/* Un administrador en la red local no debe quedar bloqueado. Las listas blancas
  * que siguen siendo las de fábrica (127.0.0.1 ::1) reciben las redes locales; las que el
  * administrador cambió se conservan tal cual. Idempotente: tras agregarlas la lista ya no
  * es la de fábrica. */

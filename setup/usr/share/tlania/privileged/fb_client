@@ -18,6 +18,9 @@
  * permanece con dueño root 0644.
  *
  *  status JAIL               Direcciones bloqueadas de JAIL, separadas por espacio
+ *  banned                    Una línea "JAIL IP" por dirección bloqueada en los jails conocidos
+ *                            (los de la interfaz web y roundcube-auth), con una sola llamada
+ *                            a fail2ban-client banned
  *  unban JAIL IP             fail2ban-client set JAIL unbanip IP
  *  reload                    fail2ban-client reload
  *  isactive                  "enabled" (salida 0) o "disabled" (salida 1)
@@ -30,6 +33,9 @@
  *                            postfix, apache, cyrus) o un nombre de jail. LIST son
  *                            direcciones IPv4/IPv6 o CIDRs separados por espacios o
  *                            comas (puede estar vacía).
+ *  getjails                  Valores actuales de jail.d/tlania.conf para la interfaz web: una
+ *                            línea "GRUPO<tab>CLAVE<tab>VALOR" (enabled, maxretry, bantime,
+ *                            findtime, ignoreip) del primer jail presente de cada grupo
  *  migrate                   Apunta cada jail a la acción nftables-tlania,
  *                            elimina los ajustes de puerto obsoletos de la acción
  *                            iptables, da a [asterisk] una única instancia de acción
@@ -37,9 +43,17 @@
  *  localnets                 Agrega las redes privadas IPv4 (RFC 1918) de las interfaces
  *                            del equipo al ignoreip de los jails que conservan la lista
  *                            de fábrica (127.0.0.1 ::1), para que un administrador en la
- *                            red local no quede bloqueado (SEG-005). Las listas cambiadas
- *                            por el administrador no se tocan. Imprime las redes y recarga
+ *                            red local no quede bloqueado. Las listas cambiadas
+ *                            por el administrador no se tocan. Los jails de otros archivos
+ *                            jail.d/*.conf leídos antes (roundcube-auth de tlania-webmail.conf)
+ *                            reciben una sección con solo ignoreip en tlania.conf; esos
+ *                            archivos no se editan. Imprime las redes y recarga
  *                            fail2ban si cambió el archivo y está en ejecución.
+ *
+ * setjail, migrate y localnets leen, cambian y reescriben jail.d/tlania.conf con el bloqueo
+ * exclusivo LOCK_FILE (flock), para que una edición desde la web y un localnets del dispatcher
+ * de NetworkManager o del primer arranque no pierdan un cambio. Si otro fb_client tiene el
+ * bloqueo, se espera hasta LOCK_WAIT segundos y luego se sale con 1 y un mensaje claro.
  */
 
 define('FAIL2BAN_CLIENT', '/usr/bin/fail2ban-client');
@@ -48,6 +62,12 @@ define('JAIL_FILE', '/etc/fail2ban/jail.d/tlania.conf');
 define('BANACTION', 'nftables-tlania');
 // Lista blanca de fábrica de jail.d/tlania.conf y de la tabla jails
 define('DEFAULT_IGNOREIP', '127.0.0.1 ::1');
+// Bloqueo de lectura-modificación-escritura de JAIL_FILE (fuera de jail.d) y espera máxima
+define('LOCK_FILE', '/run/lock/tlania-fail2ban-jails.lock');
+define('LOCK_WAIT', 10);
+define('UNCHANGED', 100);    // código interno de setJailValues: ningún jail del grupo está en el archivo
+// Jails de otros archivos que IPs Bloqueadas muestra y desbloquea (nunca se editan aquí)
+$OTHER_JAILS = array('roundcube-auth');
 
 // Grupos de jails que muestra la interfaz web (tabla jails de fail2ban.db) => jails
 $JAIL_GROUPS = array(
@@ -70,8 +90,11 @@ function main(array $args)
     case 'status':
         if (count($args) != 1 || !validJail($args[0])) return usage();
         return jailStatus($args[0]);
+    case 'banned':
+        if (count($args) != 0) return usage();
+        return banned();
     case 'unban':
-        if (count($args) != 2 || !validJail($args[0])) return usage();
+        if (count($args) != 2 || !bannableJail($args[0])) return usage();
         $ip = validIp($args[1]);
         if (is_null($ip)) return usage();
         return runCommand(array(FAIL2BAN_CLIENT, 'set', $args[0], 'unbanip', $ip)) == 0 ? 0 : 1;
@@ -94,12 +117,15 @@ function main(array $args)
         return runCommand(array(SYSTEMCTL, 'disable', '--now', 'fail2ban.service')) == 0 ? 0 : 1;
     case 'setjail':
         return setJail($args);
+    case 'getjails':
+        if (count($args) != 0) return usage();
+        return getJails();
     case 'migrate':
         if (count($args) != 0) return usage();
-        return migrate();
+        return withJailLock('migrate');
     case 'localnets':
         if (count($args) != 0) return usage();
-        return localNets();
+        return withJailLock('localNets');
     default:
         return usage();
     }
@@ -107,9 +133,9 @@ function main(array $args)
 
 function usage()
 {
-    fwrite(STDERR, "Usage: fb_client status JAIL | unban JAIL IP | reload | isactive | start | stop |\n".
+    fwrite(STDERR, "Usage: fb_client status JAIL | banned | unban JAIL IP | reload | isactive | start | stop |\n".
         "       setjail TARGET [--enabled=0|1] [--maxretry=N] [--bantime=S] [--findtime=S] [--ignoreip=LIST] |\n".
-        "       migrate | localnets\n");
+        "       getjails | migrate | localnets\n");
     return 2;
 }
 
@@ -120,6 +146,39 @@ function allJails()
 }
 
 function validJail($s) { return is_string($s) && in_array($s, allJails(), TRUE); }
+
+// Jails cuyas direcciones bloqueadas se muestran y se pueden desbloquear desde la web
+function bannableJail($s)
+{
+    global $OTHER_JAILS;
+    return validJail($s) || (is_string($s) && in_array($s, $OTHER_JAILS, TRUE));
+}
+
+/* Ejecuta $fn (lectura-modificación-escritura de JAIL_FILE) con el bloqueo exclusivo LOCK_FILE.
+ * Espera hasta LOCK_WAIT segundos; si no lo obtiene sale con 1 sin tocar el archivo. El bloqueo
+ * se libera al cerrar el descriptor (también si el proceso termina). */
+function withJailLock($fn, array $args = array())
+{
+    $fh = @fopen(LOCK_FILE, 'c');
+    if ($fh === FALSE) {
+        fwrite(STDERR, "ERR: unable to open lock file ".LOCK_FILE."\n");
+        return 1;
+    }
+    @chmod(LOCK_FILE, 0600);
+    $deadline = microtime(TRUE) + LOCK_WAIT;
+    while (!flock($fh, LOCK_EX | LOCK_NB)) {
+        if (microtime(TRUE) >= $deadline) {
+            fclose($fh);
+            fwrite(STDERR, "ERR: jail file is locked by another fb_client run (waited ".LOCK_WAIT." s); try again\n");
+            return 1;
+        }
+        usleep(100000);
+    }
+    $rc = call_user_func_array($fn, $args);
+    flock($fh, LOCK_UN);
+    fclose($fh);
+    return $rc;
+}
 
 // Dirección IPv4/IPv6 normalizada, o NULL
 function validIp($s)
@@ -190,6 +249,31 @@ function jailStatus($jail)
     return 0;
 }
 
+/* "JAIL IP" por cada dirección bloqueada de los jails conocidos. fail2ban-client banned
+ * (fail2ban >= 0.11) imprime una lista de Python: [{'sshd': ['1.2.3.4']}, {'asterisk': []}] */
+function banned()
+{
+    $out = '';
+    if (captureCommand(array(FAIL2BAN_CLIENT, 'banned'), $out) != 0) {
+        fwrite(STDERR, "ERR: fail2ban-client banned failed\n");
+        return 1;
+    }
+    $lines = '';
+    $m = NULL;
+    preg_match_all("/\\{'([^']+)':\\s*\\[([^\\]]*)\\]\\}/", $out, $m, PREG_SET_ORDER);
+    foreach ($m as $jail) {
+        if (!bannableJail($jail[1])) continue;
+        $ips = NULL;
+        preg_match_all("/'([^']*)'/", $jail[2], $ips);
+        foreach ($ips[1] as $ip) {
+            $ip = validIp($ip);
+            if (!is_null($ip)) $lines .= "{$jail[1]} $ip\n";
+        }
+    }
+    print $lines;
+    return 0;
+}
+
 function isActive()
 {
     return (runCommand(array(SYSTEMCTL, 'is-active', '--quiet', 'fail2ban.service')) == 0);
@@ -244,6 +328,15 @@ function setJail(array $args)
         return 2;
     }
 
+    $rc = withJailLock('setJailValues', array($jails, $values));
+    if ($rc == UNCHANGED) return 0;
+    if ($rc != 0) return $rc;
+    return isActive() ? reload() : 0;
+}
+
+// Escribe $values en los $jails presentes de JAIL_FILE: 0 escrito, UNCHANGED si ninguno está, 1 si falla
+function setJailValues(array $jails, array $values)
+{
     $ini = readJailFile();
     if (is_null($ini)) return 1;
     $changed = 0;
@@ -253,9 +346,28 @@ function setJail(array $args)
         foreach ($values as $key => $value) setValue($ini, $jail, $key, $value);
         $changed++;
     }
-    if ($changed == 0) return 0;
-    if (!writeJailFile($ini)) return 1;
-    return isActive() ? reload() : 0;
+    if ($changed == 0) return UNCHANGED;
+    return writeJailFile($ini) ? 0 : 1;
+}
+
+/* Valores actuales para la interfaz web: el primer jail presente de cada grupo, porque la
+ * interfaz guarda un grupo entero con los mismos valores. Solo lectura (rename atómico). */
+function getJails()
+{
+    global $JAIL_GROUPS;
+    $ini = readJailFile();
+    if (is_null($ini)) return 1;
+    foreach ($JAIL_GROUPS as $group => $jails) {
+        foreach ($jails as $jail) {
+            if (!isset($ini['index'][$jail])) continue;
+            foreach (array('enabled', 'maxretry', 'bantime', 'findtime', 'ignoreip') as $key) {
+                $value = getValue($ini, $jail, $key);
+                if (!is_null($value)) print "$group\t$key\t$value\n";
+            }
+            break;
+        }
+    }
+    return 0;
 }
 
 function migrate()
@@ -279,22 +391,61 @@ function localNets()
     if (count($nets) == 0) return 0;
     $ini = readJailFile();
     if (is_null($ini)) return 1;
-    $default = explode(' ', DEFAULT_IGNOREIP);
     $changed = 0;
     foreach ($ini['index'] as $jail => $keys) {
-        if (!isset($keys['ignoreip'])) continue;
-        $current = preg_split('/[\s,]+/', trim(preg_replace('/^[^=:]*[=:]/', '',
-            $ini['lines'][$keys['ignoreip']])), -1, PREG_SPLIT_NO_EMPTY);
-        foreach ($ini['cont'][$jail]['ignoreip'] as $n)
-            $current = array_merge($current, preg_split('/[\s,]+/', trim($ini['lines'][$n]), -1, PREG_SPLIT_NO_EMPTY));
-        // Solo la lista de fábrica (en cualquier orden); una lista cambiada se conserva
-        if (count($current) != 2 || count(array_diff($default, $current)) != 0) continue;
+        if (!hasFactoryIgnoreIp($ini, $jail)) continue;
         setValue($ini, $jail, 'ignoreip', DEFAULT_IGNOREIP.' '.implode(' ', $nets));
+        $changed++;
+    }
+    /* R-30: jails de otros archivos de jail.d, como roundcube-auth (tlania-webmail.conf, que
+     * escribe tlania-email_admin y que vuelve a escribir con la lista de fábrica). Ese archivo no
+     * se edita: fail2ban lee jail.d/*.conf en orden alfabético, así que a los que se leen antes
+     * que tlania.conf se les agrega aquí una sección con solo ignoreip, que prevalece. */
+    $added = array();
+    foreach (otherJailFiles() as $path) {
+        $other = readJailFile($path);
+        if (is_null($other)) continue;
+        foreach (array_keys($other['index']) as $jail) {
+            if ($jail == 'DEFAULT' || $jail == 'INCLUDES' || isset($ini['index'][$jail])
+                || isset($added[$jail]) || !hasFactoryIgnoreIp($other, $jail)) continue;
+            $added[$jail] = basename($path);
+        }
+    }
+    foreach ($added as $jail => $file) {
+        $ini['lines'][] = '';
+        $ini['lines'][] = "# $jail de jail.d/$file: fb_client localnets agrega aquí las redes locales";
+        $ini['lines'][] = "[$jail]";
+        $ini['lines'][] = 'ignoreip = '.DEFAULT_IGNOREIP.' '.implode(' ', $nets);
         $changed++;
     }
     if ($changed == 0) return 0;
     if (!writeJailFile($ini)) return 1;
     return isActive() ? reload() : 0;
+}
+
+// TRUE si el ignoreip de $jail en $ini es exactamente la lista de fábrica (en cualquier orden)
+function hasFactoryIgnoreIp(array $ini, $jail)
+{
+    $value = getValue($ini, $jail, 'ignoreip');
+    if (is_null($value)) return FALSE;
+    $current = preg_split('/[\s,]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+    // una lista cambiada por el administrador se conserva
+    return count($current) == 2 && count(array_diff(explode(' ', DEFAULT_IGNOREIP), $current)) == 0;
+}
+
+// Archivos regulares jail.d/*.conf que fail2ban lee antes de tlania.conf (orden alfabético)
+function otherJailFiles()
+{
+    $files = glob(dirname(JAIL_FILE).'/*.conf');
+    if ($files === FALSE) return array();
+    sort($files, SORT_STRING);
+    $r = array();
+    foreach ($files as $f) {
+        if (strcmp(basename($f), basename(JAIL_FILE)) >= 0) continue;
+        if (is_link($f) || !is_file($f)) continue;
+        $r[] = $f;
+    }
+    return $r;
 }
 
 /* Redes privadas IPv4 (RFC 1918) de las interfaces del equipo, en forma red/prefijo y
@@ -332,11 +483,11 @@ function localNetworks(array $ifaces)
  * las une el configparser de fail2ban), 'end' es la última línea de cada
  * sección y 'append' los ajustes nuevos escritos después de ella. Las claves distinguen
  * mayúsculas, como las lee fail2ban. */
-function readJailFile()
+function readJailFile($path = JAIL_FILE)
 {
-    $content = @file_get_contents(JAIL_FILE);
+    $content = @file_get_contents($path);
     if ($content === FALSE) {
-        fwrite(STDERR, "ERR: unable to read ".JAIL_FILE."\n");
+        fwrite(STDERR, "ERR: unable to read $path\n");
         return NULL;
     }
     $ini = array('lines' => array(), 'index' => array(), 'cont' => array(), 'end' => array(), 'append' => array());
@@ -364,6 +515,15 @@ function readJailFile()
         }
     }
     return $ini;
+}
+
+// Valor de $key en $section en una sola línea (continuaciones unidas con un espacio), o NULL
+function getValue(array $ini, $section, $key)
+{
+    if (!isset($ini['index'][$section][$key])) return NULL;
+    $parts = array(trim(preg_replace('/^[^=:]*[=:]/', '', $ini['lines'][$ini['index'][$section][$key]])));
+    foreach ($ini['cont'][$section][$key] as $n) $parts[] = trim($ini['lines'][$n]);
+    return trim(preg_replace('/\s+/', ' ', implode(' ', $parts)));
 }
 
 function setValue(array &$ini, $section, $key, $value)

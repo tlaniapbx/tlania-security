@@ -40,6 +40,19 @@ Files: modules/sec_rules/themes/default/js/chosen.jquery.js
 Copyright: Harvest
 License: Expat
 
+Files: modules/sec_rules/themes/default/css/chosen-sprite.png
+Copyright: 2011 Harvest
+License: Expat
+Comment: Idéntico byte a byte a chosen/chosen-sprite.png de Chosen v0.9.4 y v0.9.5.
+
+Files: modules/sec_fb_banned/themes/default/images/flagssprite_small.png
+       modules/sec_fb_banned/themes/default/css/flags.css
+Copyright: 2009 Marghoob Suleman
+License: Expat or GPL-2.0-only
+Comment: Sprite de banderas de msDropdown 4.0.0 (github.com/marghoobsuleman/ms-Dropdown), idéntico byte a byte;
+ las banderas son las de famfamfam.com (Mark James), de uso libre. flags.css deriva de dist/css/flags.css
+ de esa versión con cambios menores (decisión del propietario E-1).
+
 Files: modules/sec_rules/themes/default/js/toastr.min.js
        modules/sec_rules/themes/default/css/toastr.css
        modules/sec_rules/themes/default/js/toastr.LICENSE.txt
@@ -64,3 +77,11 @@ License: Expat
  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE.
+
+License: GPL-2.0-only
+ This program is free software; you can redistribute it and/or modify it under the
+ terms of the GNU General Public License version 2 as published by the Free Software
+ Foundation.
+ .
+ On Debian systems, the complete text of the GNU General Public License version 2 can
+ be found in /usr/share/common-licenses/GPL-2.

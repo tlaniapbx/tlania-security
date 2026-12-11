@@ -171,9 +171,19 @@ check($v['ip_source'] === '192.168.10.0' && $v['mask_source'] === '24', 'validat
 $v = base_rule(array('ip_source' => '2001:DB8::1:2', 'mask_source' => '64'));
 $pRules->validateRule($v);
 check($v['ip_source'] === '2001:db8::' && $v['mask_source'] === '64', 'validateRule normalizes IPv6 network address');
+// C-13: un origen vacío ya no se guarda en silencio como «cualquier origen»
 $v = base_rule(array('ip_source' => '', 'mask_source' => ''));
-$pRules->validateRule($v);
-check($v['ip_source'] === '0.0.0.0' && $v['mask_source'] === '0', 'validateRule maps empty address to any');
+check($pRules->validateRule($v) === 'The source address is required (write 0.0.0.0 with mask 0 for any source)',
+    'validateRule rejects an empty source address and asks for an explicit value');
+$v = base_rule(array('ip_source' => '  ', 'mask_source' => '24'));
+check($pRules->validateRule($v) !== '', 'validateRule rejects a blank source address');
+$v = base_rule(array('ip_source' => '0.0.0.0', 'mask_source' => '0'));
+check($pRules->validateRule($v) === '' && $v['ip_source'] === '0.0.0.0' && $v['mask_source'] === '0', 'explicit 0.0.0.0 source still means any source');
+$v = base_rule(array('ip_destin' => '', 'mask_destin' => ''));
+check($pRules->validateRule($v) === '' && $v['ip_destin'] === '0.0.0.0' && $v['mask_destin'] === '0', 'validateRule still maps an empty destination to any');
+$esLang = file_get_contents($ROOT.'/modules/sec_rules/lang/es.lang');
+check(strpos($esLang, '"The source address is required (write 0.0.0.0 with mask 0 for any source)" =>') !== FALSE, 'es.lang translates the empty source message');
+check(strpos($esLang, '"Wrong value for ip" => "Valor inválido para ip"') === FALSE, 'es.lang explains an invalid IP address in full Spanish');
 
 // saveRule guarda la regla IPv6 exactamente, mediante sentencias preparadas
 $v = base_rule(array('ip_source' => '2001:db8::5', 'mask_source' => '64'));

@@ -123,6 +123,10 @@ function viewFormAdvancedSecuritySettings($smarty, $module_name, $local_template
     $smarty->assign("anonymous_sip_na", _tr("Not applicable (PJSIP only, chan_sip is not installed)"));
     $smarty->assign("icon", "modules/".$module_name."/images/security_advanced_settings.png");
 
+    // etiquetas del interruptor de encendido y apagado (las lee themes/default/js/javascript.js)
+    $smarty->assign("LBL_SWITCH_ON", htmlspecialchars(_tr("Switch on"), ENT_QUOTES, 'UTF-8'));
+    $smarty->assign("LBL_SWITCH_OFF", htmlspecialchars(_tr("Switch off"), ENT_QUOTES, 'UTF-8'));
+
     $htmlForm = $oForm->fetchForm("$local_templates_dir/form.tpl",_tr("Advanced Security Settings"), $_POST);
     $content = "<form  method='POST' style='margin-bottom:0;' action='?menu=$module_name'>".$htmlForm."</form>";
     return $content;
@@ -205,6 +209,9 @@ function updateAdvancedSecuritySettings($smarty, $module_name, $local_templates_
     //VALIDACIÓN DE LA CONTRASEÑA
     if(!validatePassword($ipbx_password))
       $msgValidationPassword = _tr("Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>.");
+    // longitud mínima: la misma que paloSantoAdvancedSecuritySettings::MIN_PASSWORD_LENGTH (C-01)
+    elseif(strlen($ipbx_password) < 12)
+      $msgValidationPassword = _tr("The password must have at least 12 characters.");
 
     //VALIDACIÓN DE LA CONFIRMACIÓN DE LA CONTRASEÑA
     if(!validateConfirmationPassword($ipbx_password, $ipbx_confirm_passwrod))

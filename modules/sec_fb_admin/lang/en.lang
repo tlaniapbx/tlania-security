@@ -39,5 +39,9 @@ $arrLangModule=array(
 "Failed to update fail2ban jail" => "Failed to update fail2ban jail",
 "Invalid jail" => "Invalid jail",
 "IP addresses or networks (CIDR) separated by spaces or commas" => "IP addresses or networks (CIDR) separated by spaces or commas",
+"Yes" => "Yes",
+"No" => "No",
+"Could not start fail2ban" => "Could not start fail2ban",
+"Could not stop fail2ban" => "Could not stop fail2ban",
 );
 ?>

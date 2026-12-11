@@ -247,10 +247,12 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     if(is_array($arrResult) && $totalBytes>0){
         foreach($arrResult as $key => $value){
             $arrTmp = array();
-            $arrTmp[0] = $isExport ? $value['fecha'] : htmlspecialchars((string)$value['fecha']);
-            $arrTmp[1] = $isExport ? $value['tipo'] : htmlspecialchars((string)$value['tipo']);
+            $sFecha = translateAuditDate($value['fecha']);
+            $arrTmp[0] = $isExport ? $sFecha : htmlspecialchars((string)$sFecha);
+            list($sTipo, $sLinea) = translateAuditEntry($value['tipo'], $value['linea']);
+            $arrTmp[1] = $isExport ? $sTipo : htmlspecialchars((string)$sTipo);
             $arrTmp[2] = $isExport ? $value['origen'] : htmlspecialchars((string)$value['origen']);
-            $arrTmp[3] = $isExport ? $value['linea'] : formatLogEntry($value['linea'], (($busqueda != '') ? $busqueda : NULL));
+            $arrTmp[3] = $isExport ? $sLinea : formatLogEntry($sLinea, (($busqueda != '') ? $busqueda : NULL));
             $arrData[] = $arrTmp;
         }
     }
@@ -277,6 +279,93 @@ function report_AccessAudit($smarty, $module_name, $local_templates_dir)
     $htmlFilter = $oFilterForm->fetchForm("$local_templates_dir/filter.tpl", "", $_POST);
     $oGrid->showFilter(trim($htmlFilter));
     return $oGrid->fetchGrid();
+}
+
+/*
+ * Traduce al mostrar el tipo y el mensaje de una entrada de audit.log. El archivo conserva el
+ * texto en inglés que escriben el framework, la consola de Asterisk y la PBX (fail2ban lo lee);
+ * aquí cada mensaje conocido se reconoce por su formato y se vuelve a armar con la cadena
+ * traducida de lang/<idioma>.lang. Los tipos o mensajes desconocidos se devuelven sin cambios.
+ * Devuelve array(tipo, mensaje).
+ */
+function translateAuditEntry($sTipo, $sLinea)
+{
+    // Formatos por tipo, tal como se escriben en audit.log
+    static $formatos = array(
+        'LOGIN' => array(
+            'Web Interface login successful. Accepted password for %s from %s using two factor authentication.',
+            'Web Interface login successful. Accepted password for %s from %s.',
+            'Authentication Failure to Web Interface login. Failed two factore code for %s from %s.',
+            'Authentication Failure to Web Interface login. Invalid user %s from %s.',
+            'Authentication Failure to Web Interface login. Failed password for %s from %s.',
+        ),
+        'LOGOUT' => array(
+            'Web Interface logout successful. Accepted logout for %s from %s.',
+        ),
+        'NAVIGATION' => array(
+            'User %s visited "%s" from %s.',
+        ),
+        'PBX' => array(
+            'User %s performed an action [%s] from %s.',
+            'User %s applied changes from %s.',
+        ),
+        'ASTCLI' => array(
+            '%s from %s.',
+        ),
+    );
+    static $tipos = array(
+        'LOGIN'      => 'Audit type LOGIN',
+        'LOGOUT'     => 'Audit type LOGOUT',
+        'NAVIGATION' => 'Audit type NAVIGATION',
+        'PBX'        => 'Audit type PBX',
+        'ASTCLI'     => 'Audit type ASTCLI',
+    );
+
+    $sTipo = (string)$sTipo;
+    $sLinea = (string)$sLinea;
+    if (!isset($formatos[$sTipo])) return array($sTipo, $sLinea);
+
+    $sMensaje = $sLinea;
+    foreach ($formatos[$sTipo] as $sFormato) {
+        $regex = '/^'.str_replace('%s', '(.+?)', preg_quote($sFormato, '/')).'$/su';
+        if (preg_match($regex, $sLinea, $regs)) {
+            array_shift($regs);
+            $sMensaje = vsprintf(_tr($sFormato), $regs);
+            break;
+        }
+    }
+    $sEtiqueta = _tr($tipos[$sTipo]);
+    return array(($sEtiqueta === $tipos[$sTipo]) ? $sTipo : $sEtiqueta, $sMensaje);
+}
+
+/*
+ * Muestra la fecha de una entrada de audit.log («Dec 04 10:23:45») con la abreviatura
+ * del mes en el idioma activo («dic 04 10:23:45»). El archivo no cambia. La abreviatura son las
+ * tres primeras letras, en minúsculas, del nombre del mes del catálogo general, la misma regla
+ * que el campo de fecha del framework («04 dic 2026»). Si el idioma no traduce los meses
+ * (inglés) o la fecha no empieza con un mes, se devuelve sin cambios.
+ */
+function translateAuditDate($sFecha)
+{
+    static $posted = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+    static $names = array('January', 'February', 'March', 'April', 'May (month name)', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December');
+
+    $sFecha = (string)$sFecha;
+    if (!preg_match('/^([A-Za-z]{3})(\s.*)$/s', $sFecha, $regs)) return $sFecha;
+    $i = array_search(ucfirst(strtolower($regs[1])), $posted, TRUE);
+    if ($i === FALSE) return $sFecha;
+
+    // «May» es nombre y abreviatura en inglés; el nombre completo tiene su propia clave
+    $shown = array();
+    foreach ($names as $sClave) {
+        $sNombre = _tr($sClave);
+        if ($sNombre === $sClave && $sClave === 'May (month name)') $sNombre = _tr('May');
+        $shown[] = mb_strtolower(preg_match('/^.{1,3}/u', $sNombre, $m) ? $m[0] : $sNombre, 'UTF-8');
+    }
+    if ($shown === array_map('strtolower', $posted) || $shown[$i] === '') return $sFecha;
+    return $shown[$i].$regs[2];
 }
 
 function formatLogEntry($s, $sCadenaHighlight)

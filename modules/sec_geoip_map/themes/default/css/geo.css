@@ -7,9 +7,17 @@
     padding: 0;
 }
 
+/* Contenedor del mapa: ocupa espacio en la tarjeta del módulo (relativa y con overflow oculto en el
+   tema) y sirve de referencia a las capas absolutas; resize() fija su altura según la ventana */
+.tlania-geomap {
+    position: relative;
+    min-height: 400px;
+    overflow: hidden;
+}
+
 .stars, .twinkling, .chart {
     position:absolute;
-    top:135px;
+    top:0;
     left:0;
     right:0;
     bottom:0;
@@ -60,6 +68,9 @@
 }
 #chartdiv .jvm-region {
     vector-effect: non-scaling-stroke;
+}
+#chartdiv .jvm-zoom-btn {
+    color: #fff;
 }
 #chartdiv .tlania-home-btn {
     top: 55px;

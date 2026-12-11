@@ -23,10 +23,10 @@
 /*
  * sec_fb_admin TlaniaF2BService: constructor de PHP 8, validación de whitelist y
  * el argv de fb_client enviado mediante tlania-helper cuando se guarda un jail.
- * sec_fb_banned in Spanish: the "Country" column and the unban confirmation that
- * paloSantoGrid::deleteList passes through _tr() must have a Spanish translation.
- * The geolocation attribution under the table goes through _tr() too, keeping the
- * DB-IP and MaxMind names and links required by their licences.
+ * sec_fb_banned en español: la columna «Country» y la confirmación de desbloqueo que
+ * paloSantoGrid::deleteList pasa por _tr() deben tener traducción al español.
+ * El aviso de geolocalización bajo la tabla también pasa por _tr() y conserva los
+ * nombres y enlaces de DB-IP y MaxMind que exigen sus licencias.
  *
  * Uso: php tests/fb_banned_spanish_test.php   (estado de salida 1 ante cualquier FAIL)
  */

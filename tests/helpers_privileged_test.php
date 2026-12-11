@@ -540,6 +540,17 @@ check(file_get_contents("$pr/etc/asterisk/res_odbc_additional.conf") === "[aster
 check(strpos(file_get_contents("$pr/etc/tlaniapbx.conf"), "\$amp_conf['AMPDBPASS'] = 'new Pass_1!';") !== FALSE, 'tlaniapbx.conf: AMPDBPASS replaced');
 check(strpos($out, 'CHANGED amportal.conf') !== FALSE && strpos($out, 'cdr_mysql') === FALSE && strpos($out, 'cbmysql') === FALSE,
     'missing cbmysql.conf/cdr_mysql.conf skipped');
+// Dos cambios seguidos con contraseñas válidas de 12+ caracteres (C-01/C-17): cada archivo
+// termina con la última, ninguno conserva la anterior.
+foreach (array('First.Long-Pass1', 'Second Long_Pass2') as $pw) {
+    list($rc) = $sp(array('--stdin'), "$pw\n");
+    $all = array(file_get_contents("$pr/etc/amportal.conf"), file_get_contents("$pr/etc/tlaniapbx.conf"),
+                 file_get_contents("$pr/etc/asterisk/res_odbc_additional.conf"));
+    check($rc == 0 && strpos($all[0], "AMPDBPASS=$pw\n") !== FALSE && strpos($all[1], "'AMPDBPASS'] = '$pw';") !== FALSE
+        && substr_count($all[2], "password=>$pw\n") == 2, "setadminpwd: every file gets ".json_encode($pw));
+    check(strpos(implode('', $all), 'new Pass_1!') === FALSE && ($pw === 'First.Long-Pass1' || strpos(implode('', $all), 'First.Long-Pass1') === FALSE),
+        'setadminpwd: no file keeps the previous password after '.json_encode($pw));
+}
 $snap = file_get_contents("$pr/etc/amportal.conf");
 foreach (array("a'b", 'a\\b', 'x$y', ' ', '') as $bad) {
     list($rc) = $sp(array('--stdin'), "$bad\n");

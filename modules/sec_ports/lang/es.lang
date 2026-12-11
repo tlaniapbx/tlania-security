@@ -65,6 +65,7 @@ $arrLangModule=array(
 "Type" => "Tipo",
 "Code" => "Código",
 "This port had already been defined" => "Este puerto ya había sido definido",
+"A port with this name is already defined" => "Ya existe un puerto con este nombre",
 "The name and the port can not be empty fields" => "El nombre y el puerto no pueden ser campos vacíos",
 "The name, type and code can not be empty fields" => "El nombre, tipo y código no pueden ser campos vacíos",
 "The name and the protocol number can not be empty fields" => "El nombre y el número de protocolo no pueden ser campos vacíos",

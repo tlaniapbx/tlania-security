@@ -13,7 +13,7 @@
         <p>Figure 1</p></div>
         <br />
 	<p>In Enable Access set to ON/OFF to enable the non-embedded access to TlaniaPBX, and the anonymous SIP calls.</p>
-	<p>In Database and Web Administration TlaniaPBX Password text field you must enter the new password. In Password Confirmation text field you must enter again the new password. Remember that the new password may only contain alphanumeric characters, spaces, or the following: .&amp;-@=_!&lt;&gt;.</p>
+	<p>In Database and Web Administration TlaniaPBX Password text field you must enter the new password. In Password Confirmation text field you must enter again the new password. Remember that the new password must have at least 12 characters and may only contain alphanumeric characters, spaces, or the following: .&amp;-@=_!&lt;&gt;.</p>
 	<p>Once you finish click on the "Save" button to apply the changes.</p>
 	<br />
 

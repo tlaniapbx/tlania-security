@@ -85,6 +85,63 @@ if (!is_null($copy)) {
     $svc2->creaTablaSiNoExiste();
     $ins = array_values(array_filter($empty->queries, function ($q) { return strpos($q[0], 'INSERT') === 0; }));
     ok(count($ins) == 5 && strpos($ins[0][0], "'127.0.0.1 ::1'") !== FALSE, 'default jails created with ignoreip "127.0.0.1 ::1"');
+
+    /* La tabla jails es una copia: el archivo de jails (fb_client getjails) manda. Antes la
+     * página mostraba 127.0.0.1 ::1 aunque el archivo tuviera las redes locales o la lista del
+     * técnico, y Guardar la reemplazaba (T17: guardar sshd borró 203.0.113.7 en la VM). */
+    $sb->reset();
+    $sb->stubOutput('tlania-helper', "asterisk\tenabled\t1\nasterisk\tmaxretry\t5\nasterisk\tbantime\t43200\n".
+        "asterisk\tignoreip\t127.0.0.1 ::1 192.168.100.0/24\n".
+        "sshd\tenabled\tfalse\nsshd\tmaxretry\t6\nsshd\tbantime\t7200\nsshd\tfindtime\t600\nsshd\tignoreip\t127.0.0.1 ::1 203.0.113.7\n".
+        "apache\tenabled\t1\napache\tmaxretry\t5\napache\tbantime\t90\napache\tignoreip\t127.0.0.1 ::1 bad;entry\n");
+    $sdb = new FakeDB(array(
+        array('id' => '1', 'name' => 'asterisk', 'maxretry' => '5', 'bantime' => '12', 'ignoreip' => '127.0.0.1 ::1', 'enabled' => '1'),
+        array('id' => '2', 'name' => 'sshd', 'maxretry' => '5', 'bantime' => '12', 'ignoreip' => '127.0.0.1 ::1', 'enabled' => '1'),
+        array('id' => '3', 'name' => 'postfix', 'maxretry' => '5', 'bantime' => '12', 'ignoreip' => '127.0.0.1 ::1', 'enabled' => '1'),
+        array('id' => '4', 'name' => 'apache', 'maxretry' => '5', 'bantime' => '12', 'ignoreip' => '127.0.0.1 ::1', 'enabled' => '1'),
+    ));
+    $ssvc = new TlaniaF2BService($sdb);
+    $rc = method_exists($ssvc, 'syncFromJailFile') ? $ssvc->syncFromJailFile() : NULL;
+    $upd = array_values(array_filter($sdb->queries, function ($q) { return strpos($q[0], 'UPDATE') === 0; }));
+    ok($rc === TRUE && $sb->calls() === array(array('tlania-helper', 'fb_client', 'getjails')),
+        'syncFromJailFile asks fb_client getjails (argv)');
+    ok(count($upd) == 2
+        && $upd[0][1] === array('1', '5', '12', '127.0.0.1 ::1 192.168.100.0/24', '1')
+        && $upd[1][1] === array('0', '6', '2', '127.0.0.1 ::1 203.0.113.7', '2'),
+        'syncFromJailFile copies enabled, maxretry, bantime (hours) and ignoreip of the jail file into the jails table '.json_encode($upd));
+    ok(count($upd) == 2, 'rows equal to the file (postfix: absent) or not representable (apache: 90 s, invalid list) are left alone');
+    $sb->reset();
+    $sb->stubExit('tlania-helper', 1);
+    $sdb->queries = array();
+    ok($ssvc->syncFromJailFile() === FALSE && count($sdb->queries) == 0, 'syncFromJailFile changes nothing when fb_client fails');
+    unlink("$sb->dir/bin/tlania-helper.rc");
+
+    /* IPs Bloqueadas: una llamada a fb_client banned; desbloquear por jail + IP */
+    $sb->reset();
+    $sb->stubOutput('tlania-helper', "sshd 198.51.100.23\nroundcube-auth 203.0.113.50\nbad line here\ntlania-gui 192.0.2.99\n");
+    $list = method_exists('TlaniaF2BService', 'banned') ? TlaniaF2BService::banned() : NULL;
+    ok($list === array(array('jail' => 'sshd', 'ip' => '198.51.100.23'), array('jail' => 'roundcube-auth', 'ip' => '203.0.113.50'),
+            array('jail' => 'tlania-gui', 'ip' => '192.0.2.99'))
+        && $sb->calls() === array(array('tlania-helper', 'fb_client', 'banned')),
+        'banned() lists jail and address from fb_client banned '.json_encode($list));
+    unlink("$sb->dir/bin/tlania-helper.out");
+    $sb->reset();
+    $rc = method_exists('TlaniaF2BService', 'unban') ? TlaniaF2BService::unban('roundcube-auth', '203.0.113.50') : NULL;
+    ok($rc === 0 && $sb->calls() === array(array('tlania-helper', 'fb_client', 'unban', 'roundcube-auth', '203.0.113.50')),
+        'unban() runs fb_client unban JAIL IP (argv)');
+
+    /* Desbloquear: la casilla lleva jail e IP, y solo se desbloquea un par que sigue en la lista
+     * actual. Antes la casilla era el número de fila: si la lista cambiaba entre mostrarla y
+     * pulsar Desbloquear (un bloqueo nuevo), se desbloqueaba otra dirección. */
+    $now = array(array('jail' => 'sshd', 'ip' => '198.51.100.7'), array('jail' => 'sshd', 'ip' => '198.51.100.23'),
+                 array('jail' => 'roundcube-auth', 'ip' => '203.0.113.50'));
+    $sel = method_exists('TlaniaF2BService', 'selectedBans') ? TlaniaF2BService::selectedBans(array(
+        'delete' => 'Desbloquear', 'sec_csrf' => 'x', '0' => 'sshd 198.51.100.23', '1' => 'on',
+        '2' => 'tlania-gui 192.0.2.99', '3' => 'roundcube-auth 203.0.113.50', '4' => array('sshd 198.51.100.7')), $now) : NULL;
+    ok($sel === array(array('jail' => 'sshd', 'ip' => '198.51.100.23'), array('jail' => 'roundcube-auth', 'ip' => '203.0.113.50')),
+        'selectedBans keeps only the checked jail+IP pairs still banned (row ids and stale pairs ignored) '.json_encode($sel));
+    $cb = method_exists('TlaniaF2BService', 'banCheckbox') ? TlaniaF2BService::banCheckbox(1, 'sshd', '198.51.100.23') : NULL;
+    ok($cb === "<input type='checkbox' name='1' id='1' value='sshd 198.51.100.23'>", 'the checkbox of a banned row carries jail and IP '.json_encode($cb));
     $sb->reset();
     $sb->stubExit('tlania-helper', 1);
     ok($svc->isActive() === FALSE && $sb->calls() === array(array('tlania-helper', 'fb_client', 'isactive')),

@@ -44,5 +44,9 @@ $arrLangModule=array(
 "Invalid jail" => "Jaula inválida",
 "IP addresses or networks (CIDR) separated by spaces or commas" => "Direcciones IP o redes (CIDR) separadas por espacios o comas",
 "Jails" => "Jaulas",
+"Yes" => "Sí",
+"No" => "No",
+"Could not start fail2ban" => "No se pudo activar fail2ban",
+"Could not stop fail2ban" => "No se pudo desactivar fail2ban",
 );
 ?>

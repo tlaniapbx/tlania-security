@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-04.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-06.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2017 Issabel Foundation
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
@@ -40,6 +40,7 @@ function _moduleContent(&$smarty, $module_name)
     //incluir archivos del módulo
     include_once "modules/$module_name/configs/default.conf.php";
     include_once "modules/sec_ports/libs/paloSantoSecurityCsrf.lib.php";
+    include_once "modules/sec_fb_admin/libs/TlaniaF2Bservice.class.php";
     load_language_module($module_name);
 
     //variables globales
@@ -79,37 +80,13 @@ function _moduleContent(&$smarty, $module_name)
     return secCsrfDecorate($content);
 }
 
-// Ejecuta fb_client mediante tlania-helper (array argv, sin shell); devuelve su stdout
-function fb_client_run(array $args, &$retorno)
-{
-    $cmd = array_merge(array('/usr/bin/tlania-helper', 'fb_client'), $args);
-    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'),
-        1 => array('pipe', 'w'), 2 => array('file', '/dev/null', 'w')), $pipes);
-    if (!is_resource($p)) {
-        $retorno = 127;
-        return '';
-    }
-    $output = stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-    $retorno = proc_close($p);
-    return $output;
-}
-
+/* Direcciones bloqueadas de todos los jails conocidos (fb_client banned, una sola llamada),
+ * numeradas en el orden de fail2ban */
 function fail2ban_rejected()
 {
-    $jails  = array('sshd', 'asterisk', 'asterisk-ami', 'apache-auth', 'tlania-gui',
-                    'postfix', 'postfix-sasl');
-    $id = 0;
     $rejected = array();
-    foreach ($jails as $jail) {
-        $retorno = NULL;
-        $output = fb_client_run(array('status', $jail), $retorno);
-        if ($retorno != 0) continue;
-        foreach (preg_split('/\s+/', trim($output)) as $v) {
-            if (filter_var($v, FILTER_VALIDATE_IP) === FALSE) continue;
-            $rejected[] = array("id" => $id, "jail" => $jail, "ip" => $v);
-            $id++;
-        }
+    foreach (TlaniaF2BService::banned() as $id => $b) {
+        $rejected[] = array("id" => $id, "jail" => $b['jail'], "ip" => $b['ip']);
     }
     return $rejected;
 }
@@ -161,7 +138,7 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
     if( is_array($arrResult) && $total>0 ){
         foreach($arrResult as $key => $value){
             list($country, $code) = fail2ban_country($value['ip']);
-            $arrTmp[0] = "<input type='checkbox' name='".(int)$value['id']."' id='".(int)$value['id']."'>";
+            $arrTmp[0] = TlaniaF2BService::banCheckbox($value['id'], $value['jail'], $value['ip']);
             $arrTmp[1] = htmlspecialchars($value['jail'], ENT_QUOTES, 'UTF-8');
             $arrTmp[2] = htmlspecialchars($value['ip'], ENT_QUOTES, 'UTF-8');
             $bandera = preg_match('/^[A-Za-z]{2}$/D', $code) ? "<div class='flag ".strtolower($code)."'></div>" : '';
@@ -188,25 +165,17 @@ function reportBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $a
 
 function deleteBloqueados($smarty, $module_name, $local_templates_dir, &$pDB, $arrConf)
 {
-    $str_msj_error = "Error";
-
-    $rejected=fail2ban_rejected();
-    $error=0;
-    foreach( $_POST as $key => $value ){
-        // Los checkboxes se nombran con el id de la fila; el jail y la IP vienen de fail2ban
-        if ($value == "on" && isset($rejected[$key])) {
-            $retorno = NULL;
-            fb_client_run(array('unban', $rejected[$key]["jail"], $rejected[$key]["ip"]), $retorno);
-            if ($retorno != 0) { $error=1; }
-        }
+    // Cada casilla marcada lleva "JAIL IP"; solo se desbloquean los pares que siguen bloqueados
+    $failed = array();
+    foreach (TlaniaF2BService::selectedBans($_POST, TlaniaF2BService::banned()) as $b) {
+        if (TlaniaF2BService::unban($b['jail'], $b['ip']) != 0) $failed[] = $b['jail'].' '.$b['ip'];
     }
-    if( $error == 0 ){
+    if (count($failed) == 0) {
         $smarty->assign("mb_title", _tr("Message"));
         $smarty->assign("mb_message", _tr("Unbanned correctly"));
-    }
-    else{
+    } else {
         $smarty->assign("mb_title", _tr("ERROR"));
-        $smarty->assign("mb_message", $str_msj_error);
+        $smarty->assign("mb_message", _tr("Could not unban").': '.htmlspecialchars(implode(', ', $failed), ENT_QUOTES, 'UTF-8'));
     }
 
     return reportBloqueados($smarty, $module_name, $local_templates_dir, $pDB, $arrConf);

@@ -1,8 +1,9 @@
-shellcheck      # tests/packaging_test.sh (maintainer scripts of the .deb)
-php8.4-cli      # php -l and the PHP tests
+shellcheck      # tests/packaging_test.sh (scripts del mantenedor del .deb)
+php8.4-cli      # php -l y las pruebas en PHP
 php8.4-sqlite3  # PDO SQLite: installer.php, fwconfig and module tests
 php8.4-mbstring # mb_substr in the modules under test
 php8.4-xml      # menu.xml and module tests
 sqlite3         # tests that inspect the databases
 nftables        # tests/fw_nft_test.php and the f2b tests check rule sets with nft
-python3         # tests/no_issabel_test.sh
+python3         # tests/no_issabel_test.sh and the fake acme-dns server of tests/acme_config_test.php
+openssl         # tests/acme_config_test.php (self-signed certificate of the fake acme-dns server)

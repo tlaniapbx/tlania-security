@@ -160,9 +160,13 @@ $(function() {
 
 {/literal}
 </script>
-<div class='stars'></div>
-<div class='twinkling'></div>
 {if $GEOIP_UNAVAILABLE ne ''}
 <div class='geoip-unavailable' style='position:relative;z-index:2;margin:10px;padding:8px 12px;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:4px;'>{$GEOIP_UNAVAILABLE|escape:'html'}<br>{$GEOIP_KEY_HINT|escape:'html'} <a href="index.php?menu=sec_geoip_key" style='color:#664d03;font-weight:600;text-decoration:underline;'>{$GEOIP_KEY_LINK|escape:'html'}</a></div>
 {/if}
+<!-- El mapa y su fondo van dentro de un bloque en flujo con altura propia: la tarjeta del módulo
+     (div.neo-module-content) es relativa y oculta lo que desborda, así que sin él medía 0 px -->
+<div class='tlania-geomap'>
+<div class='stars'></div>
+<div class='twinkling'></div>
 <div id="chartdiv" class='chart' style='z-index:1;'></div>
+</div><!-- tlania-geomap -->

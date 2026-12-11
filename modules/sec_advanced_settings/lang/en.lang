@@ -41,6 +41,7 @@ $arrLangModule=array(
 " But the following files have been modified: "    => " But the following files have been modified: ",
 "Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>." => 
 "Password may only contain alphanumeric characters, spaces, or the following: .&-@=_!<>.",
+"The password must have at least 12 characters." => "The password must have at least 12 characters.",
 "Advice"                                           => "Advice",
 "Unauthorized"                                     => "Unauthorized",
 "You are not authorized to access this page."      => "You are not authorized to access this page.",
@@ -54,5 +55,7 @@ $arrLangModule=array(
 'Dismiss'=>'Dismiss',
 'is licensed under' => 'is licensed under',
 'Not applicable (PJSIP only, chan_sip is not installed)' => 'Not applicable (PJSIP only, chan_sip is not installed)',
+"Switch on" => "On",
+"Switch off" => "Off",
 );
 ?>

@@ -217,7 +217,7 @@ ok($rc === 0 && file_get_contents($jailFile) ===
 $c = parseF2bConf($jailFile);
 ok($c['sshd']['ignoreip'] === '203.0.113.9' && $c['sshd']['maxretry'] === '5', 'setjail: fail2ban reads the new ignoreip only');
 
-/* localnets (SEG-005): las redes privadas (RFC 1918) de las interfaces del equipo se
+/* localnets: las redes privadas (RFC 1918) de las interfaces del equipo se
  * agregan a la lista blanca de los jails que conservan la de fábrica (127.0.0.1 ::1);
  * las listas que el administrador cambió no se tocan. Las interfaces vienen de
  * net_get_interfaces(), que la prueba sustituye por un arreglo fijo. */
@@ -258,6 +258,36 @@ $before = file_get_contents($jailFile);
 $sb->reset();
 list($rc) = runPhp($lnScript, array('localnets'));
 ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'localnets is idempotent (second run: no change, no reload)');
+// R-30: un jail de otro archivo de jail.d que se lee antes de tlania.conf (roundcube-auth, que
+// escribe tlania-email_admin en tlania-webmail.conf) con la lista de fábrica recibe las redes en una
+// sección de tlania.conf, que fail2ban lee después; ese otro archivo no se toca y una lista cambiada se respeta
+$webmail = "# Tlania webmail: written by tlania-webmail-config (tlania-email_admin).\n[roundcube-auth]\nbanaction = nftables-tlania\n".
+    "enabled = 1\nfilter = roundcube-auth\nlogpath = /var/lib/roundcube/logs/userlogins.log\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1 ::1\n";
+file_put_contents("$sb->dir/tlania-webmail.conf", $webmail);
+file_put_contents("$sb->dir/custom.conf", "[custom-jail]\nenabled = 1\nignoreip = 127.0.0.1 ::1 198.51.100.7\n");
+file_put_contents($jailFile, "[asterisk]\nenabled = 1\nignoreip = 127.0.0.1 ::1\n");
+$sb->reset();
+list($rc, $out, $err) = runPhp($lnScript, array('localnets'));
+$nets = '10.20.0.0/16 172.20.1.0/30 192.168.1.0/24';
+$got = file_get_contents($jailFile);
+$all = array();
+foreach (array("$sb->dir/tlania-webmail.conf", "$sb->dir/custom.conf", $jailFile) as $f)   // orden de lectura de fail2ban
+    foreach ((array)parseF2bConf($f) as $jail => $opts) $all[$jail] = array_merge(isset($all[$jail]) ? $all[$jail] : array(), $opts);
+ok($rc === 0 && isset($all['roundcube-auth']['ignoreip']) && $all['roundcube-auth']['ignoreip'] === "127.0.0.1 ::1 $nets"
+        && $all['asterisk']['ignoreip'] === "127.0.0.1 ::1 $nets",
+    'R-30: localnets gives roundcube-auth (jail.d/tlania-webmail.conf) the local networks too ('.json_encode($got).($rc ? " rc=$rc $err" : '').')');
+ok(file_get_contents("$sb->dir/tlania-webmail.conf") === $webmail, 'R-30: localnets leaves jail.d/tlania-webmail.conf untouched');
+ok($all['custom-jail']['ignoreip'] === '127.0.0.1 ::1 198.51.100.7' && strpos($got, 'custom-jail') === FALSE,
+    'R-30: a jail of another file with a changed list is not overridden');
+ok(strcmp('tlania-webmail.conf', 'tlania.conf') < 0 && strcmp('custom.conf', 'tlania.conf') < 0,
+    'R-30: fail2ban reads jail.d/*.conf sorted, so tlania.conf comes after tlania-webmail.conf');
+$before = file_get_contents($jailFile);
+$sb->reset();
+list($rc) = runPhp($lnScript, array('localnets'));
+ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0,
+    'R-30: localnets stays idempotent with the roundcube-auth section');
+unlink("$sb->dir/tlania-webmail.conf");
+unlink("$sb->dir/custom.conf");
 // sin redes privadas (solo una dirección pública): nada cambia
 $noLan = localnetsScript($script, array('lo' => $IFACES['lo'], 'eth1' => array('unicast' => array($IFACES['eth1']['unicast'][0]))));
 file_put_contents($jailFile, "[asterisk]\nenabled = 1\nignoreip = 127.0.0.1 ::1\n");
@@ -268,5 +298,115 @@ ok($rc === 0 && file_get_contents($jailFile) === "[asterisk]\nenabled = 1\nignor
 $sb->reset();
 list($rc) = runPhp($lnScript, array('localnets', '10.0.0.0/8'));
 ok($rc === 2 && count($sb->calls()) == 0, 'rejected: localnets 10.0.0.0/8 (takes no arguments)');
+
+/* --- getjails: valores actuales del archivo de jails por grupo de la interfaz web ---
+ * El administrador web mostraba la copia de la tabla jails (127.0.0.1 ::1, 12 h) aunque el
+ * archivo tuviera otra lista (redes locales de localnets, cambios del técnico); al guardar,
+ * esa copia reemplazaba la lista real. getjails da los valores del primer jail de cada grupo. */
+file_put_contents($jailFile, "[asterisk]\nenabled = 1\nmaxretry = 5\nbantime = 43200\nignoreip = 127.0.0.1 ::1 192.168.1.0/24\n\n".
+    "[sshd]\nenabled = false\nmaxretry = 3\nbantime = 7200\nfindtime = 600\nignoreip = 127.0.0.1\n           203.0.113.7\n\n".
+    "[apache-auth]\nenabled = 1\nmaxretry = 4\nbantime = 3600\nignoreip = 127.0.0.1 ::1\n\n[tlania-gui]\nmaxretry = 9\n");
+$before = file_get_contents($jailFile);
+$sb->reset();
+list($rc, $out, $err) = runPhp($script, array('getjails'));
+ok($rc === 0 && $out ===
+    "asterisk\tenabled\t1\nasterisk\tmaxretry\t5\nasterisk\tbantime\t43200\nasterisk\tignoreip\t127.0.0.1 ::1 192.168.1.0/24\n".
+    "sshd\tenabled\tfalse\nsshd\tmaxretry\t3\nsshd\tbantime\t7200\nsshd\tfindtime\t600\nsshd\tignoreip\t127.0.0.1 203.0.113.7\n".
+    "apache\tenabled\t1\napache\tmaxretry\t4\napache\tbantime\t3600\napache\tignoreip\t127.0.0.1 ::1\n",
+    'getjails prints group, key and current value of the first jail of each group (continuation lines joined)'.($rc ? " (rc=$rc $err)" : ' '.json_encode($out)));
+ok(file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'getjails reads only: file unchanged, nothing run');
+list($rc) = runPhp($script, array('getjails', 'sshd'));
+ok($rc === 2, 'rejected: getjails sshd (takes no arguments)');
+
+/* --- banned: todas las direcciones bloqueadas en una llamada ---------------------------
+ * IPs Bloqueadas solo preguntaba por 7 jails: un bloqueo de roundcube-auth (webmail) o de
+ * apache-noscript no aparecía y no se podía quitar desde la web. */
+$sb->reset();
+$sb->stubOutput('fail2ban-client', "[{'sshd': ['198.51.100.23']}, {'apache-auth': []}, {'apache-noscript': ['198.51.100.24']}, ".
+    "{'roundcube-auth': ['203.0.113.50', '2001:DB8::1']}, {'tlania-gui': ['192.0.2.99']}, {'custom': ['192.0.2.1']}, {'asterisk': ['bad;ip']}]\n");
+list($rc, $out, $err) = runPhp($script, array('banned'));
+ok($rc === 0 && $out === "sshd 198.51.100.23\napache-noscript 198.51.100.24\nroundcube-auth 203.0.113.50\nroundcube-auth 2001:db8::1\ntlania-gui 192.0.2.99\n"
+    && $sb->calls() === array(array('fail2ban-client', 'banned')),
+    'banned prints "JAIL IP" for every known jail from one fail2ban-client banned call'.($rc ? " (rc=$rc $err)" : ' '.json_encode($out)));
+unlink("$sb->dir/bin/fail2ban-client.out");
+$sb->stubExit('fail2ban-client', 255);
+list($rc, $out) = runPhp($script, array('banned'));
+ok($rc === 1 && $out === '', 'banned fails (exit 1, no output) when fail2ban-client fails');
+unlink("$sb->dir/bin/fail2ban-client.rc");
+$sb->reset();
+list($rc) = runPhp($script, array('unban', 'roundcube-auth', '203.0.113.50'));
+ok($rc === 0 && $sb->calls() === array(array('fail2ban-client', 'set', 'roundcube-auth', 'unbanip', '203.0.113.50')),
+    'unban roundcube-auth (webmail jail) runs fail2ban-client set roundcube-auth unbanip');
+$sb->reset();
+list($rc) = runPhp($script, array('setjail', 'roundcube-auth', '--maxretry=3'));
+ok($rc === 2 && count($sb->calls()) == 0, 'rejected: setjail roundcube-auth (its jail file belongs to tlania-email_admin)');
+
+/* --- R6: bloqueo del archivo de jails ----------------------------------------------------
+ * setjail (web) y localnets (dispatcher de NetworkManager / primer arranque) leen, cambian y
+ * reescriben jail.d/tlania.conf; sin bloqueo, dos ejecuciones simultáneas pierden un cambio. */
+$lk = new Sandbox('fblock');
+$lkF2b = $lk->stub('fail2ban-client');
+$lkCtl = $lk->stub('systemctl');
+$lk->stubExit('systemctl', 3);          // fail2ban detenido: sin reload
+$lkJail = "$lk->dir/tlania.conf";
+$lkLock = "$lk->dir/tlania.conf.lock";
+$lkScript = $lk->helper($FBCLIENT, array(
+    '/usr/bin/fail2ban-client'          => $lkF2b,
+    '/usr/bin/systemctl'                => $lkCtl,
+    '/etc/fail2ban/jail.d/tlania.conf' => $lkJail,
+    '/run/lock/tlania-fail2ban-jails.lock' => $lkLock,
+));
+// Espera máxima reducida a 1 s y una pausa entre la lectura y la escritura, para que las
+// ejecuciones simultáneas se crucen siempre
+$code = file_get_contents($lkScript);
+$code = str_replace("define('LOCK_WAIT', 10);", "define('LOCK_WAIT', 1);", $code);
+$code = str_replace('$ini = readJailFile();', '$ini = readJailFile(); usleep(400000);', $code);
+$code = str_replace('net_get_interfaces()', var_export($IFACES, TRUE), $code);
+file_put_contents($lkScript, $code);
+$LKFIX = "[asterisk]\nenabled = 1\nmaxretry = 5\nignoreip = 127.0.0.1 ::1\n\n[sshd]\nenabled = 1\nmaxretry = 5\nignoreip = 127.0.0.1 ::1 203.0.113.7\n";
+file_put_contents($lkJail, $LKFIX);
+function startPhp($script, array $args)
+{
+    $cmd = array_merge(array(PHP_BINARY, '-d', 'display_errors=stderr', $script), $args);
+    $p = proc_open($cmd, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+    return array($p, $pipes);
+}
+function waitPhp(array $h)
+{
+    list($p, $pipes) = $h;
+    $out = stream_get_contents($pipes[1]);
+    $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]); fclose($pipes[2]);
+    return array(proc_close($p), $out, $err);
+}
+$hs = array(startPhp($lkScript, array('setjail', 'asterisk', '--maxretry=7')),
+            startPhp($lkScript, array('setjail', 'sshd', '--maxretry=9')),
+            startPhp($lkScript, array('localnets')));
+$rcs = array();
+foreach ($hs as $h) { $r = waitPhp($h); $rcs[] = $r[0]; }
+$c = parseF2bConf($lkJail);
+ok($rcs === array(0, 0, 0) && $c['asterisk']['maxretry'] === '7' && $c['sshd']['maxretry'] === '9'
+    && $c['asterisk']['ignoreip'] === '127.0.0.1 ::1 10.20.0.0/16 172.20.1.0/30 192.168.1.0/24'
+    && $c['sshd']['ignoreip'] === '127.0.0.1 ::1 203.0.113.7',
+    'R6: concurrent setjail asterisk, setjail sshd and localnets: no update is lost ('.json_encode(array($rcs, file_get_contents($lkJail))).')');
+ok(is_file($lkLock) && count(glob("$lkJail.tmp*")) == 0, 'R6: the lock file is outside jail.d and no temporary file is left');
+// Otro proceso tiene el bloqueo: espera acotada (LOCK_WAIT) y error claro, archivo sin cambios
+file_put_contents($lkJail, $LKFIX);
+$fh = fopen($lkLock, 'c');
+flock($fh, LOCK_EX);
+$t0 = microtime(TRUE);
+list($rc, $out, $err) = runPhp($lkScript, array('setjail', 'sshd', '--maxretry=4'));
+$dt = microtime(TRUE) - $t0;
+ok($rc === 1 && strpos($err, 'ERR: jail file is locked by another fb_client run') !== FALSE && file_get_contents($lkJail) === $LKFIX,
+    'R6: setjail while another run holds the lock exits 1 with a clear error and leaves the file unchanged'.' '.json_encode(array($rc, $err)));
+ok($dt >= 0.9 && $dt < 5, sprintf('R6: the wait for the lock is bounded (%.1f s with LOCK_WAIT 1)', $dt));
+list($rc, , $err) = runPhp($lkScript, array('localnets'));
+ok($rc === 1 && strpos($err, 'ERR: jail file is locked') !== FALSE && file_get_contents($lkJail) === $LKFIX,
+    'R6: localnets also waits for the lock and fails clearly');
+flock($fh, LOCK_UN);
+fclose($fh);
+list($rc) = runPhp($lkScript, array('setjail', 'sshd', '--maxretry=4'));
+$c = parseF2bConf($lkJail);
+ok($rc === 0 && $c['sshd']['maxretry'] === '4', 'R6: once the lock is released setjail works again');
 
 finish();

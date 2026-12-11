@@ -1,0 +1,42 @@
+#!/bin/sh
+# Tlania PBX
+# Open Source IP Telephony and Unified Communications
+# https://github.com/tlaniapbx
+# Based on Issabel 5
+#
+# Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Script de NetworkManager-dispatcher (argv: interfaz, acción). Las redes locales entran en las
+# listas blancas de Fail2Ban (SEG-005) cuando la red existe: una instalación sin red (y su primer
+# arranque) no encuentra ninguna, y la red puede aparecer en un arranque posterior o con el equipo
+# en marcha (enlace o concesión DHCP que llega después) (R-31). Cuando una interfaz queda activa
+# (up) o recibe una concesión DHCPv4 (dhcp4-change) se ejecuta "fb_client localnets", que solo
+# agrega las redes privadas (RFC 1918) de las interfaces a las listas que siguen siendo las de
+# fábrica (127.0.0.1 ::1), recarga fail2ban si cambió algo y no hace nada sin redes privadas.
+# Las listas cambiadas por el administrador no se tocan.
+FB_CLIENT=${TLANIA_FB_CLIENT:-/usr/share/tlania/privileged/fb_client}
+FB_CLIENT_TIMEOUT=${TLANIA_FB_CLIENT_TIMEOUT:-30}
+
+case "$2" in
+    up|dhcp4-change) ;;
+    *) exit 0 ;;
+esac
+[ "$1" = lo ] && exit 0
+[ -x "$FB_CLIENT" ] || exit 0
+# con límite de tiempo: un fb_client colgado no debe retener al dispatcher
+timeout "$FB_CLIENT_TIMEOUT" "$FB_CLIENT" localnets >/dev/null 2>&1 \
+    || logger -t tlania-f2b-localnets "fb_client localnets failed (rc $?): local networks not added to the Fail2Ban ignoreip lists" 2>/dev/null
+exit 0
