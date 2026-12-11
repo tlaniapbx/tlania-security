@@ -112,11 +112,14 @@ ok($rc === 0 && $c['sshd']['maxretry'] === '3' && $sb->calls() === array(array('
     'with fail2ban stopped the file changes and no reload runs');
 unlink("$sb->dir/bin/systemctl.rc");
 
-// un grupo cuyos jails están ausentes no cambia nada
+// cyrus ya no es un grupo ni un jail de Tlania: setjail lo rechaza (salida 2), sin tocar el archivo ni ejecutar nada
 $before = file_get_contents($jailFile);
-$sb->reset();
-list($rc) = runPhp($script, array('setjail', 'cyrus', '--maxretry=3'));
-ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'setjail cyrus (no such section) is a no-op');
+foreach (array('cyrus', 'cyrus-imap') as $unknown) {
+    $sb->reset();
+    list($rc) = runPhp($script, array('setjail', $unknown, '--maxretry=3'));
+    ok($rc === 2 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0,
+        "setjail $unknown (unknown jail group) is rejected and changes nothing (rc $rc)");
+}
 
 // argumentos hostiles o inválidos: salida 2, archivo sin cambios, no se ejecuta nada
 foreach (array(

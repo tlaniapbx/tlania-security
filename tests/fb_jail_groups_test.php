@@ -73,4 +73,11 @@ ok(preg_match('/foreach \(array\(([^)]*)\) as \$jail\)/', $src, $m) === 1, 'inst
 $list = isset($m[1]) ? array_map(function ($s) { return trim($s, " '\""); }, explode(',', $m[1])) : array();
 ok($list === $GROUPS, 'installer.php creates only the groups with jails '.json_encode($list));
 
+// fb_client (root): grupos de $JAIL_GROUPS, los mismos que la interfaz web
+$fb = file_get_contents("$REPO/setup/usr/share/tlania/privileged/fb_client");
+ok(preg_match('/^\$JAIL_GROUPS = array\((.*?)^\);/ms', $fb, $m) === 1, 'fb_client defines $JAIL_GROUPS');
+preg_match_all("/^\s*'([a-z0-9-]+)'\s*=>/m", isset($m[1]) ? $m[1] : '', $k);
+ok($k[1] === $GROUPS, 'fb_client $JAIL_GROUPS has only the groups with jails '.json_encode($k[1]));
+ok(stripos($fb, 'cyrus') === FALSE, 'fb_client does not mention cyrus');
+
 finish();
