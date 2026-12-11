@@ -6,7 +6,7 @@
  * Based on Issabel 5
  *
  * Modifications Copyright (C) 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
- * Modified for Tlania: first modification 2026-11-15, last modification 2026-11-21.
+ * Modified for Tlania: first modification 2026-11-15, last modification 2026-12-11.
  *
  * SPDX-FileCopyrightText: Copyright (c) 2006 Palosanto Solutions S. A.
  * SPDX-FileCopyrightText: The Initial Developer of the Original Code is PaloSanto Solutions
@@ -135,7 +135,7 @@ function setupIptablesDB($path)
         $db->exec('CREATE TABLE jails (id integer primary key, name varchar(30) not null, '.
             'maxretry integer, bantime integer, ignoreip text, enabled integer)');
         $st = $db->prepare('INSERT INTO jails (name, maxretry, bantime, ignoreip, enabled) VALUES (?, ?, ?, ?, ?)');
-        foreach (array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus') as $jail) {
+        foreach (array('asterisk', 'sshd', 'postfix', 'apache') as $jail) {
             $st->execute(array($jail, 5, 12, '127.0.0.1 ::1', 1));   // igual que en jail.d/tlania.conf
         }
         $db->commit();

@@ -38,7 +38,8 @@ class TlaniaF2BService {
     var $configuredGroups = NULL;
 
     // Grupos de jails de la tabla jails; fb_client los asigna a jails de fail2ban
-    static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache', 'cyrus');
+    // (cyrus ya no: Tlania no instala ese servicio y jail.d/tlania.conf no tiene jails suyos)
+    static $jailGroups = array('asterisk', 'sshd', 'postfix', 'apache');
 
     // Whitelist por defecto de cada jail, como en /etc/fail2ban/jail.d/tlania.conf
     const DEFAULT_IGNOREIP = '127.0.0.1 ::1';
@@ -119,8 +120,8 @@ class TlaniaF2BService {
      */
     function obtainJails($limit=null, $offset=null)
     {
-        // La tabla trae los grupos fijos del instalador, también los que no tienen ningún jail en
-        // fail2ban (cyrus). Tras leer el archivo se listan solo los grupos que fail2ban tiene.
+        // La tabla de una instalación anterior puede traer grupos sin ningún jail en fail2ban
+        // (cyrus). Tras leer el archivo se listan solo los grupos que fail2ban tiene.
         if (!is_null($this->configuredGroups)) {
             $groups = $this->configuredGroups;
             $rows = array_values(array_filter($this->fetchJails(), function ($r) use ($groups) {
