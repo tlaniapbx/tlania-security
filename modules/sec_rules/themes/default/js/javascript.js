@@ -194,11 +194,18 @@ function portLabel(id)
     return escapeHtml(port.hasOwnProperty(id) ? port[id] : id);
 }
 
-// Texto escapado para insertarlo en HTML (contenido o atributo entre comillas)
+// Texto escapado para insertarlo en HTML (contenido o atributo entre comillas dobles o simples)
 function escapeHtml(s)
 {
-    return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
         .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Campo de una regla (getRules/getRulesGEOIP) como texto para las tablas de reglas; null o ausente queda vacío.
+// La validación al guardar impide marcado, pero un valor puesto directamente en iptables.db no debe ejecutarse.
+function cellText(data)
+{
+    return (data === null || data === undefined) ? '' : escapeHtml(data);
 }
 
 function showElementByProtocol()
@@ -407,21 +414,25 @@ function dt() {
             { 
                data: 'id', 
                render: function(data,type,row,meta) {
-                   return "<input type=\"checkbox\" class=\"form-control selcheck\" name=\"selectedRow[]\" value=\""+row.id+"\" >";
+                   return "<input type=\"checkbox\" class=\"form-control selcheck\" name=\"selectedRow[]\" value=\""+cellText(row.id)+"\" >";
                }
              },
             { 
-              data: 'rule_order'
+              data: 'rule_order',
+              // Escapado solo al mostrar: el orden y el arrastre siguen usando el número
+              render: function(data,type,row,meta) {
+                 return type === 'display' ? cellText(data) : data;
+              }
             },
             { 
                data: 'traffic',
                render: function(data,type,row,meta) {
                    if(data=='INPUT') {
-                       return "<img src='modules/sec_rules/themes/default/img/input.png' style='height:16px;' alt='input' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/input.png' style='height:16px;' alt='input' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    } else if(data=='OUTPUT') {
-                       return "<img src='modules/sec_rules/themes/default/img/output.png' style='height:16px;' alt='output' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/output.png' style='height:16px;' alt='output' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    } else {
-                       return "<img src='modules/sec_rules/themes/default/img/forward.png' style='height:16px;' alt='forward' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/forward.png' style='height:16px;' alt='forward' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    }
                }
             },
@@ -429,9 +440,9 @@ function dt() {
                data: 'target', 
                render: function(data,type,row,meta) {
                    if(data=='ACCEPT') {
-                       return "<img src='modules/sec_rules/images/target_accept.gif' style='_width:16px;' alt='accept' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/images/target_accept.gif' style='_width:16px;' alt='accept' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    } else {
-                       return "<img src='modules/sec_rules/images/target_drop.gif' style='_width:16px;' alt='drop' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/images/target_drop.gif' style='_width:16px;' alt='drop' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    }
                }
             },
@@ -440,24 +451,24 @@ function dt() {
                render: function(data,type,row,meta) {
                    ret ='';
                    if(row.eth_in!='') {
-                       ret += _tr('INPUT')+': '+row.eth_in;
+                       ret += _tr('INPUT')+': '+cellText(row.eth_in);
                    }
                    if(row.eth_out!='') {
                        if(ret!='') { ret+='<br>'; }
-                       ret += _tr('OUTPUT')+': '+row.eth_out;
+                       ret += _tr('OUTPUT')+': '+cellText(row.eth_out);
                    }
                    return ret;
                }
             },
-            { data: 'ip_source' },
-            { data: 'ip_destiny' },
+            { data: 'ip_source', render: cellText },
+            { data: 'ip_destiny', render: cellText },
             { 
                data: 'protocol',
                render: function(data,type,row,meta) {
                    if(data=='GEOIP') {
-                       return "<img src='modules/sec_rules/themes/default/img/globe.png' style='height:16px;' alt='GEOIP' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/globe.png' style='height:16px;' alt='GEOIP' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    }
-                   return data;
+                   return cellText(data);
                }
             },
             { 
@@ -465,19 +476,19 @@ function dt() {
                render: function(data,type,row,meta) {
                    ret = '';
                    if(row.protocol=='ICMP') {
-                       ret += "Tipo: "+_tr(row.icmp_type);
+                       ret += "Tipo: "+cellText(_tr(row.icmp_type));
                    } else if(row.protocol=='GEOIP') {
                        if(row.continents!="") {
-                           ret += _tr("Continents")+": "+row.continents;
+                           ret += _tr("Continents")+": "+cellText(row.continents);
                        }
                        if(row.countries!="") {
                            if(ret!="") { ret+="<br>"; }
-                           ret += _tr("Countries")+": "+row.countries;
+                           ret += _tr("Countries")+": "+cellText(row.countries);
                        }
                    } else if(row.protocol=='ALL') {
                        ret += '';
                    } else if(row.protocol=='STATE') {
-                       ret += row.state;
+                       ret += cellText(row.state);
                    } else {
                        sport = portLabel(row.sport);
                        dport = portLabel(row.dport);
@@ -493,16 +504,16 @@ function dt() {
                data: 'activated', 
                render: function(data,type,row,meta) {
                   if(data=='1') {
-                       return "<img data-id='"+row.id+"' class='deactivate' src='modules/sec_rules/themes/default/img/on.png' alt='deactivate' data-toggle='tooltip' title='"+_tr('Desactivate')+"'/>";
+                       return "<img data-id='"+cellText(row.id)+"' class='deactivate' src='modules/sec_rules/themes/default/img/on.png' alt='deactivate' data-toggle='tooltip' title='"+_tr('Desactivate')+"'/>";
                    } else {
-                       return "<img data-id='"+row.id+"' src='modules/sec_rules/themes/default/img/off.png' class='activate' alt='activate' data-toggle='tooltip' title='"+_tr('Activate')+"'/>";
+                       return "<img data-id='"+cellText(row.id)+"' src='modules/sec_rules/themes/default/img/off.png' class='activate' alt='activate' data-toggle='tooltip' title='"+_tr('Activate')+"'/>";
                    }
                }
             },
             {
                data: 'id',
                render: function(data,type,row,meta) {
-                   return "<img data-id='"+row.id+"' class='editrule' src='modules/sec_rules/themes/default/img/edit.png' alt='edit' />";
+                   return "<img data-id='"+cellText(row.id)+"' class='editrule' src='modules/sec_rules/themes/default/img/edit.png' alt='edit' />";
                }
  
             }
@@ -553,7 +564,7 @@ function dt() {
             { 
                data: 'id', 
                render: function(data,type,row,meta) {
-                   return "<input type=\"checkbox\" class=\"form-control selcheck\" name=\"selectedRowGeo[]\" value=\""+row.id+"\" >";
+                   return "<input type=\"checkbox\" class=\"form-control selcheck\" name=\"selectedRowGeo[]\" value=\""+cellText(row.id)+"\" >";
                }
              },
             { 
@@ -566,11 +577,11 @@ function dt() {
                data: 'traffic',
                render: function(data,type,row,meta) {
                    if(data=='INPUT') {
-                       return "<img src='modules/sec_rules/themes/default/img/input.png' style='height:16px;' alt='input' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/input.png' style='height:16px;' alt='input' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    } else if(data=='OUTPUT') {
-                       return "<img src='modules/sec_rules/themes/default/img/output.png' style='height:16px;' alt='output' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/output.png' style='height:16px;' alt='output' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    } else {
-                       return "<img src='modules/sec_rules/themes/default/img/forward.png' style='height:16px;' alt='forward' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/forward.png' style='height:16px;' alt='forward' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    }
                }
             },
@@ -578,9 +589,9 @@ function dt() {
                data: 'target', 
                render: function(data,type,row,meta) {
                    if(data=='ACCEPT') {
-                       return "<img src='modules/sec_rules/images/target_accept.gif' style='_width:16px;' alt='accept' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/images/target_accept.gif' style='_width:16px;' alt='accept' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    } else {
-                       return "<img src='modules/sec_rules/images/target_drop.gif' style='_width:16px;' alt='drop' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/images/target_drop.gif' style='_width:16px;' alt='drop' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    }
                }
             },
@@ -589,24 +600,24 @@ function dt() {
                render: function(data,type,row,meta) {
                    ret ='';
                    if(row.eth_in!='') {
-                       ret += _tr('INPUT')+': '+row.eth_in;
+                       ret += _tr('INPUT')+': '+cellText(row.eth_in);
                    }
                    if(row.eth_out!='') {
                        if(ret!='') { ret+='<br>'; }
-                       ret += _tr('OUTPUT')+': '+row.eth_out;
+                       ret += _tr('OUTPUT')+': '+cellText(row.eth_out);
                    }
                    return ret;
                }
             },
-            { data: 'ip_source' },
-            { data: 'ip_destiny' },
+            { data: 'ip_source', render: cellText },
+            { data: 'ip_destiny', render: cellText },
             { 
                data: 'protocol',
                render: function(data,type,row,meta) {
                    if(data=='GEOIP') {
-                       return "<img src='modules/sec_rules/themes/default/img/globe.png' style='height:16px;' alt='GEOIP' data-toggle='tooltip' title='"+_tr(data)+"' />";
+                       return "<img src='modules/sec_rules/themes/default/img/globe.png' style='height:16px;' alt='GEOIP' data-toggle='tooltip' title='"+cellText(_tr(data))+"' />";
                    }
-                   return data;
+                   return cellText(data);
                }
             },
             { 
@@ -614,19 +625,19 @@ function dt() {
                render: function(data,type,row,meta) {
                    ret = '';
                    if(row.protocol=='ICMP') {
-                       ret += "Tipo: "+_tr(row.icmp_type);
+                       ret += "Tipo: "+cellText(_tr(row.icmp_type));
                    } else if(row.protocol=='GEOIP') {
                        if(row.continents!="") {
-                           ret += _tr("Continents")+": "+row.continents;
+                           ret += _tr("Continents")+": "+cellText(row.continents);
                        }
                        if(row.countries!="") {
                            if(ret!="") { ret+="<br>"; }
-                           ret += _tr("Countries")+": "+row.countries;
+                           ret += _tr("Countries")+": "+cellText(row.countries);
                        }
                    } else if(row.protocol=='ALL') {
                        ret += '';
                    } else if(row.protocol=='STATE') {
-                       ret += row.state;
+                       ret += cellText(row.state);
                    } else {
                        sport = portLabel(row.sport);
                        dport = portLabel(row.dport);
@@ -642,16 +653,16 @@ function dt() {
                data: 'activated', 
                render: function(data,type,row,meta) {
                   if(data=='1') {
-                       return "<img data-id='"+row.id+"' class='deactivate' src='modules/sec_rules/themes/default/img/on.png' alt='deactivate' data-toggle='tooltip' title='"+_tr('Desactivate')+"'/>";
+                       return "<img data-id='"+cellText(row.id)+"' class='deactivate' src='modules/sec_rules/themes/default/img/on.png' alt='deactivate' data-toggle='tooltip' title='"+_tr('Desactivate')+"'/>";
                    } else {
-                       return "<img data-id='"+row.id+"' src='modules/sec_rules/themes/default/img/off.png' class='activate' alt='activate' data-toggle='tooltip' title='"+_tr('Activate')+"'/>";
+                       return "<img data-id='"+cellText(row.id)+"' src='modules/sec_rules/themes/default/img/off.png' class='activate' alt='activate' data-toggle='tooltip' title='"+_tr('Activate')+"'/>";
                    }
                }
             },
             {
                data: 'id',
                render: function(data,type,row,meta) {
-                   return "<img data-id='"+row.id+"' class='editrule' src='modules/sec_rules/themes/default/img/edit.png' alt='edit' />";
+                   return "<img data-id='"+cellText(row.id)+"' class='editrule' src='modules/sec_rules/themes/default/img/edit.png' alt='edit' />";
                }
  
             }
