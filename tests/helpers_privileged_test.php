@@ -540,7 +540,7 @@ check(file_get_contents("$pr/etc/asterisk/res_odbc_additional.conf") === "[aster
 check(strpos(file_get_contents("$pr/etc/tlaniapbx.conf"), "\$amp_conf['AMPDBPASS'] = 'new Pass_1!';") !== FALSE, 'tlaniapbx.conf: AMPDBPASS replaced');
 check(strpos($out, 'CHANGED amportal.conf') !== FALSE && strpos($out, 'cdr_mysql') === FALSE && strpos($out, 'cbmysql') === FALSE,
     'missing cbmysql.conf/cdr_mysql.conf skipped');
-// Dos cambios seguidos con contraseñas válidas de 12+ caracteres (C-01/C-17): cada archivo
+// Dos cambios seguidos con contraseñas válidas de 12+ caracteres: cada archivo
 // termina con la última, ninguno conserva la anterior.
 foreach (array('First.Long-Pass1', 'Second Long_Pass2') as $pw) {
     list($rc) = $sp(array('--stdin'), "$pw\n");

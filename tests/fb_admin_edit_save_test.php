@@ -21,8 +21,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * T3-27 (validación de beta.1): en la VM, el detalle de una jaula (Ver) muestra «Modificar» y
- * «Cancelar», y se informó que «Modificar» no guarda. El flujo del módulo es de dos pasos:
+ * En la consola, el detalle de una jaula (Ver) muestra «Modificar» y
+ * «Cancelar»; «Modificar» debe guardar los cambios. El flujo del módulo es de dos pasos:
  * «Ver» (solo lectura) → «Modificar» abre la edición → «Guardar» guarda. Esta prueba fija ese
  * flujo: la plantilla ofrece «Modificar» solo en la vista y «Guardar» en la edición; la solicitud
  * de «Modificar» abre el formulario en modo edición sin guardar nada; «Guardar» (POST con el token

@@ -91,7 +91,7 @@ if (!is_null($copy)) {
      * técnico, y Guardar la reemplazaba (T17: guardar sshd borró 203.0.113.7 en la VM). */
     $sb->reset();
     $sb->stubOutput('tlania-helper', "asterisk\tenabled\t1\nasterisk\tmaxretry\t5\nasterisk\tbantime\t43200\n".
-        "asterisk\tignoreip\t127.0.0.1 ::1 192.168.100.0/24\n".
+        "asterisk\tignoreip\t127.0.0.1 ::1 198.51.100.0/24\n".
         "sshd\tenabled\tfalse\nsshd\tmaxretry\t6\nsshd\tbantime\t7200\nsshd\tfindtime\t600\nsshd\tignoreip\t127.0.0.1 ::1 203.0.113.7\n".
         "apache\tenabled\t1\napache\tmaxretry\t5\napache\tbantime\t90\napache\tignoreip\t127.0.0.1 ::1 bad;entry\n");
     $sdb = new FakeDB(array(
@@ -106,7 +106,7 @@ if (!is_null($copy)) {
     ok($rc === TRUE && $sb->calls() === array(array('tlania-helper', 'fb_client', 'getjails')),
         'syncFromJailFile asks fb_client getjails (argv)');
     ok(count($upd) == 2
-        && $upd[0][1] === array('1', '5', '12', '127.0.0.1 ::1 192.168.100.0/24', '1')
+        && $upd[0][1] === array('1', '5', '12', '127.0.0.1 ::1 198.51.100.0/24', '1')
         && $upd[1][1] === array('0', '6', '2', '127.0.0.1 ::1 203.0.113.7', '2'),
         'syncFromJailFile copies enabled, maxretry, bantime (hours) and ignoreip of the jail file into the jails table '.json_encode($upd));
     ok(count($upd) == 2, 'rows equal to the file (postfix: absent) or not representable (apache: 90 s, invalid list) are left alone');

@@ -297,7 +297,7 @@ class paloSantoRules {
             }
         }
 
-        // Direcciones: el origen es obligatorio (0.0.0.0/0 explícito para cualquiera, C-13);
+        // Direcciones: el origen es obligatorio (0.0.0.0/0 explícito para cualquiera);
         // un destino vacío significa cualquiera; origen y destino comparten familia
         $families = array();
         foreach (array('source', 'destin') as $side) {

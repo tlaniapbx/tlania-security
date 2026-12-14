@@ -39,7 +39,7 @@
   */  
   
 class paloSantoAdvancedSecuritySettings{
-    // Longitud mínima de la contraseña de admin y de asteriskuser (C-01)
+    // Longitud mínima de la contraseña de admin y de asteriskuser
     const MIN_PASSWORD_LENGTH = 12;
 
     var $_DB;

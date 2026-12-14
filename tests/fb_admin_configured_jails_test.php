@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * sec_fb_admin (SG-2): Fail2Ban › Administrador mostraba la fila «cyrus» como «Activada: Sí»
+ * sec_fb_admin: Fail2Ban › Administrador mostraba la fila «cyrus» como «Activada: Sí»
  * aunque fail2ban no tiene ningún jail de ese grupo (cyrus-imap no está en jail.d/tlania.conf).
  * La tabla jails trae los cinco grupos fijos del instalador; la página debe listar solo los
  * grupos con al menos un jail en el archivo (los que devuelve fb_client getjails). Si fb_client
@@ -58,7 +58,7 @@ function row($id, $name) {
 function names($rows) { return array_map(function ($r) { return $r['name']; }, $rows); }
 
 $ROWS = array(row(1, 'asterisk'), row(2, 'sshd'), row(3, 'postfix'), row(4, 'apache'), row(5, 'cyrus'));
-// salida real de fb_client getjails en la beta.1: ningún jail del grupo cyrus
+// salida real de fb_client getjails: ningún jail del grupo cyrus
 $GETJAILS = '';
 foreach (array('asterisk', 'sshd', 'postfix', 'apache') as $g)
     $GETJAILS .= "$g\tenabled\ttrue\n$g\tmaxretry\t5\n$g\tbantime\t43200\n$g\tignoreip\t127.0.0.1 ::1\n";

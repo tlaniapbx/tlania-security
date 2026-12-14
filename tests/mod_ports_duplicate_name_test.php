@@ -20,7 +20,7 @@
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
  * SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * sec_ports (C-14): «Definir Puertos» guardaba un puerto con un nombre que ya existía
+ * sec_ports: «Definir Puertos» guardaba un puerto con un nombre que ya existía
  * (dos «SSH» en la lista). Un nombre repetido, sin distinguir mayúsculas, ahora se
  * rechaza con un aviso y no se guarda nada; un nombre nuevo y la edición de un puerto
  * que conserva su propio nombre siguen funcionando como antes.

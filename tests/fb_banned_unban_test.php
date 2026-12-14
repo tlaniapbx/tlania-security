@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * T17 (recorrido de Fail2Ban desde la web): IPs Bloqueadas lista los bloqueos de todos los jails
+ * IPs Bloqueadas lista los bloqueos de todos los jails
  * conocidos con una sola llamada (TlaniaF2BService::banned(), fb_client banned; antes faltaban
  * roundcube-auth y casi todos los apache-*) y Desbloquear quita solo los pares jail+IP marcados
  * que siguen bloqueados (TlaniaF2BService::selectedBans()), nunca por número de fila. El módulo

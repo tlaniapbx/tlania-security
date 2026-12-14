@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
 # shellcheck disable=SC2015  # pass/fail never fail
-# sec_rules (SG-1): al elegir TCP o UDP en «Nueva Regla», los selectores Puerto Origen y Destino se rellenan con la
+# sec_rules: al elegir TCP o UDP en «Nueva Regla», los selectores Puerto Origen y Destino se rellenan con la
 # respuesta de getPorts, un objeto JSON {"ANY": …, "1": "HTTP", …}. JavaScript recorre primero las claves numéricas
 # de un objeto, así que «CUALQUIERA» quedaba al final y el navegador elegía HTTP: una regla guardada sin tocar el
 # puerto de origen salía como «tcp sport 80» y nunca coincidía. La opción ANY debe ir primero y quedar elegida.

@@ -20,7 +20,7 @@
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
  * SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * T3-47: en Cortafuegos › Nueva regla, el protocolo GeoIP listaba continentes y países en inglés
+ * En Cortafuegos › Nueva regla, el protocolo GeoIP listaba continentes y países en inglés
  * (Africa, Algeria…): createFieldForm() de sec_rules mostraba tal cual los nombres de countries.db.
  * Esta prueba comprueba:
  *  (a) createFieldForm() arma las opciones con secRulesGeoipOptions() y el traductor _tr;
