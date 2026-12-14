@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * NUEVA-1: el mapa GeoIP (sec_geoip_map) se dibujaba pero no se veía. El fondo de estrellas y
+ * El mapa GeoIP (sec_geoip_map) se dibujaba pero no se veía. El fondo de estrellas y
  * #chartdiv tenían position:absolute (top:135px) directamente dentro de div.neo-module-content;
  * el tema tania3 hace esa tarjeta position:relative con overflow:hidden, así que, sin contenido en
  * flujo, la tarjeta medía 0 px de alto y recortaba el mapa (temas claro y oscuro).
@@ -56,7 +56,7 @@ if ($p !== FALSE && $end !== FALSE) {
         check(strpos($inner, $el) !== FALSE, "map.tpl: $el is inside div.tlania-geomap");
     }
 }
-// El aviso de base GeoIP ausente (SEG-006) sigue fuera del mapa, en flujo, antes de él
+// El aviso de base GeoIP ausente sigue fuera del mapa, en flujo, antes de él
 $w = strpos($tpl, "class='geoip-unavailable'");
 check($w !== FALSE && $p !== FALSE && $w < $p, 'map.tpl: the missing GeoIP database notice stays above the map');
 

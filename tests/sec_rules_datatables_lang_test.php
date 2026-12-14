@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * NUEVA-3: en Reglas del cortafuegos (sec_rules) la tabla GeoIP vacía mostraba el texto por omisión
+ * En Reglas del cortafuegos (sec_rules) la tabla GeoIP vacía mostraba el texto por omisión
  * de DataTables en inglés, «No data available in table». Las dos tablas de la página (#rulestable y
  * #geoiptable) reciben ahora la opción language con los textos de DataTables pasados por _tr(), y el
  * catálogo lang/es.lang los trae en español. El archivo de DataTables (código de terceros) no cambia.

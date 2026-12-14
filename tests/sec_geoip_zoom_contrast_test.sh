@@ -18,7 +18,7 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# TEM-002: los botones de zoom del mapa (.jvm-zoom-btn) deben forzar texto blanco; el tema
+# Los botones de zoom del mapa (.jvm-zoom-btn) deben forzar texto blanco; el tema
 # aplica ".main-content div{color:inherit}" y los dejaba con contraste 1.08-1.19:1.
 set -u
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

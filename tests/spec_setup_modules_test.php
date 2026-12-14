@@ -94,7 +94,7 @@ attempt('installer', function () use ($ROOT, $tmp) {
     check($c == array('source', 'datetime', 'done', 'ip'), 'attacks.db: attacks(source, datetime, done, ip)');
     check((fileperms("$db/attacks.db") & 0777) == 0640, 'attacks.db mode 0640 (owner: the installing user, asterisk)');
     check(securityInstall("$tmp/missing") === FALSE, 'securityInstall reports a missing iptables.db');
-    // SEG-005: las redes privadas de las interfaces se agregan a las listas blancas de fábrica
+    // Las redes privadas de las interfaces se agregan a las listas blancas de fábrica
     // (127.0.0.1 ::1); la lista que el administrador cambió y las redes públicas no
     $ifaces = array(
         'lo'   => array('unicast' => array(array('family' => 2, 'address' => '127.0.0.1', 'netmask' => '255.0.0.0'))),

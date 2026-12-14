@@ -21,7 +21,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * QA-016: los interruptores de Configuraciones Avanzadas (sec_advanced_settings) decían «ON/OFF» en inglés
+ * Los interruptores de Configuraciones Avanzadas (sec_advanced_settings) decían «ON/OFF» en inglés
  * (etiquetas fijas en el JavaScript). index.php pasa las etiquetas traducidas en dos campos ocultos sin nombre
  * y el JavaScript las lee; en español «Sí» y «No», en inglés siguen «On» y «Off», y sin los campos el
  * interruptor conserva «On» y «Off».

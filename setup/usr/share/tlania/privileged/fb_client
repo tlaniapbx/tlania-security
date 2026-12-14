@@ -396,7 +396,7 @@ function localNets()
         setValue($ini, $jail, 'ignoreip', DEFAULT_IGNOREIP.' '.implode(' ', $nets));
         $changed++;
     }
-    /* R-30: jails de otros archivos de jail.d, como roundcube-auth (tlania-webmail.conf, que
+    /* Jails de otros archivos de jail.d, como roundcube-auth (tlania-webmail.conf, que
      * escribe tlania-email_admin y que vuelve a escribir con la lista de fábrica). Ese archivo no
      * se edita: fail2ban lee jail.d/*.conf en orden alfabético, así que a los que se leen antes
      * que tlania.conf se les agrega aquí una sección con solo ignoreip, que prevalece. */

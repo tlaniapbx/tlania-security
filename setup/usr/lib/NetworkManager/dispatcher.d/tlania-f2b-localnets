@@ -20,9 +20,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Script de NetworkManager-dispatcher (argv: interfaz, acción). Las redes locales entran en las
-# listas blancas de Fail2Ban (SEG-005) cuando la red existe: una instalación sin red (y su primer
+# listas blancas de Fail2Ban cuando la red existe: una instalación sin red (y su primer
 # arranque) no encuentra ninguna, y la red puede aparecer en un arranque posterior o con el equipo
-# en marcha (enlace o concesión DHCP que llega después) (R-31). Cuando una interfaz queda activa
+# en marcha (enlace o concesión DHCP que llega después). Cuando una interfaz queda activa
 # (up) o recibe una concesión DHCPv4 (dhcp4-change) se ejecuta "fb_client localnets", que solo
 # agrega las redes privadas (RFC 1918) de las interfaces a las listas que siguen siendo las de
 # fábrica (127.0.0.1 ::1), recarga fail2ban si cambió algo y no hace nada sin redes privadas.
