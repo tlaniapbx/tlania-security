@@ -110,14 +110,14 @@ $resolve = function ($host, $type) use (&$dns, &$lookups) {
 $status = le_acme_parse_status(array('domain=pbx.cliente.mx', "fulldomain=$S.auth.example.org", 'account=yes'));
 $act = function ($action, array $post, $st = NULL) use (&$calls, $run, $resolve, $status) {
     $calls = array();
-    return le_wizard_action($action, $post, is_null($st) ? $status : $st, '172.16.21.202', $run, $resolve);
+    return le_wizard_action($action, $post, is_null($st) ? $status : $st, '192.0.2.10', $run, $resolve);
 };
 $H = '/usr/bin/tlania-helper';
 
 // Paso 1: registro A
-$dns['pbx.cliente.mx A'] = array(array('type' => 'A', 'ip' => '172.16.21.202'));
+$dns['pbx.cliente.mx A'] = array(array('type' => 'A', 'ip' => '192.0.2.10'));
 $r = $act('check_a', array('acme_domain' => 'PBX.cliente.mx'));
-check($r['msg'] === 'a_ok' && $r['level'] === 'success' && $r['arg'] === '172.16.21.202', 'check_a: the A record points to this PBX');
+check($r['msg'] === 'a_ok' && $r['level'] === 'success' && $r['arg'] === '192.0.2.10', 'check_a: the A record points to this PBX');
 check($lookups === array('pbx.cliente.mx A'), 'check_a resolves the validated, lowercased domain');
 check($calls === array(), 'check_a needs no privileged helper');
 $dns['pbx.cliente.mx A'] = array(array('type' => 'A', 'ip' => '203.0.113.7'));

@@ -20,7 +20,7 @@
  * SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
  * SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * Seguridad -> Configuraciones Avanzadas (C-01): la página aceptaba una contraseña de tres
+ * Seguridad -> Configuraciones Avanzadas: la página aceptaba una contraseña de tres
  * letras y con ella cambiaba la contraseña del usuario admin de la PBX, la de asteriskuser
  * en MariaDB y los archivos de configuración. Ahora una contraseña de menos de 12
  * caracteres se rechaza con un aviso en español y no se cambia nada: ni la base de datos

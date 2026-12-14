@@ -105,9 +105,9 @@ check(le_acme_cname_record('PBX.Cliente.MX', "$S.auth.example.org") === "_acme-c
     'CNAME record text');
 check(is_null(le_acme_cname_record('tlania', "$S.auth.example.org")) && is_null(le_acme_cname_record('pbx.cliente.mx', 'x;y')),
     'CNAME record: invalid domain or fulldomain gives NULL');
-check(le_acme_a_record('pbx.cliente.mx', '172.16.21.202') === 'pbx.cliente.mx A 172.16.21.202', 'A record text');
+check(le_acme_a_record('pbx.cliente.mx', '192.0.2.10') === 'pbx.cliente.mx A 192.0.2.10', 'A record text');
 check(le_acme_a_record('pbx.cliente.mx', '2001:db8::1') === 'pbx.cliente.mx AAAA 2001:db8::1', 'AAAA record text for IPv6');
-check(is_null(le_acme_a_record('pbx.cliente.mx', 'x')) && is_null(le_acme_a_record('x', '172.16.21.202')),
+check(is_null(le_acme_a_record('pbx.cliente.mx', 'x')) && is_null(le_acme_a_record('x', '192.0.2.10')),
     'A record: invalid IP or domain gives NULL');
 
 // ---- Telegram (formatos de tlania-notify)
@@ -139,11 +139,11 @@ check($evil['domain'] === '' && $evil['server'] === '' && $evil['fulldomain'] ==
     'invalid status values discarded');
 
 // ---- Comprobación de registros DNS (forma de dns_get_record())
-$recA = array(array('host' => 'pbx.cliente.mx', 'type' => 'A', 'ip' => '172.16.21.202'),
+$recA = array(array('host' => 'pbx.cliente.mx', 'type' => 'A', 'ip' => '192.0.2.10'),
               array('host' => 'pbx.cliente.mx', 'type' => 'AAAA', 'ipv6' => '2001:db8::1'));
-check(le_dns_check($recA, array('172.16.21.202')) === array('found' => array('172.16.21.202', '2001:db8::1'), 'match' => TRUE),
+check(le_dns_check($recA, array('192.0.2.10')) === array('found' => array('192.0.2.10', '2001:db8::1'), 'match' => TRUE),
     'A record points to this PBX');
-check(le_dns_check($recA, array('10.0.0.1')) === array('found' => array('172.16.21.202', '2001:db8::1'), 'match' => FALSE),
+check(le_dns_check($recA, array('10.0.0.1')) === array('found' => array('192.0.2.10', '2001:db8::1'), 'match' => FALSE),
     'A record points elsewhere');
 check(le_dns_check(array(), array('10.0.0.1')) === array('found' => array(), 'match' => FALSE), 'no record: no match');
 $recC = array(array('host' => "_acme-challenge.pbx.cliente.mx", 'type' => 'CNAME', 'target' => strtoupper("$S.auth.example.org")));

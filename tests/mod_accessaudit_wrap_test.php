@@ -23,7 +23,7 @@
 /*
  * Seguridad › Auditoría: cada mensaje iba dentro de un <pre> sin ajuste de línea, así que la
  * columna Mensaje forzaba una tabla de unos 1330 px dentro de una tarjeta de unos 1050 px a
- * 1366×900 y el texto se cortaba a la derecha (validación beta.1, MX-4 / H F-05).
+ * 1366×900 y el texto se cortaba a la derecha.
  * Reglas:
  *   - El <pre> de cada mensaje ajusta las líneas largas (white-space: pre-wrap) y puede partir
  *     una palabra o dirección sin espacios (overflow-wrap: anywhere), para que la tabla quepa.

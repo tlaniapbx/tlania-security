@@ -171,7 +171,7 @@ check($v['ip_source'] === '192.168.10.0' && $v['mask_source'] === '24', 'validat
 $v = base_rule(array('ip_source' => '2001:DB8::1:2', 'mask_source' => '64'));
 $pRules->validateRule($v);
 check($v['ip_source'] === '2001:db8::' && $v['mask_source'] === '64', 'validateRule normalizes IPv6 network address');
-// C-13: un origen vacío ya no se guarda en silencio como «cualquier origen»
+// Un origen vacío ya no se guarda en silencio como «cualquier origen»
 $v = base_rule(array('ip_source' => '', 'mask_source' => ''));
 check($pRules->validateRule($v) === 'The source address is required (write 0.0.0.0 with mask 0 for any source)',
     'validateRule rejects an empty source address and asks for an explicit value');

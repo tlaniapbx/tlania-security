@@ -76,7 +76,7 @@ if (function_exists('le_prefill_domain')) {
     check(le_prefill_domain("tlania\n") === '', 'short host name "tlania": empty field');
     check(le_prefill_domain('') === '', 'empty host name: empty field');
     check(le_prefill_domain("PBX.Cliente.MX\n") === 'pbx.cliente.mx', 'valid FQDN: prefilled, trimmed and lowercased');
-    check(le_prefill_domain('172.16.21.202') === '', 'IP address: empty field');
+    check(le_prefill_domain('192.0.2.10') === '', 'IP address: empty field');
 }
 
 $index = file_get_contents("$ROOT/modules/sec_letsencrypt/index.php");
