@@ -22,12 +22,12 @@
  */
 /*
  * Textos en español de Definir Puertos, GeoIP KEY y Mapa GeoIP (prueba de la interfaz web):
- *  SEG-004  la confirmación de borrado de puertos que paloSantoGrid::deleteList pasa por _tr() tiene traducción
- *           (la clave terminaba en ".?" y no coincidía con la de los archivos de idioma); GeoIP KEY sin erratas
- *           ("aqui", "obteber") ni texto en inglés; la confirmación de desbloqueo de IP de sec_fb_banned tiene traducción
- *           (su clave terminaba en ".?" y no existía en ningún archivo de idioma) y las demás confirmaciones de los
- *           módulos sec_* están en español con signos de interrogación de apertura y cierre.
- *  SEG-006  sin datos GeoLite2 el Mapa GeoIP explica que faltan los datos de MaxMind y enlaza a GeoIP KEY.
+ *  - La confirmación de borrado de puertos que paloSantoGrid::deleteList pasa por _tr() tiene traducción
+ *    (la clave terminaba en ".?" y no coincidía con la de los archivos de idioma); GeoIP KEY sin erratas
+ *    ("aqui", "obteber") ni texto en inglés; la confirmación de desbloqueo de IP de sec_fb_banned tiene traducción
+ *    (su clave terminaba en ".?" y no existía en ningún archivo de idioma) y las demás confirmaciones de los
+ *    módulos sec_* están en español con signos de interrogación de apertura y cierre.
+ *  - Sin datos GeoLite2 el Mapa GeoIP explica que faltan los datos de MaxMind y enlaza a GeoIP KEY.
  *
  * Uso: php tests/sec_spanish_notices_test.php   (estado de salida 1 ante cualquier FAIL)
  */
@@ -36,7 +36,7 @@ $fails = 0;
 function check($ok, $msg) { global $fails; echo ($ok ? 'PASS: ' : 'FAIL: ').$msg."\n"; if (!$ok) $fails++; }
 function lang($path) { $arrLangModule = array(); include $path; return $arrLangModule; }
 
-// SEG-004: confirmación de borrado de puertos
+// Confirmación de borrado de puertos
 $index = (string)file_get_contents("$root/modules/sec_ports/index.php");
 check(preg_match('/deleteList\("([^"]+)"/', $index, $m) === 1, 'sec_ports/index.php: deleteList has a confirmation message');
 $confirm = isset($m[1]) ? $m[1] : '';
@@ -48,7 +48,7 @@ foreach (array('en', 'br', 'fa', 'fr', 'ru', 'uk') as $l) {
     check(isset($tr[$confirm]), "sec_ports $l.lang: the confirmation keeps its translation");
 }
 
-// SEG-004: GeoIP KEY
+// Textos de GeoIP KEY
 $es = lang("$root/modules/sec_geoip_key/lang/es.lang");
 $text = implode("\n", $es);
 check(!preg_match('/\baqui\b|obteber|License Key|\bKey\b/u', $text), 'sec_geoip_key es.lang: no typos ("aqui", "obteber") nor English words');
@@ -57,7 +57,7 @@ check(isset($es['maxmind signup']) && $es['maxmind signup'] === 'Puede registrar
     'sec_geoip_key es.lang: "maxmind signup" without typos');
 check(isset($es['updated']) && $es['updated'] === 'Clave actualizada', 'sec_geoip_key es.lang: "updated" in Spanish');
 
-// SEG-004: confirmación de desbloqueo de IP (sec_fb_banned)
+// Confirmación de desbloqueo de IP (sec_fb_banned)
 $fbIndex = (string)file_get_contents("$root/modules/sec_fb_banned/index.php");
 check(preg_match('/deleteList\("([^"]+)"/', $fbIndex, $m) === 1, 'sec_fb_banned/index.php: deleteList has a confirmation message');
 $confirm = isset($m[1]) ? $m[1] : '';
@@ -70,7 +70,7 @@ check(isset($en[$confirm]), 'sec_fb_banned en.lang: the confirmation has its Eng
 check(isset($es['Country']) && $es['Country'] === 'País', 'sec_fb_banned es.lang: "Country" column in Spanish');
 check(isset($es['Unban']) && $es['Unban'] === 'Desbloquear', 'sec_fb_banned es.lang: the "Unban" button keeps its translation');
 
-// SEG-004: el resto de las confirmaciones de los módulos sec_* (deleteList y confirmSubmit)
+// El resto de las confirmaciones de los módulos sec_* (deleteList y confirmSubmit)
 $sources = array_merge(glob("$root/modules/sec_*/index.php"), glob("$root/modules/sec_*/themes/default/js/javascript.js"));
 $found = 0;
 foreach ($sources as $src) {
@@ -87,7 +87,7 @@ foreach ($sources as $src) {
 }
 check($found >= 7, "sec_* modules: all confirmations were found ($found)");
 
-// SEG-006: aviso del Mapa GeoIP sin datos GeoLite2
+// Aviso del Mapa GeoIP sin datos GeoLite2
 $geoIndex = (string)file_get_contents("$root/modules/sec_geoip_map/index.php");
 $tpl = (string)file_get_contents("$root/modules/sec_geoip_map/themes/default/map.tpl");
 $hintKey = 'To download the MaxMind GeoLite2 country data, save your free MaxMind license key in Security > Firewall > GeoIP KEY.';

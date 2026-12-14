@@ -261,7 +261,7 @@ $before = file_get_contents($jailFile);
 $sb->reset();
 list($rc) = runPhp($lnScript, array('localnets'));
 ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0, 'localnets is idempotent (second run: no change, no reload)');
-// R-30: un jail de otro archivo de jail.d que se lee antes de tlania.conf (roundcube-auth, que
+// Un jail de otro archivo de jail.d que se lee antes de tlania.conf (roundcube-auth, que
 // escribe tlania-email_admin en tlania-webmail.conf) con la lista de fábrica recibe las redes en una
 // sección de tlania.conf, que fail2ban lee después; ese otro archivo no se toca y una lista cambiada se respeta
 $webmail = "# Tlania webmail: written by tlania-webmail-config (tlania-email_admin).\n[roundcube-auth]\nbanaction = nftables-tlania\n".
@@ -278,17 +278,17 @@ foreach (array("$sb->dir/tlania-webmail.conf", "$sb->dir/custom.conf", $jailFile
     foreach ((array)parseF2bConf($f) as $jail => $opts) $all[$jail] = array_merge(isset($all[$jail]) ? $all[$jail] : array(), $opts);
 ok($rc === 0 && isset($all['roundcube-auth']['ignoreip']) && $all['roundcube-auth']['ignoreip'] === "127.0.0.1 ::1 $nets"
         && $all['asterisk']['ignoreip'] === "127.0.0.1 ::1 $nets",
-    'R-30: localnets gives roundcube-auth (jail.d/tlania-webmail.conf) the local networks too ('.json_encode($got).($rc ? " rc=$rc $err" : '').')');
-ok(file_get_contents("$sb->dir/tlania-webmail.conf") === $webmail, 'R-30: localnets leaves jail.d/tlania-webmail.conf untouched');
+    'localnets gives roundcube-auth (jail.d/tlania-webmail.conf) the local networks too ('.json_encode($got).($rc ? " rc=$rc $err" : '').')');
+ok(file_get_contents("$sb->dir/tlania-webmail.conf") === $webmail, 'localnets leaves jail.d/tlania-webmail.conf untouched');
 ok($all['custom-jail']['ignoreip'] === '127.0.0.1 ::1 198.51.100.7' && strpos($got, 'custom-jail') === FALSE,
-    'R-30: a jail of another file with a changed list is not overridden');
+    'a jail of another file with a changed list is not overridden');
 ok(strcmp('tlania-webmail.conf', 'tlania.conf') < 0 && strcmp('custom.conf', 'tlania.conf') < 0,
-    'R-30: fail2ban reads jail.d/*.conf sorted, so tlania.conf comes after tlania-webmail.conf');
+    'fail2ban reads jail.d/*.conf sorted, so tlania.conf comes after tlania-webmail.conf');
 $before = file_get_contents($jailFile);
 $sb->reset();
 list($rc) = runPhp($lnScript, array('localnets'));
 ok($rc === 0 && file_get_contents($jailFile) === $before && count($sb->calls()) == 0,
-    'R-30: localnets stays idempotent with the roundcube-auth section');
+    'localnets stays idempotent with the roundcube-auth section');
 unlink("$sb->dir/tlania-webmail.conf");
 unlink("$sb->dir/custom.conf");
 // sin redes privadas (solo una dirección pública): nada cambia

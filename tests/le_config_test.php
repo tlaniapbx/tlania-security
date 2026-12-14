@@ -22,7 +22,7 @@
  */
 /*
  * sec_letsencrypt: su configs/default.conf.php venía copiado del módulo Meet (module_name 'meet' y la base
- * /var/www/db/meet.db). Tlania Meet se retiró de esta versión (EXT-001) y este módulo no usa ninguna base:
+ * /var/www/db/meet.db). Tlania Meet se retiró y este módulo no usa ninguna base:
  * la configuración debe nombrar al propio módulo y no apuntar a meet.db.
  *
  * Uso: php tests/le_config_test.php   (termina con 1 ante cualquier FAIL)

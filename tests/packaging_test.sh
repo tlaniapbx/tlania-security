@@ -114,7 +114,7 @@ ev "R3: no relation names issabel or elastix" '! { field Depends; field Recommen
 ev "installer directory without version: menu.xml, module.conf, setup/db, installer.php" \
     'has "$inst/menu.xml" && has "$inst/module.conf" && has "$inst/setup/db/db.info" && has "$inst/setup/installer.php"'
 ev "module.conf in the package names the menus removed with it" 'grep -qx "menu_remove=security" "$T/root$inst/module.conf"'
-ev "no GeoIP map sound effects of unknown license (FX-99)" '! awk "{print \$3}" "$T/list" | grep -qE "^/var/www/html/modules/sec_geoip_map/sounds(/|\$)|\.mp3\$"'
+ev "no GeoIP map sound effects of unknown license" '! awk "{print \$3}" "$T/list" | grep -qE "^/var/www/html/modules/sec_geoip_map/sounds(/|\$)|\.mp3\$"'
 ev "only the sec_* modules under /var/www/html/modules" '! awk "{print \$3}" "$T/list" | grep -E "^/var/www/html/modules/[^/]+$" | grep -v "/sec_" | grep -q .'
 for u in tlania-firewall tlania-portknock; do
     ev "unit $u.service in /usr/lib/systemd/system" 'has /usr/lib/systemd/system/$u.service'
@@ -168,7 +168,7 @@ ev "postinst: anonymoussip --conddisable and ssl_certbot writeasteriskcert" \
     'grep -q "privileged/anonymoussip --conddisable" "$PI" && grep -q "privileged/ssl_certbot writeasteriskcert" "$PI"'
 ev "postinst: order jail.d hardening -> anonymoussip -> ssl_certbot" \
     'awk "/BEGIN jail.d audit/{a=NR} /anonymoussip --conddisable/{b=NR} /ssl_certbot writeasteriskcert/{c=NR} END{exit !(a && a<b && b<c)}" "$PI"'
-ev "postinst: fb_client localnets before fail2ban is reloaded or restarted (SEG-005)" \
+ev "postinst: fb_client localnets before fail2ban is reloaded or restarted" \
     'awk "/fb_client localnets/{a=NR} /try-restart fail2ban.service/{b=NR} /try-reload-or-restart fail2ban.service/{c=NR} END{exit !(a && a<b && a<c)}" "$PI"'
 ev "postinst: on upgrade only, fwconfig --load when active, fb_client migrate, fail2ban try-restart" \
     'sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fwconfig --isactive" && sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fwconfig --load" && sed -n "/solo en actualización/,/^ *else\$/p" "$PI" | grep -q "fb_client migrate"'

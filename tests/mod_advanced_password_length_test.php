@@ -106,7 +106,7 @@ function changed_anything()
     return FALSE;
 }
 
-// 1. la contraseña de tres letras del recorrido: aviso y nada cambia
+// 1. una contraseña de tres letras: aviso y nada cambia
 $vars = submit('abc');
 check('3-letter password: validation error title', ($vars['mb_title'] ?? '') === 'Validation Error');
 check('3-letter password: message asks for at least 12 characters',

@@ -21,12 +21,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 /*
- * QA-002 y SEG-014: Auditoría (sec_accessaudit) muestra en español el tipo y el mensaje de cada evento.
+ * Auditoría (sec_accessaudit) muestra en español el tipo y el mensaje de cada evento.
  * El registro audit.log no cambia (fail2ban y otras herramientas leen el texto en inglés): la
  * traducción se hace al mostrar, con las cadenas de lang/es.lang. Con el catálogo en inglés la
  * salida queda idéntica a la línea registrada, y las líneas desconocidas se muestran tal cual.
  *
- * SEG-014: la columna «Fecha» muestra el mes con la abreviatura del idioma activo («dic 04»),
+ * La columna «Fecha» muestra el mes con la abreviatura del idioma activo («dic 04»),
  * derivada de los nombres de mes del catálogo general (la misma regla que el campo de fecha del
  * framework); el registro y la salida en inglés («Dec 04») no cambian.
  *
@@ -107,7 +107,7 @@ check(translateAuditEntry('LOGIN', 'User admin visited "X" from 1.2.3.4.')[1] ==
 // Inglés: la salida es idéntica a lo registrado (comportamiento previo)
 check(function_exists('translateAuditDate'), 'index.php defines translateAuditDate()');
 if (function_exists('translateAuditDate')) {
-    // SEG-014: fecha tal como la escribe audit.log («Mmm dd hh:mm:ss»)
+    // Fecha tal como la escribe audit.log («Mmm dd hh:mm:ss»)
     $dates = array('Dec 04 10:23:45' => 'dic 04 10:23:45', 'Jan 15 08:00:01' => 'ene 15 08:00:01',
         'Apr  1 00:00:00' => 'abr  1 00:00:00', 'May 30 23:59:59' => 'may 30 23:59:59',
         'Aug 09 12:00:00' => 'ago 09 12:00:00');

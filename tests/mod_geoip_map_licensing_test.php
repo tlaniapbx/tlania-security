@@ -54,11 +54,11 @@ check(strpos($js, "attacklog.text(latestAttacks.join(") !== FALSE, 'javascript.j
 // Los tres efectos de sonido de ataque (fast_rocket, mehackit_7, ricochet) no tenían origen
 // ni licencia registrados (ricochet.mp3 estaba etiquetado "SoundEffectsFactory"): se eliminaron y el mapa
 // se anima en silencio.
-check(!file_exists("$root/modules/sec_geoip_map/sounds"), 'sec_geoip_map: the unlicensed sounds directory is gone (FX-99)');
+check(!file_exists("$root/modules/sec_geoip_map/sounds"), 'sec_geoip_map: the unlicensed sounds directory is gone');
 check($js !== '' && !preg_match('/\.mp3|new Audio\(|Sound\.(play|init)|sec_geoip_map\/sounds/', $js),
-    'javascript.js: no sound file is loaded or played (FX-99)');
+    'javascript.js: no sound file is loaded or played');
 check(strpos($js, 'function atacar(') !== FALSE && strpos($js, 'Sound.') === FALSE && strpos($js, 'endBomb();') !== FALSE,
-    'javascript.js: the attack animation still runs without sound (FX-99)');
+    'javascript.js: the attack animation still runs without sound');
 
 $css = read("$theme/css/geo.css");
 check(strpos($css, '#chartdiv.chart {') !== FALSE, 'geo.css keeps the map over the star field (jsvectormap.css makes it relative)');

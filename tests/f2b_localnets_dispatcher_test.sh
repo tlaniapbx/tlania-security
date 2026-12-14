@@ -18,7 +18,7 @@
 #
 # SPDX-FileCopyrightText: 2026 Evert Daniel Romero Garrido <tlaniapbx@gmail.com>
 # SPDX-License-Identifier: GPL-2.0-or-later
-# R-31 (SEG-005): con una instalación sin red, el primer arranque no encuentra redes locales y las
+# Con una instalación sin red, el primer arranque no encuentra redes locales y las
 # listas ignoreip de Fail2Ban se quedaban en 127.0.0.1 ::1 para siempre. El script de
 # NetworkManager-dispatcher tlania-f2b-localnets ejecuta "fb_client localnets" cada vez que una
 # interfaz (no lo) queda activa (up) o recibe una concesión DHCPv4 (dhcp4-change), en el arranque o
